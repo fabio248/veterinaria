@@ -1,2 +1,67 @@
 # Agent OS Standards Index
 
+standards:
+  - name: scss-bem
+    path: css/scss-bem.md
+    description: >
+      BEM naming, co-location rule, and flat selector convention for SCSS modules.
+    applies_to:
+      - 'src/**/*.scss'
+      - 'src/**/*.tsx'
+
+  - name: scss-variables
+    path: css/scss-variables.md
+    description: >
+      SCSS token usage rules. Import from _variables.scss; never use raw hex
+      colors or raw border-radius.
+    applies_to:
+      - 'src/**/*.scss'
+
+  - name: env-config-service
+    path: env-config-service.md
+    description: >
+      All server-side env access goes through `env.*` from `@/lib/config`
+      (EnvConfigService). Only src/lib/config/index.ts reads process.env.
+      Covers server-only scope, NEXT_PUBLIC_* client exception, and how
+      to add a new env var.
+    applies_to:
+      - 'src/**/*.ts'
+      - 'src/**/*.tsx'
+      - 'next.config.ts'
+      - 'src/instrumentation.ts'
+      - 'sentry.*.config.ts'
+
+  - name: nextjs-typescript
+    path: nextjs-typescript.md
+    description: >
+      Next.js 16 + React 19 + TypeScript 5 coding standards.
+      Covers waterfall elimination, bundle optimization, server-side
+      performance, re-render optimization, and TypeScript conventions.
+    applies_to:
+      - 'src/**/*.ts'
+      - 'src/**/*.tsx'
+
+  - name: observability-sentry
+    path: observability-sentry.md
+    description: >
+      Sentry usage conventions: env-var access via EnvConfigService,
+      where to capture, user identification, PII boundaries (patient
+      health data), sample rates, and replay masking policy.
+    applies_to:
+      - 'src/**/*.ts'
+      - 'src/**/*.tsx'
+      - 'sentry.*.config.ts'
+      - 'next.config.ts'
+      - 'src/instrumentation.ts'
+
+  - name: typed-constants
+    path: typed-constants.md
+    description: >
+      Non-Prisma domain literals and route paths are defined once as `as const`
+      objects, co-located per domain, and consumed everywhere; never inlined
+      as bare strings. Derive union types from the const. Prisma-generated
+      enums are imported directly, never re-declared. Excludes UI copy and
+      HTTP status codes.
+    applies_to:
+      - 'src/**/*.ts'
+      - 'src/**/*.tsx'
