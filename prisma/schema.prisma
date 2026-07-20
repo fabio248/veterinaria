@@ -1,0 +1,108 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Owner {
+  id        String   @id @default(uuid())
+  fullName  String
+  email     String   @unique
+  phone     String
+  address   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  deletedAt DateTime?
+
+  patients Patient[]
+
+  @@map("owners")
+}
+
+enum PatientSpecies {
+  DOG
+  CAT
+  BIRD
+  RABBIT
+  OTHER
+}
+
+model Patient {
+  id        String         @id @default(uuid())
+  name      String
+  species   PatientSpecies
+  breed     String?
+  birthDate DateTime?
+  sex       String?
+  weightKg  Float?
+  photoUrl  String?
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+  deletedAt DateTime?
+
+  ownerId String
+  owner   Owner @relation(fields: [ownerId], references: [id])
+
+  appointments    Appointment[]
+  medicalRecords  MedicalRecord[]
+
+  @@index([ownerId])
+  @@map("patients")
+}
+
+enum AppointmentStatus {
+  SCHEDULED
+  CONFIRMED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+model Appointment {
+  id          String            @id @default(uuid())
+  scheduledAt DateTime
+  reason      String
+  status      AppointmentStatus @default(SCHEDULED)
+  notes       String?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  deletedAt   DateTime?
+
+  patientId String
+  patient   Patient @relation(fields: [patientId], references: [id])
+
+  medicalRecord MedicalRecord?
+
+  @@index([patientId])
+  @@index([scheduledAt])
+  @@map("appointments")
+}
+
+model MedicalRecord {
+  id          String   @id @default(uuid())
+  diagnosis   String
+  treatment   String?
+  weightKg    Float?
+  temperature Float?
+  attachments String[] @default([])
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  deletedAt   DateTime?
+
+  patientId String
+  patient   Patient @relation(fields: [patientId], references: [id])
+
+  appointmentId String?      @unique
+  appointment   Appointment? @relation(fields: [appointmentId], references: [id])
+
+  @@index([patientId])
+  @@map("medical_records")
+}
