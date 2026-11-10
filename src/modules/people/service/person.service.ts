@@ -1,0 +1,65 @@
+import 'server-only'
+
+import type { Prisma } from '@/generated/prisma/client'
+import { isUniqueViolation } from '@/lib/db-errors'
+import { DomainError, ERROR_CODE } from '@/lib/errors'
+import { prisma } from '@/lib/prisma'
+import { normalizeText, tidyText } from '@/lib/text/normalize'
+
+import { canonicalDui } from '../dui'
+import { canonicalPhone } from '../phone'
+import { personRepository } from '../repository/person.repository'
+import { createPersonSchema, type CreatePersonInput } from '../schema/person.schema'
+
+type Db = Prisma.TransactionClient | typeof prisma
+
+/** Canonical column values for a new person; throws DomainError on invalid DUI/phone. */
+export function toPersonData(input: CreatePersonInput, actorId: string): Prisma.PersonUncheckedCreateInput {
+  const parsed = createPersonSchema.parse(input)
+  const firstNames = tidyText(parsed.firstNames)
+  const lastNames = tidyText(parsed.lastNames)
+
+  let dui: string | null = null
+  if (parsed.dui) {
+    dui = canonicalDui(parsed.dui)
+    if (dui === null) throw new DomainError(ERROR_CODE.DUI_INVALID)
+  }
+
+  let phone: string | null = null
+  if (parsed.phone) {
+    phone = canonicalPhone(parsed.phone)
+    if (phone === null) throw new DomainError(ERROR_CODE.PHONE_INVALID)
+  }
+
+  return {
+    firstNames,
+    lastNames,
+    nameNorm: normalizeText(`${firstNames} ${lastNames}`),
+    dui,
+    phone,
+    email: parsed.email?.toLowerCase() ?? null,
+    address: parsed.address ? tidyText(parsed.address) : null,
+    createdById: actorId,
+  }
+}
+
+export const personService = {
+  /**
+   * Creates a person. A DUI already on file is a hard conflict (`DUI_TAKEN` with the
+   * existing person's id) so the caller can offer «Usar a …». Phone-based soft
+   * duplicates are checked by the arrival flow, not here.
+   */
+  async create(input: CreatePersonInput, actorId: string, db: Db = prisma) {
+    const data = toPersonData(input, actorId)
+    if (data.dui) {
+      const existing = await personRepository.findByDui(db, data.dui)
+      if (existing) throw new DomainError(ERROR_CODE.DUI_TAKEN, { personId: existing.id })
+    }
+    try {
+      return await personRepository.create(db, data)
+    } catch (error) {
+      if (isUniqueViolation(error, 'dui')) throw new DomainError(ERROR_CODE.DUI_TAKEN)
+      throw error
+    }
+  },
+}

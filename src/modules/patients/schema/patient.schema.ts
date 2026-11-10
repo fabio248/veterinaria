@@ -1,19 +1,22 @@
-import { z } from "zod";
+import { z } from 'zod'
 
-export const patientSpeciesSchema = z.enum(["DOG", "CAT", "BIRD", "RABBIT", "OTHER"]);
+import { PatientSex, PatientSpecies } from '@/generated/prisma/enums'
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 
 export const createPatientSchema = z.object({
-  name: z.string().min(1).max(120),
-  species: patientSpeciesSchema,
-  breed: z.string().max(120).optional(),
-  birthDate: z.coerce.date().optional(),
-  sex: z.string().max(20).optional(),
-  weightKg: z.number().positive().optional(),
-  photoUrl: z.string().url().optional(),
-  ownerId: z.string().uuid(),
-});
+  /** null = auto-assign the next `YYYY-n`; a string = hand-typed (e.g. a paper expediente). */
+  fileNumber: z.string().max(40).nullable(),
+  name: z.string().trim().min(1).max(60),
+  species: z.enum(PatientSpecies),
+  speciesOther: z.string().trim().max(40).optional(),
+  sex: z.enum(PatientSex).default(PatientSex.UNKNOWN),
+  breed: z.string().trim().max(60).optional(),
+  /** `YYYY-MM-DD`. */
+  birthDate: z.string().regex(ISO_DATE).optional(),
+  birthDateEstimated: z.boolean().default(false),
+  weightKg: z.number().positive().max(200).optional(),
+  ownerId: z.uuid(),
+})
 
-export const updatePatientSchema = createPatientSchema.partial().omit({ ownerId: true });
-
-export type CreatePatientInput = z.infer<typeof createPatientSchema>;
-export type UpdatePatientInput = z.infer<typeof updatePatientSchema>;
+export type CreatePatientInput = z.input<typeof createPatientSchema>

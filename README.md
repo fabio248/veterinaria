@@ -16,9 +16,9 @@ Open [http://localhost:3000](http://localhost:3000).
 ## Structure
 
 - `src/app` — Next.js App Router pages and API route handlers (`src/app/api/**`)
-- `src/modules/{owners,patients,appointments,medical-records}` — modular monolith:
-  each module has `schema` (Zod), `repository` (Prisma), and `service` (business logic) layers.
-  `owners` and `patients` are implemented; `appointments` and `medical-records` follow the
-  same pattern and are not yet built.
+- `src/modules/<module>/{schema,repository,service}` — modular monolith (Zod schema → Prisma
+  repository → service). `people` (owners and companions) and `patients` (incl. `YYYY-n` expediente
+  numbers) back the arrival and queue flows; `appointments` and `medical-records` are not built yet.
+- Specs: `agent-os/specs/` (arrival + queue: `2026-11-10-arrival-and-queue/plan.md`).
 - `src/lib/prisma.ts` — shared Prisma client using the `@prisma/adapter-pg` driver adapter
 - `prisma/schema.prisma` — database schema

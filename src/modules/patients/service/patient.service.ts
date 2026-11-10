@@ -1,36 +1,113 @@
-import { ownerService } from "@/modules/owners/service/owner.service";
-import { patientRepository } from "../repository/patient.repository";
-import type { CreatePatientInput, UpdatePatientInput } from "../schema/patient.schema";
+import 'server-only'
 
-export class PatientNotFoundError extends Error {
-  constructor(id: string) {
-    super(`Patient ${id} not found`);
+import { type Prisma } from '@/generated/prisma/client'
+import { PatientSpecies } from '@/generated/prisma/enums'
+import { isUniqueViolation } from '@/lib/db-errors'
+import { DomainError, ERROR_CODE } from '@/lib/errors'
+import { prisma } from '@/lib/prisma'
+import { normalizeText, tidyText } from '@/lib/text/normalize'
+import { clinicYear, dateOnly } from '@/lib/time/clinic-date'
+
+import { autoFileNumber, canonicalFileNumber, isValidFileNumber } from '../file-number'
+import { fileNumberCounterRepository, patientRepository } from '../repository/patient.repository'
+import { createPatientSchema, type CreatePatientInput } from '../schema/patient.schema'
+
+type Db = Prisma.TransactionClient | typeof prisma
+
+/** Guards against a pathological run of hand-typed `YYYY-n` numbers. */
+const MAX_SKIPS = 50
+
+/**
+ * Next free `YYYY-n`, skipping numbers already taken by hand. Must run inside a
+ * transaction: the counter row stays locked until commit, and a rollback undoes the
+ * bump, so auto numbers have no gaps.
+ */
+export async function allocateFileNumber(tx: Prisma.TransactionClient, year: number): Promise<string> {
+  for (let attempt = 0; attempt < MAX_SKIPS; attempt++) {
+    const candidate = autoFileNumber(year, await fileNumberCounterRepository.increment(tx, year))
+    if (!(await patientRepository.fileNumberExists(tx, candidate))) return candidate
+  }
+  throw new Error(`No free file number for ${year} after ${MAX_SKIPS} attempts`)
+}
+
+/** Read-only preview of the next auto number; reserves nothing. */
+export async function suggestFileNumber(db: Db = prisma, now: Date = new Date()): Promise<string> {
+  const year = clinicYear(now)
+  let sequence = await fileNumberCounterRepository.current(db, year)
+  for (let attempt = 0; attempt < MAX_SKIPS; attempt++) {
+    sequence += 1
+    const candidate = autoFileNumber(year, sequence)
+    if (!(await patientRepository.fileNumberExists(db, candidate))) return candidate
+  }
+  throw new Error(`No free file number for ${year} after ${MAX_SKIPS} attempts`)
+}
+
+/**
+ * Creates a patient inside the caller's transaction (the arrival flow creates the
+ * owner, patient and queue entry together). Throws `FILE_NUMBER_TAKEN` for a
+ * hand-typed number already on file; an auto number racing a hand-typed insert
+ * surfaces as a P2002 the caller retries (see `patientService.create`).
+ */
+export async function createPatient(
+  tx: Prisma.TransactionClient,
+  input: CreatePatientInput,
+  actorId: string,
+  now: Date = new Date(),
+) {
+  const parsed = createPatientSchema.parse(input)
+
+  if (parsed.species === PatientSpecies.OTHER && !parsed.speciesOther) {
+    throw new DomainError(ERROR_CODE.SPECIES_OTHER_REQUIRED)
+  }
+
+  let fileNumber: string
+  if (parsed.fileNumber === null) {
+    fileNumber = await allocateFileNumber(tx, clinicYear(now))
+  } else {
+    fileNumber = canonicalFileNumber(parsed.fileNumber)
+    if (!isValidFileNumber(fileNumber)) throw new DomainError(ERROR_CODE.FILE_NUMBER_INVALID)
+    if (await patientRepository.fileNumberExists(tx, fileNumber)) {
+      throw new DomainError(ERROR_CODE.FILE_NUMBER_TAKEN, { fileNumber })
+    }
+  }
+
+  const name = tidyText(parsed.name)
+  try {
+    return await patientRepository.create(tx, {
+      fileNumber,
+      name,
+      nameNorm: normalizeText(name),
+      species: parsed.species,
+      speciesOther: parsed.species === PatientSpecies.OTHER ? tidyText(parsed.speciesOther ?? '') : null,
+      sex: parsed.sex,
+      breed: parsed.breed ? tidyText(parsed.breed) : null,
+      birthDate: parsed.birthDate ? dateOnly(parsed.birthDate) : null,
+      birthDateEstimated: parsed.birthDate ? parsed.birthDateEstimated : false,
+      weightKg: parsed.weightKg ?? null,
+      ownerId: parsed.ownerId,
+      createdById: actorId,
+    })
+  } catch (error) {
+    // A concurrent hand-typed insert of the same string won the unique index.
+    if (parsed.fileNumber !== null && isUniqueViolation(error, 'fileNumber')) {
+      throw new DomainError(ERROR_CODE.FILE_NUMBER_TAKEN, { fileNumber })
+    }
+    throw error
   }
 }
 
 export const patientService = {
-  list(ownerId?: string) {
-    return patientRepository.findMany(ownerId);
+  /**
+   * Standalone create in its own transaction. In auto mode a lost race against a
+   * hand-typed number is retried once; the retry skips the taken number.
+   */
+  async create(input: CreatePatientInput, actorId: string) {
+    const run = () => prisma.$transaction((tx) => createPatient(tx, input, actorId))
+    try {
+      return await run()
+    } catch (error) {
+      if (input.fileNumber === null && isUniqueViolation(error, 'fileNumber')) return run()
+      throw error
+    }
   },
-
-  async get(id: string) {
-    const patient = await patientRepository.findById(id);
-    if (!patient) throw new PatientNotFoundError(id);
-    return patient;
-  },
-
-  async create(input: CreatePatientInput) {
-    await ownerService.get(input.ownerId);
-    return patientRepository.create(input);
-  },
-
-  async update(id: string, input: UpdatePatientInput) {
-    await this.get(id);
-    return patientRepository.update(id, input);
-  },
-
-  async remove(id: string) {
-    await this.get(id);
-    return patientRepository.softDelete(id);
-  },
-};
+}

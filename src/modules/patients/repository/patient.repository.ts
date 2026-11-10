@@ -1,30 +1,34 @@
-import { prisma } from "@/lib/prisma";
-import type { CreatePatientInput, UpdatePatientInput } from "../schema/patient.schema";
+import 'server-only'
+
+import type { Prisma } from '@/generated/prisma/client'
+import { prisma } from '@/lib/prisma'
+
+type Db = Prisma.TransactionClient | typeof prisma
 
 export const patientRepository = {
-  findMany(ownerId?: string) {
-    return prisma.patient.findMany({
-      where: { deletedAt: null, ...(ownerId ? { ownerId } : {}) },
-      include: { owner: true },
-    });
+  create(db: Db, data: Prisma.PatientUncheckedCreateInput) {
+    return db.patient.create({ data })
   },
 
-  findById(id: string) {
-    return prisma.patient.findFirst({
-      where: { id, deletedAt: null },
-      include: { owner: true },
-    });
+  /** Includes soft-deleted patients: their numbers are retired, never reused. */
+  async fileNumberExists(db: Db, canonical: string): Promise<boolean> {
+    const found = await db.patient.findUnique({ where: { fileNumber: canonical }, select: { id: true } })
+    return found !== null
+  },
+}
+
+export const fileNumberCounterRepository = {
+  /** Bumps (or creates) the year's counter; the row lock serializes concurrent allocations. */
+  async increment(db: Db, year: number): Promise<number> {
+    const rows = await db.$queryRaw<{ lastValue: number }[]>`
+      INSERT INTO file_number_counters (year, "lastValue") VALUES (${year}, 1)
+      ON CONFLICT (year) DO UPDATE SET "lastValue" = file_number_counters."lastValue" + 1
+      RETURNING "lastValue"`
+    return rows[0].lastValue
   },
 
-  create(data: CreatePatientInput) {
-    return prisma.patient.create({ data });
+  async current(db: Db, year: number): Promise<number> {
+    const counter = await db.fileNumberCounter.findUnique({ where: { year } })
+    return counter?.lastValue ?? 0
   },
-
-  update(id: string, data: UpdatePatientInput) {
-    return prisma.patient.update({ where: { id }, data });
-  },
-
-  softDelete(id: string) {
-    return prisma.patient.update({ where: { id }, data: { deletedAt: new Date() } });
-  },
-};
+}
