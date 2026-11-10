@@ -1,0 +1,78 @@
+@use '../../styles/variables' as *;
+@use '../../styles/mixins' as *;
+
+.switch {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: $touch-target-primary;
+  padding: 8px 16px;
+  background: $surface-card;
+  border: 1.5px solid $border-input;
+  border-radius: $radius;
+  cursor: pointer;
+}
+
+.switch--danger {
+  background: $feedback-error-subtle;
+  border-color: $feedback-error;
+}
+
+.switch__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.switch__label {
+  font-weight: 700;
+}
+
+.switch__description {
+  font-size: 14px;
+  color: $content-secondary;
+}
+
+.switch__input {
+  @include visually-hidden;
+}
+
+.switch__track {
+  position: relative;
+  flex-shrink: 0;
+  width: 52px;
+  height: 32px;
+  background: $border-default;
+  border-radius: $radius-pill;
+  transition: background 150ms;
+
+  .switch__input:checked + & {
+    background: $action-primary;
+  }
+
+  .switch--danger .switch__input:checked + & {
+    background: $feedback-error;
+  }
+
+  .switch__input:focus-visible + & {
+    outline: $focus-ring-width solid $focus-ring-outer;
+    outline-offset: $focus-ring-gap;
+    box-shadow: 0 0 0 $focus-ring-gap $focus-ring-inner;
+  }
+}
+
+.switch__thumb {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 24px;
+  height: 24px;
+  background: $surface-card;
+  border-radius: $radius-pill;
+  box-shadow: $shadow-raised;
+  transition: transform 150ms;
+
+  .switch__input:checked + .switch__track & {
+    transform: translateX(20px);
+  }
+}
