@@ -34,7 +34,7 @@ export function toPersonData(input: CreatePersonInput, actorId: string): Prisma.
   return {
     firstNames,
     lastNames,
-    nameNorm: normalizeText(`${firstNames} ${lastNames}`),
+    nameNorm: normalizeText(`${firstNames} ${lastNames}`.trim()),
     dui,
     phone,
     email: parsed.email?.toLowerCase() ?? null,
