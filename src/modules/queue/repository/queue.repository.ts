@@ -13,6 +13,7 @@ type Db = Prisma.TransactionClient | typeof prisma
 export const ENTRY_VIEW_INCLUDE = {
   patient: { include: { owner: true } },
   broughtBy: true,
+  visit: { select: { id: true } },
 } satisfies Prisma.QueueEntryInclude
 
 export type EntryWithRelations = Prisma.QueueEntryGetPayload<{ include: typeof ENTRY_VIEW_INCLUDE }>
@@ -84,6 +85,32 @@ export const queueRepository = {
   ) {
     const result = await tx.queueEntry.updateMany({ where: { id, status: { in: [...from] } }, data })
     return result.count
+  },
+
+  /** Today's entries in display order: emergencies first, then stored order, then turn. */
+  findDayEntries(db: Db, clinicDayId: string) {
+    return db.queueEntry.findMany({
+      where: { clinicDayId },
+      include: ENTRY_VIEW_INCLUDE,
+      orderBy: [{ isEmergency: 'desc' }, { sortKey: 'asc' }, { turnNumber: 'asc' }],
+    })
+  },
+
+  findClinicDay(db: Db, date: Date) {
+    return db.clinicDay.findUnique({ where: { date } })
+  },
+
+  /** Consultations started on an earlier day and never finished. */
+  findOpenFromPreviousDays(db: Db, before: Date) {
+    return db.queueEntry.findMany({
+      where: { status: QueueStatus.IN_CONSULTATION, clinicDay: { date: { lt: before } } },
+      include: ENTRY_VIEW_INCLUDE,
+      orderBy: { arrivedAt: 'asc' },
+    })
+  },
+
+  setSortKey(tx: Prisma.TransactionClient, id: string, sortKey: number) {
+    return tx.queueEntry.update({ where: { id }, data: { sortKey } })
   },
 
   /**

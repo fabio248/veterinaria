@@ -18,6 +18,9 @@ export const ERROR_CODE = {
   IDEMPOTENCY_KEY_REUSED: 'IDEMPOTENCY_KEY_REUSED',
   INVALID_TRANSITION: 'INVALID_TRANSITION',
   NOT_TODAY: 'NOT_TODAY',
+  QUEUE_EMPTY: 'QUEUE_EMPTY',
+  QUEUE_HEAD_CHANGED: 'QUEUE_HEAD_CHANGED',
+  QUEUE_ORDER_CHANGED: 'QUEUE_ORDER_CHANGED',
 } as const
 
 export type ErrorCode = (typeof ERROR_CODE)[keyof typeof ERROR_CODE]
@@ -38,6 +41,9 @@ export const ERROR_STATUS = {
   [ERROR_CODE.IDEMPOTENCY_KEY_REUSED]: 422,
   [ERROR_CODE.INVALID_TRANSITION]: 409,
   [ERROR_CODE.NOT_TODAY]: 409,
+  [ERROR_CODE.QUEUE_EMPTY]: 404,
+  [ERROR_CODE.QUEUE_HEAD_CHANGED]: 409,
+  [ERROR_CODE.QUEUE_ORDER_CHANGED]: 409,
 } satisfies Record<ErrorCode, number>
 
 /** Body of every 4xx response. `message` is developer-facing English, never shown to users. */

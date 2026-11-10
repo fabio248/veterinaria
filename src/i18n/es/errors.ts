@@ -17,6 +17,9 @@ export const ERROR_COPY = {
   IDEMPOTENCY_KEY_REUSED: 'Algo salió mal al reenviar. Vuelve a intentarlo desde la búsqueda.',
   INVALID_TRANSITION: 'Este turno cambió desde otro teléfono. Revisa la cola.',
   NOT_TODAY: 'Este turno es de otro día y ya no se puede cambiar.',
+  QUEUE_EMPTY: 'No hay pacientes en espera.',
+  QUEUE_HEAD_CHANGED: 'La cola cambió desde otro teléfono.',
+  QUEUE_ORDER_CHANGED: 'Alguien más cambió la cola. La actualizamos.',
 } satisfies Record<ErrorCode, string>
 
 export const NETWORK_COPY = {

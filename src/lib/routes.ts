@@ -10,6 +10,9 @@ export const ROUTES = {
   arrivalPatient: (patientId: string) => `/llegada/paciente/${encodeURIComponent(patientId)}`,
   arrivalTicket: (entryId: string) => `/llegada/turno/${encodeURIComponent(entryId)}`,
   queue: '/cola',
+  /** Expediente; `visitId` = the consultation just started from the queue. */
+  patientRecord: (patientId: string, options?: { visitId?: string }) =>
+    `/pacientes/${encodeURIComponent(patientId)}${options?.visitId ? `?visita=${encodeURIComponent(options.visitId)}` : ''}`,
 } as const
 
 /** API routes (English: code, never shown to users). */
@@ -20,6 +23,10 @@ export const API_ROUTES = {
   nextFileNumber: '/api/patients/next-file-number',
   fileNumberAvailability: (value: string) =>
     `/api/patients/file-number-availability?value=${encodeURIComponent(value)}`,
+  queue: '/api/queue',
+  queueCallNext: '/api/queue/call-next',
+  queueEntry: (entryId: string) => `/api/queue/entries/${encodeURIComponent(entryId)}`,
+  queueEntryMove: (entryId: string) => `/api/queue/entries/${encodeURIComponent(entryId)}/move`,
   queueEntryAction: (entryId: string, action: string) =>
     `/api/queue/entries/${encodeURIComponent(entryId)}/${action}`,
 } as const

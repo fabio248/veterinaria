@@ -4,12 +4,23 @@ import type { Prisma } from '@/generated/prisma/client'
 import { QueueCancelReason, QueueEventType, QueueStatus, type VisitReason } from '@/generated/prisma/enums'
 import { DomainError, ERROR_CODE } from '@/lib/errors'
 import { prisma } from '@/lib/prisma'
+import { ROUTES } from '@/lib/routes'
 import { clinicToday, dateOnly } from '@/lib/time/clinic-date'
 import { maskPhone } from '@/modules/people/phone'
 
-import { ACTIVE_STATUSES } from '../constants'
+import { ACTIVE_STATUSES, WAITING_LIST_STATUSES } from '../constants'
 import { queueRepository, type EntryWithRelations } from '../repository/queue.repository'
-import type { QueueEntryView } from '../schema/queue.schema'
+import {
+  MOVE_DIRECTION,
+  QUEUE_ACTION,
+  type MoveDirection,
+  type QueueAction,
+  type QueueActionResult,
+  type QueueEntryView,
+  type QueueSnapshot,
+} from '../schema/queue.schema'
+
+const { WAITING, CALLED, IN_CONSULTATION, DONE, NO_SHOW, CANCELLED } = QueueStatus
 
 export type EnqueueInput = {
   patientId: string
@@ -25,7 +36,14 @@ function displayName(person: { firstNames: string; lastNames: string }) {
   return `${person.firstNames} ${person.lastNames}`.trim()
 }
 
-export function toEntryView(entry: EntryWithRelations, options: { isNewPatient?: boolean } = {}): QueueEntryView {
+function iso(date: Date | null) {
+  return date ? date.toISOString() : null
+}
+
+export function toEntryView(
+  entry: EntryWithRelations,
+  options: { isNewPatient?: boolean; timesToday?: number } = {},
+): QueueEntryView {
   const { patient } = entry
   return {
     id: entry.id,
@@ -35,7 +53,12 @@ export function toEntryView(entry: EntryWithRelations, options: { isNewPatient?:
     reasons: entry.reasons,
     note: entry.note,
     arrivedAt: entry.arrivedAt.toISOString(),
+    calledAt: iso(entry.calledAt),
+    startedAt: iso(entry.startedAt),
     cancelReason: entry.cancelReason,
+    noShowAuto: entry.noShowAuto,
+    visitId: entry.visit?.id ?? null,
+    timesToday: options.timesToday ?? 1,
     patient: {
       id: patient.id,
       name: patient.name,
@@ -99,35 +122,109 @@ export async function enqueueInTransaction(
   return entry
 }
 
-async function transitionToday(
-  id: string,
-  from: readonly QueueStatus[],
-  to: QueueStatus,
-  data: Prisma.QueueEntryUncheckedUpdateManyInput,
-  event: QueueEventType,
-  actorId: string,
-  now: Date,
-) {
-  return prisma.$transaction(async (tx) => {
-    const entry = await queueRepository.findById(tx, id)
-    if (!entry) throw new DomainError(ERROR_CODE.NOT_FOUND)
-    if (entry.clinicDay.date.toISOString().slice(0, 10) !== clinicToday(now)) {
-      throw new DomainError(ERROR_CODE.NOT_TODAY)
-    }
-    // Restoring keeps sortKey and the emergency flag, so the entry returns to its place;
-    // the day lock serializes it with other order changes.
-    await queueRepository.lockClinicDay(tx, clinicToday(now))
+type ActionContext = { tx: Prisma.TransactionClient; entry: EntryWithRelations; actorId: string; now: Date }
 
-    const changed = await queueRepository.transition(tx, id, from, { status: to, ...data })
-    if (changed === 0) {
-      // A resend after a lost response finds the entry already there: success.
-      if (entry.status === to) return toEntryView(entry)
-      throw new DomainError(ERROR_CODE.INVALID_TRANSITION, { status: entry.status })
-    }
-    await queueRepository.addEvent(tx, { entryId: id, type: event, actorId })
-    const updated = await queueRepository.findById(tx, id)
-    return toEntryView(updated!)
-  })
+type ActionDefinition = {
+  from: readonly QueueStatus[]
+  to: QueueStatus
+  event: QueueEventType
+  data: (ctx: ActionContext) => Prisma.QueueEntryUncheckedUpdateManyInput
+  /** Allowed on an earlier day's entry (finishing a consultation left open overnight). */
+  allowPastDay?: boolean
+  before?: (ctx: ActionContext) => Promise<void>
+  after?: (ctx: ActionContext) => Promise<void>
+}
+
+/** Every status change the queue screen can make. Each one is a compare-and-swap. */
+const ACTIONS: Record<QueueAction, ActionDefinition> = {
+  [QUEUE_ACTION.CALL]: {
+    from: [WAITING],
+    to: CALLED,
+    event: QueueEventType.CALLED,
+    data: ({ now, actorId }) => ({ calledAt: now, calledById: actorId }),
+  },
+  [QUEUE_ACTION.RETURN]: {
+    from: [CALLED],
+    to: WAITING,
+    event: QueueEventType.RELEASED,
+    data: () => ({ calledAt: null, calledById: null }),
+  },
+  [QUEUE_ACTION.START]: {
+    from: [WAITING, CALLED],
+    to: IN_CONSULTATION,
+    event: QueueEventType.STARTED,
+    data: ({ now, actorId }) => ({ startedAt: now, startedById: actorId }),
+    // Share-lock the patient: a concurrent «registered by mistake» delete can't slip in.
+    before: async ({ tx, entry }) => {
+      if (!(await queueRepository.lockLivePatient(tx, entry.patientId))) {
+        throw new DomainError(ERROR_CODE.PATIENT_DELETED)
+      }
+    },
+    after: async ({ tx, entry, actorId }) => {
+      await tx.visit.create({ data: { patientId: entry.patientId, queueEntryId: entry.id, createdById: actorId } })
+    },
+  },
+  [QUEUE_ACTION.RELEASE]: {
+    from: [IN_CONSULTATION],
+    to: WAITING,
+    event: QueueEventType.RELEASED,
+    data: () => ({ startedAt: null, startedById: null, calledAt: null, calledById: null }),
+    // The visit is still the empty hand-off stub; the consultation team adds a guard once it holds notes.
+    after: async ({ tx, entry }) => {
+      await tx.visit.deleteMany({ where: { queueEntryId: entry.id } })
+    },
+  },
+  [QUEUE_ACTION.FINISH]: {
+    from: [IN_CONSULTATION],
+    to: DONE,
+    event: QueueEventType.FINISHED,
+    data: ({ now }) => ({ closedAt: now }),
+    allowPastDay: true,
+  },
+  [QUEUE_ACTION.NO_SHOW]: {
+    from: [WAITING, CALLED],
+    to: NO_SHOW,
+    event: QueueEventType.NO_SHOW,
+    data: ({ now }) => ({ closedAt: now, noShowAuto: false }),
+  },
+  [QUEUE_ACTION.REINSTATE]: {
+    from: [NO_SHOW],
+    to: WAITING,
+    event: QueueEventType.REINSTATED,
+    // sortKey and the emergency flag are untouched: it returns to its original place.
+    data: () => ({ closedAt: null, noShowAuto: false, calledAt: null, calledById: null }),
+  },
+  [QUEUE_ACTION.CANCEL]: {
+    from: [WAITING, CALLED],
+    to: CANCELLED,
+    event: QueueEventType.CANCELLED,
+    data: ({ now }) => ({ closedAt: now }),
+  },
+  [QUEUE_ACTION.RESTORE]: {
+    from: [CANCELLED],
+    to: WAITING,
+    event: QueueEventType.RESTORED,
+    data: () => ({ closedAt: null, cancelReason: null }),
+  },
+}
+
+function isToday(entry: { clinicDay: { date: Date } }, now: Date) {
+  return entry.clinicDay.date.toISOString().slice(0, 10) === clinicToday(now)
+}
+
+function resultFor(entry: EntryWithRelations, action: QueueAction): QueueActionResult {
+  const view = toEntryView(entry)
+  if (action === QUEUE_ACTION.START && view.visitId) {
+    return { entry: view, href: ROUTES.patientRecord(view.patient.id, { visitId: view.visitId }) }
+  }
+  return { entry: view }
+}
+
+/** Day-locked list of today's WAITING + CALLED entries in display order. */
+async function lockedWaitingList(tx: Prisma.TransactionClient, now: Date) {
+  const day = await queueRepository.lockClinicDay(tx, clinicToday(now))
+  const entries = await queueRepository.findDayEntries(tx, day.id)
+  return entries.filter((entry) => WAITING_LIST_STATUSES.includes(entry.status))
 }
 
 export const queueService = {
@@ -159,29 +256,168 @@ export const queueService = {
     return entries.map((entry) => ({ ...entry, arrivedAt: entry.arrivedAt.toISOString() }))
   },
 
-  /** «Cancelar turno» / «Deshacer»: WAITING or CALLED → CANCELLED; the turn number stays used. */
-  cancel(id: string, reason: QueueCancelReason | undefined, actorId: string, now: Date = new Date()) {
-    return transitionToday(
-      id,
-      [QueueStatus.WAITING, QueueStatus.CALLED],
-      QueueStatus.CANCELLED,
-      { closedAt: now, cancelReason: reason ?? QueueCancelReason.REGISTERED_BY_MISTAKE },
-      QueueEventType.CANCELLED,
-      actorId,
-      now,
-    )
+  /** Everything the queue screen shows, grouped by status, in display order. */
+  async snapshot(now: Date = new Date()): Promise<QueueSnapshot> {
+    const clinicDate = clinicToday(now)
+    await prisma.$transaction((tx) => queueRepository.closePastDays(tx, clinicDate))
+
+    const day = await queueRepository.findClinicDay(prisma, dateOnly(clinicDate))
+    const [entries, openFromPreviousDays] = await Promise.all([
+      day ? queueRepository.findDayEntries(prisma, day.id) : Promise.resolve([]),
+      queueRepository.findOpenFromPreviousDays(prisma, dateOnly(clinicDate)),
+    ])
+
+    // «2.ª vez hoy»: rank each entry among the pet's entries today, by turn.
+    const timesToday = new Map<string, number>()
+    const seen = new Map<string, number>()
+    for (const entry of [...entries].sort((a, b) => a.turnNumber - b.turnNumber)) {
+      const count = (seen.get(entry.patientId) ?? 0) + 1
+      seen.set(entry.patientId, count)
+      timesToday.set(entry.id, count)
+    }
+
+    const view = (entry: EntryWithRelations) => toEntryView(entry, { timesToday: timesToday.get(entry.id) })
+    const byStatus = (statuses: readonly QueueStatus[]) =>
+      entries.filter((entry) => statuses.includes(entry.status)).map(view)
+    const byTurn = (list: QueueEntryView[]) => [...list].sort((a, b) => a.turnNumber - b.turnNumber)
+
+    return {
+      clinicDate,
+      serverNow: now.toISOString(),
+      waiting: byStatus(WAITING_LIST_STATUSES),
+      inConsultation: byTurn(byStatus([IN_CONSULTATION])),
+      noShow: byTurn(byStatus([NO_SHOW])),
+      done: byTurn(byStatus([DONE])),
+      cancelled: byTurn(byStatus([CANCELLED])),
+      openFromPreviousDays: openFromPreviousDays.map((entry) => toEntryView(entry)),
+    }
   },
 
-  /** «Restaurar»: back to WAITING at its original place (sortKey and emergency flag untouched). */
-  restore(id: string, actorId: string, now: Date = new Date()) {
-    return transitionToday(
-      id,
-      [QueueStatus.CANCELLED],
-      QueueStatus.WAITING,
-      { closedAt: null, cancelReason: null, noShowAuto: false },
-      QueueEventType.RESTORED,
-      actorId,
-      now,
-    )
+  /**
+   * Applies a status change. A resend that finds the entry already in the target
+   * status succeeds (lost response on cellular); any other mismatch is
+   * `INVALID_TRANSITION` with the current status.
+   */
+  async act(
+    id: string,
+    action: QueueAction,
+    actorId: string,
+    options: { cancelReason?: QueueCancelReason } = {},
+    now: Date = new Date(),
+  ): Promise<QueueActionResult> {
+    const definition = ACTIONS[action]
+    return prisma.$transaction(async (tx) => {
+      const entry = await queueRepository.findById(tx, id)
+      if (!entry) throw new DomainError(ERROR_CODE.NOT_FOUND)
+      if (!definition.allowPastDay && !isToday(entry, now)) throw new DomainError(ERROR_CODE.NOT_TODAY)
+
+      const ctx: ActionContext = { tx, entry, actorId, now }
+      await definition.before?.(ctx)
+      // Status changes that affect the order (restore, reinstate…) serialize on the day lock.
+      if (isToday(entry, now)) await queueRepository.lockClinicDay(tx, clinicToday(now))
+
+      const data = definition.data(ctx)
+      if (action === QUEUE_ACTION.CANCEL) {
+        data.cancelReason = options.cancelReason ?? QueueCancelReason.REGISTERED_BY_MISTAKE
+      }
+      const changed = await queueRepository.transition(tx, id, definition.from, { status: definition.to, ...data })
+      if (changed === 0) {
+        const current = (await queueRepository.findById(tx, id))!
+        if (current.status === definition.to) return resultFor(current, action)
+        throw new DomainError(ERROR_CODE.INVALID_TRANSITION, { status: current.status })
+      }
+
+      await definition.after?.(ctx)
+      await queueRepository.addEvent(tx, { entryId: id, type: definition.event, actorId })
+      return resultFor((await queueRepository.findById(tx, id))!, action)
+    })
+  },
+
+  /**
+   * «Llamar siguiente»: calls the first WAITING entry, but only if it is the one the
+   * user saw. Otherwise 409 with the new head — never substitute someone silently.
+   */
+  async callNext(expectedEntryId: string, actorId: string, now: Date = new Date()): Promise<QueueActionResult> {
+    return prisma.$transaction(async (tx) => {
+      const head = (await lockedWaitingList(tx, now)).find((entry) => entry.status === WAITING)
+      if (!head) throw new DomainError(ERROR_CODE.QUEUE_EMPTY)
+      if (head.id !== expectedEntryId) {
+        throw new DomainError(ERROR_CODE.QUEUE_HEAD_CHANGED, { head: toEntryView(head) })
+      }
+      await queueRepository.transition(tx, head.id, [WAITING], {
+        status: CALLED,
+        calledAt: now,
+        calledById: actorId,
+      })
+      await queueRepository.addEvent(tx, { entryId: head.id, type: QueueEventType.CALLED, actorId })
+      return { entry: toEntryView((await queueRepository.findById(tx, head.id))!) }
+    })
+  },
+
+  /**
+   * Subir / Bajar swap with the neighbour in the same group (emergencies stay
+   * above everyone else); Pasar al frente goes before the group's first entry.
+   */
+  async move(
+    id: string,
+    direction: MoveDirection,
+    expectedNeighborId: string | undefined,
+    actorId: string,
+    now: Date = new Date(),
+  ): Promise<QueueActionResult> {
+    return prisma.$transaction(async (tx) => {
+      const list = await lockedWaitingList(tx, now)
+      const entry = list.find((candidate) => candidate.id === id)
+      if (!entry) throw new DomainError(ERROR_CODE.QUEUE_ORDER_CHANGED)
+      const group = list.filter((candidate) => candidate.isEmergency === entry.isEmergency)
+      const index = group.findIndex((candidate) => candidate.id === id)
+
+      if (direction === MOVE_DIRECTION.TOP) {
+        if (index > 0) await queueRepository.setSortKey(tx, id, group[0].sortKey - 1)
+        await queueRepository.addEvent(tx, { entryId: id, type: QueueEventType.MOVED_TOP, actorId })
+      } else {
+        const neighbor = group[direction === MOVE_DIRECTION.UP ? index - 1 : index + 1]
+        if (!neighbor || (expectedNeighborId !== undefined && neighbor.id !== expectedNeighborId)) {
+          throw new DomainError(ERROR_CODE.QUEUE_ORDER_CHANGED)
+        }
+        // Keys can tie (turn number breaks the tie); nudge past the neighbour instead of swapping equal keys.
+        const [mine, theirs] =
+          entry.sortKey === neighbor.sortKey
+            ? direction === MOVE_DIRECTION.UP
+              ? [neighbor.sortKey - 1, neighbor.sortKey]
+              : [neighbor.sortKey + 1, neighbor.sortKey]
+            : [neighbor.sortKey, entry.sortKey]
+        await queueRepository.setSortKey(tx, id, mine)
+        await queueRepository.setSortKey(tx, neighbor.id, theirs)
+        await queueRepository.addEvent(tx, {
+          entryId: id,
+          type: direction === MOVE_DIRECTION.UP ? QueueEventType.MOVED_UP : QueueEventType.MOVED_DOWN,
+          actorId,
+        })
+      }
+      return { entry: toEntryView((await queueRepository.findById(tx, id))!) }
+    })
+  },
+
+  /** «Marcar / Quitar emergencia». sortKey is untouched, so «Quitar» returns it to its arrival place. */
+  async setEmergency(id: string, isEmergency: boolean, actorId: string, now: Date = new Date()) {
+    return prisma.$transaction(async (tx) => {
+      await queueRepository.lockClinicDay(tx, clinicToday(now))
+      const entry = await queueRepository.findById(tx, id)
+      if (!entry) throw new DomainError(ERROR_CODE.NOT_FOUND)
+      if (!isToday(entry, now)) throw new DomainError(ERROR_CODE.NOT_TODAY)
+      if (!WAITING_LIST_STATUSES.includes(entry.status)) {
+        throw new DomainError(ERROR_CODE.INVALID_TRANSITION, { status: entry.status })
+      }
+      if (entry.isEmergency !== isEmergency) {
+        await tx.queueEntry.update({ where: { id }, data: { isEmergency } })
+        await queueRepository.addEvent(tx, {
+          entryId: id,
+          type: isEmergency ? QueueEventType.EMERGENCY_ON : QueueEventType.EMERGENCY_OFF,
+          actorId,
+        })
+      }
+      return { entry: toEntryView((await queueRepository.findById(tx, id))!) }
+    })
   },
 }
