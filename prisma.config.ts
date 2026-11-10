@@ -7,7 +7,8 @@ export default defineConfig({
   schema: "prisma/schema.prisma",
   migrations: {
     path: "prisma/migrations",
-    seed: "tsx prisma/seed.ts",
+    // react-server condition lets `server-only` modules load outside Next.js.
+    seed: "tsx --conditions=react-server prisma/seed.ts",
   },
   datasource: {
     // Migrations need a direct (unpooled) connection on Neon; locally both URLs are the same.
