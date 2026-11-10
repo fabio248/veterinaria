@@ -32,3 +32,14 @@ export function formatShortDate(iso: string, now: Date = new Date()): string {
 export function formatList(items: string[]): string {
   return new Intl.ListFormat('es', { type: 'conjunction' }).format(items)
 }
+
+const TIME = new Intl.DateTimeFormat('es-SV', {
+  hour: 'numeric',
+  minute: '2-digit',
+  timeZone: CLINIC_TIME_ZONE,
+})
+
+/** «8:12 a. m.» in clinic time. */
+export function formatTime(iso: string): string {
+  return TIME.format(new Date(iso))
+}
