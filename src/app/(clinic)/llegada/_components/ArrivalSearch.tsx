@@ -8,6 +8,7 @@ import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useElapsedFlag } from '@/hooks/useElapsedFlag'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 import { arrivalSearchCopy as copy } from '@/i18n/es/arrival'
+import { keepFocus } from '@/lib/dom/keep-focus'
 import { api } from '@/lib/http/api-client'
 import { API_ROUTES, ROUTES } from '@/lib/routes'
 import { normalizeText } from '@/lib/text/normalize'
@@ -16,6 +17,7 @@ import { isSearchable } from '@/modules/arrival/classify-query'
 import type { SearchResult } from '@/modules/arrival/schema/search.schema'
 
 import styles from './arrival-search.module.scss'
+import { rememberArrivalQuery } from './handoff'
 import { SearchResultRow } from './SearchResultRow'
 
 const DEBOUNCE_MS = 250
@@ -214,7 +216,12 @@ export function ArrivalSearch() {
 
       {active && trimmed.length > 0 ? (
         <div className={styles['arrival-search__register']}>
-          <Link href={ROUTES.arrivalNewPatient()} className={styles['arrival-search__register-button']}>
+          <Link
+            href={ROUTES.arrivalNewPatient()}
+            onPointerDown={keepFocus}
+            onClick={() => rememberArrivalQuery(trimmed)}
+            className={styles['arrival-search__register-button']}
+          >
             {copy.registerNew}
           </Link>
         </div>

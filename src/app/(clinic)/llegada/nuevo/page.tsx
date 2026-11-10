@@ -1,13 +1,18 @@
 import type { Metadata } from 'next'
 
-import { ComingSoon } from '@/components/ComingSoon'
-import { arrivalPlaceholderCopy as copy } from '@/i18n/es/arrival'
-import { ROUTES } from '@/lib/routes'
+import { newPatientCopy } from '@/i18n/es/arrival'
+import { personService } from '@/modules/people/service/person.service'
+
+import { NewPatientForm } from '../_components/NewPatientForm'
 
 export const metadata: Metadata = {
-  title: copy.newPatientTitle,
+  title: newPatientCopy.title,
 }
 
-export default function NewPatientPage() {
-  return <ComingSoon title={copy.newPatientTitle} message={copy.comingSoon} backHref={ROUTES.arrival} backLabel={copy.back} />
+/** `?propietario=<personId>` links the new pet to an existing owner («Nueva mascota para …»). */
+export default async function NewPatientPage({ searchParams }: PageProps<'/llegada/nuevo'>) {
+  const { propietario } = await searchParams
+  const ownerId = typeof propietario === 'string' ? propietario : null
+  const linkedOwner = ownerId ? await personService.getSummary(ownerId) : null
+  return <NewPatientForm linkedOwner={linkedOwner} />
 }

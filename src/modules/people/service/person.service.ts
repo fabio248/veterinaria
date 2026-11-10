@@ -7,7 +7,7 @@ import { prisma } from '@/lib/prisma'
 import { normalizeText, tidyText } from '@/lib/text/normalize'
 
 import { canonicalDui } from '../dui'
-import { canonicalPhone } from '../phone'
+import { canonicalPhone, maskPhone } from '../phone'
 import { personRepository } from '../repository/person.repository'
 import { createPersonSchema, type CreatePersonInput } from '../schema/person.schema'
 
@@ -44,6 +44,18 @@ export function toPersonData(input: CreatePersonInput, actorId: string): Prisma.
 }
 
 export const personService = {
+  /** Name and masked phone of a live person, or null (bad id, deleted). */
+  async getSummary(id: string) {
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return null
+    const person = await prisma.person.findFirst({ where: { id, deletedAt: null } })
+    if (!person) return null
+    return {
+      id: person.id,
+      displayName: `${person.firstNames} ${person.lastNames}`.trim(),
+      phoneMasked: person.phone ? maskPhone(person.phone) : null,
+    }
+  },
+
   /**
    * Creates a person. A DUI already on file is a hard conflict (`DUI_TAKEN` with the
    * existing person's id) so the caller can offer «Usar a …». Phone-based soft

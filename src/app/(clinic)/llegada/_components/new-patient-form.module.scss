@@ -1,0 +1,186 @@
+@use '../../../../styles/variables' as *;
+@use '../../../../styles/mixins' as *;
+
+// Phone: one column in the order of the conversation at the door.
+// Tablet+: Mascota | Propietario side by side; Expediente and Hoy span both.
+.new-patient-form {
+  display: grid;
+  gap: 24px;
+  max-width: 880px;
+
+  @include from($bp-tablet) {
+    grid-template-columns: 1fr 1fr;
+    column-gap: 32px;
+  }
+}
+
+.new-patient-form__header,
+.new-patient-form__summary,
+.new-patient-form__footer {
+  @include from($bp-tablet) {
+    grid-column: 1 / -1;
+  }
+}
+
+.new-patient-form__header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.new-patient-form__back {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-height: $touch-target;
+  font-weight: 600;
+  color: $content-link;
+}
+
+.new-patient-form__title {
+  font-size: 26px;
+}
+
+.new-patient-form__intro {
+  color: $content-secondary;
+}
+
+.new-patient-form__summary {
+  padding: 12px 16px;
+  font-weight: 700;
+  color: $feedback-error;
+  background: $feedback-error-subtle;
+  border-radius: $radius;
+}
+
+.new-patient-form__section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.new-patient-form__section--wide {
+  @include from($bp-tablet) {
+    grid-column: 1 / -1;
+  }
+}
+
+.new-patient-form__section-title {
+  padding-bottom: 4px;
+  font-size: 20px;
+  border-bottom: 1px solid $border-subtle;
+}
+
+.new-patient-form__file-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: $content-secondary;
+}
+
+.new-patient-form__badge {
+  padding: 2px 10px;
+  font-weight: 700;
+  color: $feedback-info;
+  background: $feedback-info-subtle;
+  border-radius: $radius-pill;
+}
+
+.new-patient-form__link {
+  min-height: $touch-target;
+  font-weight: 600;
+  color: $content-link;
+  text-decoration: underline;
+}
+
+.new-patient-form__age {
+  display: grid;
+  grid-template-columns: minmax(96px, 120px) 1fr;
+  align-items: start;
+  gap: 12px;
+}
+
+.new-patient-form__pair {
+  display: grid;
+  gap: 16px;
+
+  @include from($bp-phone-lg) {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.new-patient-form__owner-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 16px;
+  background: $surface-subtle;
+  border-radius: $radius;
+}
+
+.new-patient-form__owner-label {
+  color: $content-secondary;
+}
+
+.new-patient-form__footer {
+  position: sticky;
+  bottom: calc(#{$shell-tabbar-height} + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 0;
+  background: $surface-page;
+
+  :global(:root:has(input:focus)) & {
+    bottom: 0;
+  }
+
+  @include from($bp-tablet) {
+    bottom: 0;
+  }
+}
+
+.new-patient-form__error {
+  font-weight: 600;
+  color: $feedback-error;
+}
+
+.new-patient-form__status {
+  font-size: 14px;
+  font-weight: 600;
+  color: $feedback-warning;
+}
+
+.new-patient-form__submit {
+  min-height: $touch-target-primary;
+  padding: 0 24px;
+  font-size: 17px;
+  font-weight: 700;
+  color: $content-on-action;
+  background: $action-primary;
+  border-radius: $radius;
+
+  &:disabled {
+    opacity: 0.7;
+  }
+
+  &:active:not(:disabled) {
+    background: $action-primary-active;
+  }
+
+  @include fine-pointer {
+    &:hover:not(:disabled) {
+      background: $action-primary-hover;
+    }
+  }
+
+  @include from($bp-tablet) {
+    justify-self: start;
+    align-self: flex-start;
+  }
+}
