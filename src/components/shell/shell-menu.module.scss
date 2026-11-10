@@ -1,0 +1,41 @@
+@use '../../styles/variables' as *;
+@use '../../styles/mixins' as *;
+
+.shell-menu__button {
+  display: grid;
+  flex-shrink: 0;
+  margin-left: auto;
+  place-items: center;
+  width: $touch-target;
+  height: $touch-target;
+  color: $content-on-brand;
+  border-radius: $radius-pill;
+
+  @include fine-pointer {
+    &:hover {
+      background: color-mix(in srgb, currentColor 12%, transparent);
+    }
+  }
+}
+
+.shell-menu__icon {
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+}
+
+// Popover: overrides the UA's centered `inset: 0; margin: auto`.
+.shell-menu__panel {
+  position: fixed;
+  inset: auto;
+  top: calc(#{$shell-header-height} + env(safe-area-inset-top) + 4px);
+  right: max(8px, env(safe-area-inset-right));
+  width: min(320px, calc(100vw - 16px));
+  margin: 0;
+  padding: 16px;
+  color: $content-primary;
+  background: $surface-card;
+  border: 1px solid $border-subtle;
+  border-radius: $radius-lg;
+  box-shadow: $shadow-raised;
+}
