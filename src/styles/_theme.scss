@@ -1,0 +1,192 @@
+// UES Vet color system — source: agent-os/product/discovery/reference/preview_1.html
+//
+// Layer 1: primitives, identical in every theme.
+// Layer 2: semantic tokens, the only layer components use (via `_variables.scss`).
+// Switching theme only re-aliases layer 2.
+//
+// `<html data-theme="light|dark">` forces a theme; no attribute follows the OS.
+// This is the ONLY file allowed to contain raw color values.
+
+@mixin semantic-light {
+  color-scheme: light;
+  --content-primary: var(--gray-900);
+  --content-secondary: var(--gray-600);
+  --content-disabled: var(--gray-400);
+  --content-on-action: var(--white);
+  --content-on-action-secondary: var(--white);
+  --content-on-brand: var(--white);
+  --content-on-feedback: var(--white);
+  --content-link: var(--crimson-700);
+  --surface-page: var(--white);
+  --surface-subtle: var(--gray-50);
+  --surface-card: var(--white);
+  --surface-brand: var(--crimson-700);
+  --surface-brand-subtle: var(--crimson-50);
+  --border-subtle: var(--gray-100);
+  --border-default: var(--gray-200);
+  --border-input: var(--gray-500);
+  --focus-ring-inner: var(--white);
+  --focus-ring-outer: var(--crimson-700);
+  --focus-ring-on-brand-inner: var(--crimson-900);
+  --focus-ring-on-brand-outer: var(--white);
+  --action-primary: var(--crimson-700);
+  --action-primary-hover: var(--crimson-800);
+  --action-primary-active: var(--crimson-900);
+  --action-secondary: var(--teal-700);
+  --action-secondary-hover: var(--teal-800);
+  --feedback-success: var(--green-700);
+  --feedback-success-subtle: var(--green-50);
+  --feedback-warning: var(--amber-700);
+  --feedback-warning-subtle: var(--amber-50);
+  --feedback-error: var(--red-600);
+  --feedback-error-subtle: var(--red-50);
+  --feedback-info: var(--blue-700);
+  --feedback-info-subtle: var(--blue-50);
+  --shadow-color: rgb(24 16 17 / 14%);
+}
+
+@mixin semantic-dark {
+  color-scheme: dark;
+  --content-primary: var(--gray-50);
+  --content-secondary: var(--gray-300);
+  --content-disabled: var(--gray-600);
+  --content-on-action: var(--white);
+  --content-on-action-secondary: var(--gray-900);
+  --content-on-brand: var(--white);
+  --content-on-feedback: var(--gray-900);
+  --content-link: var(--crimson-300);
+  --surface-page: var(--gray-900);
+  --surface-subtle: var(--gray-800);
+  --surface-card: var(--gray-800);
+  --surface-brand: var(--crimson-800);
+  --surface-brand-subtle: var(--crimson-900);
+  --border-subtle: var(--gray-700);
+  --border-default: var(--gray-600);
+  --border-input: var(--gray-400);
+  --focus-ring-inner: var(--gray-900);
+  --focus-ring-outer: var(--crimson-300);
+  --focus-ring-on-brand-inner: var(--crimson-900);
+  --focus-ring-on-brand-outer: var(--gray-50);
+  --action-primary: var(--crimson-500);
+  --action-primary-hover: var(--crimson-600);
+  --action-primary-active: var(--crimson-700);
+  --action-secondary: var(--teal-300);
+  --action-secondary-hover: var(--teal-200);
+  --feedback-success: var(--green-400);
+  --feedback-success-subtle: var(--green-900);
+  --feedback-warning: var(--amber-400);
+  --feedback-warning-subtle: var(--amber-900);
+  --feedback-error: var(--red-300);
+  --feedback-error-subtle: var(--red-900);
+  --feedback-info: var(--blue-300);
+  --feedback-info-subtle: var(--blue-900);
+  --shadow-color: rgb(0 0 0 / 45%);
+}
+
+// Layer 1 — primitives
+:root {
+  --crimson-50: #fde8e8;
+  --crimson-100: #fad1d2;
+  --crimson-200: #f6a2a5;
+  --crimson-300: #f17478;
+  --crimson-400: #ed454b;
+  --crimson-500: #e8171e;
+  --crimson-600: #ba1218;
+  --crimson-700: #8b0e13; // exact UES header color
+  --crimson-800: #5d090c;
+  --crimson-900: #2e0506;
+  // The preview renders different teal swatches than its CSS variables; these are the variables.
+  --teal-50: #ebfaf8;
+  --teal-100: #d6f5f1;
+  --teal-200: #adebe2;
+  --teal-300: #85e0d4;
+  --teal-400: #5cd6c6;
+  --teal-500: #33ccb8;
+  --teal-600: #29a393;
+  --teal-700: #1f7a6e;
+  --teal-800: #145249;
+  --teal-900: #0a2925;
+  --green-50: #e9fbf0;
+  --green-100: #d4f7e1;
+  --green-200: #a8f0c2;
+  --green-300: #7de8a4;
+  --green-400: #52e086;
+  --green-500: #26d968;
+  --green-600: #1fad53;
+  --green-700: #17823e;
+  --green-800: #0f5729;
+  --green-900: #082b15;
+  --amber-50: #fef5e7;
+  --amber-100: #fdecce;
+  --amber-200: #fbd99d;
+  --amber-300: #f9c56c;
+  --amber-400: #f7b23b;
+  --amber-500: #f59f0a;
+  --amber-600: #c47f08;
+  --amber-700: #935f06;
+  --amber-800: #624004;
+  --amber-900: #312002;
+  --red-50: #fcebe8;
+  --red-100: #f9d7d2;
+  --red-200: #f4afa4;
+  --red-300: #ee8777;
+  --red-400: #e95f49;
+  --red-500: #e3371c;
+  --red-600: #b62c16;
+  --red-700: #882111;
+  --red-800: #5b160b;
+  --red-900: #2d0b06;
+  --blue-50: #e8f1fc;
+  --blue-100: #d1e2fa;
+  --blue-200: #a3c5f5;
+  --blue-300: #75a8f0;
+  --blue-400: #478beb;
+  --blue-500: #196ee6;
+  --blue-600: #1458b8;
+  --blue-700: #0f428a;
+  --blue-800: #0a2c5c;
+  --blue-900: #05162e;
+  --gray-900: #181011;
+  --gray-800: #352727;
+  --gray-700: #503f3f;
+  --gray-600: #6c5657;
+  --gray-500: #8a7576;
+  --gray-400: #a38f8f;
+  --gray-300: #bca9aa;
+  --gray-200: #d3c5c5;
+  --gray-100: #eae1e2;
+  --gray-50: #fbf9f9;
+  --black: #000000;
+  --white: #ffffff;
+
+  // `--font-figtree` / `--font-fraunces` are injected by next/font in the root layout.
+  --font-sans: var(--font-figtree), system-ui, sans-serif;
+  --font-display: var(--font-fraunces), Georgia, serif;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --focus-ring-width: 2px;
+  --focus-ring-gap: 2px;
+}
+
+// Layer 2 — semantic
+:root,
+[data-theme='light'] {
+  @include semantic-light;
+}
+
+[data-theme='dark'] {
+  @include semantic-dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    @include semantic-dark;
+  }
+}
+
+// Inside brand-colored areas the focus ring inverts so it never blends into the crimson.
+[data-surface='brand'] {
+  --focus-ring-inner: var(--focus-ring-on-brand-inner);
+  --focus-ring-outer: var(--focus-ring-on-brand-outer);
+}
