@@ -1,0 +1,145 @@
+@use '../../../../styles/variables' as *;
+@use '../../../../styles/mixins' as *;
+
+.queue-row {
+  list-style: none;
+}
+
+.queue-row__button {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  min-height: $touch-target-primary;
+  padding: 12px;
+  text-align: left;
+  background: $surface-card;
+  border: 1px solid $border-default;
+  border-left: 4px solid $border-default;
+  border-radius: $radius;
+
+  &[aria-pressed='true'] {
+    border-color: $action-primary;
+    box-shadow: 0 0 0 1px $action-primary;
+  }
+
+  &:active {
+    background: $surface-subtle;
+  }
+
+  @include fine-pointer {
+    &:hover {
+      border-color: $border-input;
+    }
+  }
+}
+
+.queue-row__button--emergency {
+  border-left-color: $feedback-error;
+}
+
+.queue-row__turn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+  min-width: 44px;
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.queue-row__turn-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: $content-secondary;
+  text-transform: uppercase;
+}
+
+.queue-row__icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  color: $content-link;
+  background: $surface-brand-subtle;
+  border-radius: $radius-pill;
+}
+
+.queue-row__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.queue-row__line-main {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.queue-row__name {
+  overflow: hidden;
+  font-size: 18px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.queue-row__wait {
+  flex-shrink: 0;
+  margin-left: auto;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: $content-secondary;
+}
+
+.queue-row__owner {
+  overflow: hidden;
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.queue-row__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 2px 0;
+}
+
+.queue-row__badge {
+  padding: 2px 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: $content-secondary;
+  background: $surface-subtle;
+  border-radius: $radius-pill;
+}
+
+.queue-row__badge--emergency {
+  color: $feedback-error;
+  background: $feedback-error-subtle;
+}
+
+.queue-row__badge--called {
+  color: $feedback-info;
+  background: $feedback-info-subtle;
+}
+
+.queue-row__details {
+  font-size: 14px;
+  color: $content-secondary;
+}
+
+.queue-row__note {
+  font-size: 14px;
+  font-style: italic;
+  color: $content-secondary;
+}

@@ -1,0 +1,281 @@
+@use '../../../../styles/variables' as *;
+@use '../../../../styles/mixins' as *;
+
+// Phone: one list; the detail is a bottom sheet over it.
+// Desktop (≥ 1024): list + detail pane side by side.
+.queue-board {
+  display: grid;
+  gap: 24px;
+
+  @include from($bp-desktop) {
+    align-items: start;
+  }
+}
+
+.queue-board--with-detail {
+  @include from($bp-desktop) {
+    grid-template-columns: minmax(0, 1fr) 420px;
+  }
+}
+
+.queue-board__main {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.queue-board__header {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.queue-board__title {
+  font-size: 26px;
+}
+
+.queue-board__date {
+  font-family: $font-sans;
+  font-size: 18px;
+  font-weight: 600;
+  color: $content-secondary;
+}
+
+.queue-board__summary {
+  font-weight: 600;
+}
+
+.queue-board__freshness {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: $content-secondary;
+}
+
+.queue-board__freshness--stale {
+  font-weight: 600;
+  color: $feedback-warning;
+}
+
+.queue-board__refresh {
+  min-height: $touch-target;
+  font-weight: 700;
+  color: $content-link;
+  text-decoration: underline;
+}
+
+.queue-board__banner {
+  padding: 12px 16px;
+  font-weight: 600;
+  color: $feedback-warning;
+  background: $feedback-warning-subtle;
+  border-radius: $radius;
+}
+
+// Horizontal scroll on narrow phones rather than wrapping into several rows.
+.queue-board__views {
+  display: flex;
+  gap: 8px;
+  padding-bottom: 4px;
+  margin: 0 -16px;
+  padding-inline: 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+
+  @include from($bp-tablet) {
+    flex-wrap: wrap;
+    margin: 0;
+    padding-inline: 0;
+    overflow: visible;
+  }
+}
+
+.queue-board__view {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  min-height: $touch-target;
+  padding: 0 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: $surface-card;
+  border: 1.5px solid $border-input;
+  border-radius: $radius-pill;
+
+  &[aria-pressed='true'] {
+    color: $content-on-action;
+    background: $action-primary;
+    border-color: $action-primary;
+  }
+}
+
+.queue-board__count {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
+}
+
+// Phone: sticks above the tab bar, after the list in reading order.
+// Tablet+: sits at the top of the list.
+.queue-board__call {
+  position: sticky;
+  bottom: calc(#{$shell-tabbar-height} + env(safe-area-inset-bottom) + 8px);
+  z-index: 1;
+  order: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  @include from($bp-tablet) {
+    position: static;
+    order: 0;
+  }
+}
+
+.queue-board__call-button {
+  min-height: $touch-target-primary;
+  padding: 0 20px;
+  font-size: 17px;
+  font-weight: 700;
+  color: $content-on-action;
+  background: $action-primary;
+  border-radius: $radius;
+  box-shadow: $shadow-raised;
+
+  &:disabled {
+    color: $content-secondary;
+    background: $surface-subtle;
+    box-shadow: none;
+  }
+
+  @include from($bp-tablet) {
+    align-self: flex-start;
+    box-shadow: none;
+  }
+}
+
+.queue-board__conflict {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px;
+  font-weight: 600;
+  background: $feedback-warning-subtle;
+  border-radius: $radius;
+  box-shadow: $shadow-raised;
+}
+
+.queue-board__conflict-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.queue-board__plain-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: $touch-target;
+  padding: 0 16px;
+  font-weight: 700;
+  color: $content-link;
+  background: $surface-card;
+  border: 1.5px solid $border-input;
+  border-radius: $radius;
+}
+
+.queue-board__error {
+  font-weight: 600;
+  color: $feedback-error;
+}
+
+.queue-board__announcement {
+  @include visually-hidden;
+}
+
+.queue-board__group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.queue-board__group-title {
+  font-family: $font-sans;
+  font-size: 15px;
+  font-weight: 700;
+  color: $content-secondary;
+}
+
+.queue-board__group-title--emergency {
+  color: $feedback-error;
+}
+
+.queue-board__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  list-style: none;
+}
+
+.queue-board__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 32px 8px;
+  color: $content-secondary;
+  text-align: center;
+}
+
+.queue-board__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: $z-overlay;
+  background: color-mix(in srgb, $content-primary 40%, transparent);
+
+  @include from($bp-desktop) {
+    display: none;
+  }
+}
+
+.queue-board__detail {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: $z-overlay + 1;
+  max-height: 88dvh;
+  padding: 16px max(16px, env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom))
+    max(16px, env(safe-area-inset-left));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: $surface-page;
+  border-radius: $radius-lg $radius-lg 0 0;
+  box-shadow: $shadow-raised;
+
+  @include from($bp-tablet) {
+    right: 50%;
+    left: auto;
+    width: min(560px, 100vw - 32px);
+    transform: translateX(50%);
+  }
+
+  @include from($bp-desktop) {
+    position: sticky;
+    top: calc(#{$shell-header-height} + 16px);
+    right: auto;
+    bottom: auto;
+    left: auto;
+    z-index: auto;
+    width: auto;
+    max-height: calc(100dvh - #{$shell-header-height} - 32px);
+    transform: none;
+    background: $surface-card;
+    border: 1px solid $border-default;
+    border-radius: $radius-lg;
+    box-shadow: none;
+  }
+}

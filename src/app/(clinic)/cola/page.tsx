@@ -1,18 +1,21 @@
 import type { Metadata } from 'next'
+import { Suspense } from 'react'
 
-import { queuePageCopy } from '@/i18n/es/pages'
+import { queueCopy } from '@/i18n/es/queue'
+import { queueService } from '@/modules/queue/service/queue.service'
 
-import styles from './cola.module.scss'
+import { QueueBoard } from './_components/QueueBoard'
 
 export const metadata: Metadata = {
-  title: queuePageCopy.title,
+  title: queueCopy.title,
 }
 
-export default function QueuePage() {
+/** Server-rendered first snapshot, so a slow connection never starts on an empty screen. */
+export default async function QueuePage() {
+  const snapshot = await queueService.snapshot()
   return (
-    <section className={styles.cola}>
-      <h1 className={styles.cola__title}>{queuePageCopy.title}</h1>
-      <p className={styles.cola__placeholder}>{queuePageCopy.placeholder}</p>
-    </section>
+    <Suspense>
+      <QueueBoard initialSnapshot={snapshot} />
+    </Suspense>
   )
 }

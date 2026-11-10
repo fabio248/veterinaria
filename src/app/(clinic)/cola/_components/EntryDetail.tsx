@@ -1,0 +1,244 @@
+'use client'
+
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { useEffect, useRef } from 'react'
+
+import { SpeciesIcon } from '@/components/SpeciesIcon'
+import { QueueStatus } from '@/generated/prisma/enums'
+import { VISIT_REASON_LABEL } from '@/i18n/es/enums'
+import { errorMessage } from '@/i18n/es/errors'
+import { formatTime } from '@/i18n/es/format'
+import { entryDetailCopy as copy, queueCopy } from '@/i18n/es/queue'
+import { api } from '@/lib/http/api-client'
+import { API_ROUTES, ROUTES } from '@/lib/routes'
+import {
+  MOVE_DIRECTION,
+  QUEUE_ACTION,
+  type MoveDirection,
+  type QueueAction,
+  type QueueActionResult,
+  type QueueEntryView,
+} from '@/modules/queue/schema/queue.schema'
+
+import styles from './entry-detail.module.scss'
+
+export const QUEUE_QUERY_KEY = ['queue', 'today'] as const
+
+type EntryDetailProps = {
+  entry: QueueEntryView
+  /** Neighbours in the same group (emergency / regular), for Subir / Bajar. */
+  previous: QueueEntryView | null
+  next: QueueEntryView | null
+  online: boolean
+  onClose: () => void
+  /** Result line for the live region («Turno 12 reintegrado.»). */
+  onDone: (message: string) => void
+}
+
+type Command =
+  | { kind: 'action'; action: QueueAction }
+  | { kind: 'move'; direction: MoveDirection; expectedNeighborId?: string }
+  | { kind: 'emergency'; isEmergency: boolean }
+
+export function EntryDetail({ entry, previous, next, online, onClose, onDone }: EntryDetailProps) {
+  const router = useRouter()
+  const queryClient = useQueryClient()
+  const headingRef = useRef<HTMLHeadingElement>(null)
+
+  useEffect(() => {
+    headingRef.current?.focus()
+  }, [entry.id])
+
+  const command = useMutation({
+    mutationFn: (cmd: Command) => {
+      switch (cmd.kind) {
+        case 'action':
+          return api.post<QueueActionResult>(API_ROUTES.queueEntryAction(entry.id, cmd.action), {})
+        case 'move':
+          return api.post<QueueActionResult>(API_ROUTES.queueEntryMove(entry.id), {
+            direction: cmd.direction,
+            expectedNeighborId: cmd.expectedNeighborId,
+          })
+        case 'emergency':
+          return api.patch<QueueActionResult>(API_ROUTES.queueEntry(entry.id), { isEmergency: cmd.isEmergency })
+      }
+    },
+    onSuccess: (result, cmd) => {
+      if (cmd.kind === 'action' && cmd.action === QUEUE_ACTION.START && result.href) {
+        router.push(result.href)
+        return
+      }
+      if (cmd.kind === 'action') onDone(copy.done[cmd.action](entry.turnNumber))
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: QUEUE_QUERY_KEY }),
+  })
+
+  const run = (cmd: Command) => command.mutate(cmd)
+  const busy = command.isPending || !online
+  const isWaitingList = entry.status === QueueStatus.WAITING || entry.status === QueueStatus.CALLED
+  const isStarting = command.isPending && command.variables?.kind === 'action' && command.variables.action === QUEUE_ACTION.START
+
+  const actionButton = (action: QueueAction, label: string, variant: 'primary' | 'secondary' | 'danger' = 'secondary') => (
+    <button
+      type="button"
+      disabled={busy}
+      onClick={() => run({ kind: 'action', action })}
+      className={`${styles['entry-detail__button']} ${styles[`entry-detail__button--${variant}`]}`}
+    >
+      {action === QUEUE_ACTION.START && isStarting ? copy.starting : label}
+    </button>
+  )
+
+  return (
+    <section className={styles['entry-detail']} aria-labelledby={`entry-${entry.id}`}>
+      <header className={styles['entry-detail__header']}>
+        <span className={styles['entry-detail__turn']}>
+          {entry.status === QueueStatus.CALLED ? copy.calledHeading : queueCopy.turn} {entry.turnNumber}
+        </span>
+        <button type="button" onClick={onClose} className={styles['entry-detail__close']} aria-label={queueCopy.close}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 6l12 12M18 6 6 18" />
+          </svg>
+        </button>
+      </header>
+
+      <div className={styles['entry-detail__patient']}>
+        <span className={styles['entry-detail__icon']}>
+          <SpeciesIcon species={entry.patient.species} label={entry.patient.speciesOther ?? undefined} />
+        </span>
+        <div>
+          <h2 id={`entry-${entry.id}`} ref={headingRef} tabIndex={-1} className={styles['entry-detail__name']}>
+            {entry.patient.name}
+          </h2>
+          <p className={styles['entry-detail__meta']}>{copy.fileNumber(entry.patient.fileNumber)}</p>
+        </div>
+      </div>
+
+      <dl className={styles['entry-detail__facts']}>
+        <div>
+          <dt>{entry.owner.displayName}</dt>
+          {entry.owner.phoneMasked ? <dd>{entry.owner.phoneMasked}</dd> : null}
+        </div>
+        {entry.broughtBy ? (
+          <div>
+            <dt>{queueCopy.broughtBy(entry.broughtBy.displayName)}</dt>
+          </div>
+        ) : null}
+        {entry.reasons.length > 0 ? (
+          <div>
+            <dt>{entry.reasons.map((reason) => VISIT_REASON_LABEL[reason]).join(', ')}</dt>
+          </div>
+        ) : null}
+        {entry.note ? (
+          <div>
+            <dt className={styles['entry-detail__note']}>«{entry.note}»</dt>
+          </div>
+        ) : null}
+        <div>
+          <dd>{copy.registeredAt(formatTime(entry.arrivedAt))}</dd>
+        </div>
+        {entry.noShowAuto ? (
+          <div>
+            <dd>{copy.autoNoShow}</dd>
+          </div>
+        ) : null}
+      </dl>
+
+      {entry.isEmergency && isWaitingList ? (
+        <p className={styles['entry-detail__emergency']}>⚠ {queueCopy.badgeEmergency}</p>
+      ) : null}
+
+      {!online ? <p className={styles['entry-detail__offline']}>{queueCopy.needSignal}</p> : null}
+      {command.isError ? (
+        <p role="alert" className={styles['entry-detail__error']}>
+          {errorMessage(command.error)}
+        </p>
+      ) : null}
+
+      <div className={styles['entry-detail__actions']}>
+        {isWaitingList ? (
+          <>
+            {actionButton(QUEUE_ACTION.START, copy.start, 'primary')}
+            {entry.status === QueueStatus.CALLED ? (
+              <>
+                {actionButton(QUEUE_ACTION.NO_SHOW, copy.noAnswer)}
+                {actionButton(QUEUE_ACTION.RETURN, copy.returnToQueue)}
+              </>
+            ) : (
+              actionButton(QUEUE_ACTION.CALL, copy.call)
+            )}
+            <Link href={ROUTES.patientRecord(entry.patient.id)} className={styles['entry-detail__link']}>
+              {copy.viewRecord}
+            </Link>
+
+            <div className={styles['entry-detail__move']} role="group">
+              <button
+                type="button"
+                disabled={busy || !previous}
+                aria-label={copy.moveLabel(copy.moveUp, entry.patient.name, entry.turnNumber)}
+                onClick={() => run({ kind: 'move', direction: MOVE_DIRECTION.UP, expectedNeighborId: previous?.id })}
+                className={styles['entry-detail__button']}
+              >
+                ▲ {copy.moveUp}
+              </button>
+              <button
+                type="button"
+                disabled={busy || !next}
+                aria-label={copy.moveLabel(copy.moveDown, entry.patient.name, entry.turnNumber)}
+                onClick={() => run({ kind: 'move', direction: MOVE_DIRECTION.DOWN, expectedNeighborId: next?.id })}
+                className={styles['entry-detail__button']}
+              >
+                ▼ {copy.moveDown}
+              </button>
+              <button
+                type="button"
+                disabled={busy || !previous}
+                onClick={() => run({ kind: 'move', direction: MOVE_DIRECTION.TOP })}
+                className={styles['entry-detail__button']}
+              >
+                {copy.moveTop}
+              </button>
+            </div>
+
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => run({ kind: 'emergency', isEmergency: !entry.isEmergency })}
+              className={`${styles['entry-detail__button']} ${entry.isEmergency ? '' : styles['entry-detail__button--danger-outline']}`}
+            >
+              {entry.isEmergency ? copy.unmarkEmergency : `⚠ ${copy.markEmergency}`}
+            </button>
+
+            <hr className={styles['entry-detail__divider']} />
+            {entry.status === QueueStatus.WAITING ? actionButton(QUEUE_ACTION.NO_SHOW, copy.noShow) : null}
+            {actionButton(QUEUE_ACTION.CANCEL, copy.cancelTurn, 'danger')}
+          </>
+        ) : null}
+
+        {entry.status === QueueStatus.IN_CONSULTATION ? (
+          <>
+            <Link
+              href={ROUTES.patientRecord(entry.patient.id, { visitId: entry.visitId ?? undefined })}
+              className={`${styles['entry-detail__button']} ${styles['entry-detail__button--primary']}`}
+            >
+              {copy.continue}
+            </Link>
+            {actionButton(QUEUE_ACTION.FINISH, copy.finish)}
+            {actionButton(QUEUE_ACTION.RELEASE, copy.returnToQueue)}
+          </>
+        ) : null}
+
+        {entry.status === QueueStatus.NO_SHOW ? actionButton(QUEUE_ACTION.REINSTATE, copy.reinstate, 'primary') : null}
+        {entry.status === QueueStatus.CANCELLED ? actionButton(QUEUE_ACTION.RESTORE, copy.restore, 'primary') : null}
+
+        {entry.status === QueueStatus.NO_SHOW || entry.status === QueueStatus.DONE ? (
+          <Link href={ROUTES.patientRecord(entry.patient.id)} className={styles['entry-detail__link']}>
+            {copy.viewRecord}
+          </Link>
+        ) : null}
+      </div>
+    </section>
+  )
+}
