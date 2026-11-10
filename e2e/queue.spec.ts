@@ -1,0 +1,64 @@
+import { randomUUID } from 'node:crypto'
+
+import { expect, test, type APIRequestContext } from '@playwright/test'
+
+// These tests write to the local database. Each one creates its own arrival through
+// the API and acts on that entry only, so parallel runs don't fight over the queue head.
+
+async function arrive(request: APIRequestContext, petQuery: string) {
+  const search = await request.post('/api/arrival/search', { data: { q: petQuery } })
+  const { patients } = (await search.json()) as { patients: { id: string }[] }
+  const response = await request.post('/api/arrivals', {
+    data: { clientRequestId: randomUUID(), patientId: patients[0].id, allowDuplicate: true },
+  })
+  expect(response.ok()).toBe(true)
+  return ((await response.json()) as { entry: { id: string; turnNumber: number } }).entry
+}
+
+test('shows a new arrival in the waiting list', async ({ page, request }) => {
+  const entry = await arrive(request, 'firulais')
+  await page.goto('/cola')
+
+  await expect(page.getByRole('button', { name: `Turno ${entry.turnNumber}, Firulais` })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Llamar siguiente: Turno \d+/ })).toBeVisible()
+})
+
+test('starts a consultation, opens the expediente and finishes it', async ({ page, request }) => {
+  const entry = await arrive(request, 'nube')
+  await page.goto('/cola')
+
+  await page.getByRole('button', { name: `Turno ${entry.turnNumber}, Nube` }).click()
+  await page.getByRole('button', { name: 'Iniciar atención' }).click()
+
+  await expect(page).toHaveURL(/\/pacientes\/.+\?visita=/)
+  await expect(page.getByRole('heading', { name: 'Nube' })).toBeVisible()
+  await page.getByRole('button', { name: 'Marcar como atendido' }).click()
+
+  await expect(page).toHaveURL(/\/cola$/)
+  await page.getByRole('button', { name: /^Atendidos/ }).click()
+  await expect(page.getByRole('button', { name: `Turno ${entry.turnNumber}, Nube` })).toBeVisible()
+})
+
+test('pins an emergency to the top and marks a no-show', async ({ page, request }) => {
+  const entry = await arrive(request, 'nina')
+  await page.goto('/cola')
+  const row = page.getByRole('button', { name: `Turno ${entry.turnNumber}, Nina` })
+
+  await row.click()
+  await page.getByRole('button', { name: /Marcar emergencia/ }).click()
+  await expect(page.getByRole('heading', { name: /Emergencias/ })).toBeVisible()
+
+  // The sheet stays open after an emergency toggle, for further changes.
+  await page.getByRole('button', { name: 'Quitar emergencia' }).waitFor()
+  await page.getByRole('button', { name: 'No se presentó' }).click()
+  // The sheet closes once the change is saved.
+  await expect(page.getByRole('button', { name: 'No se presentó' })).toBeHidden()
+  await page.getByRole('button', { name: /^No se presentaron/ }).click()
+  await expect(row).toBeVisible()
+
+  await row.click()
+  await page.getByRole('button', { name: 'Reintegrar' }).click()
+  await expect(page.getByRole('button', { name: 'Reintegrar' })).toBeHidden()
+  await page.getByRole('button', { name: /^En espera/ }).click()
+  await expect(row).toBeVisible()
+})
