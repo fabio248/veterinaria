@@ -1,7 +1,7 @@
 import 'server-only'
 
 import { type Prisma } from '@/generated/prisma/client'
-import { PatientSpecies } from '@/generated/prisma/enums'
+import { PatientSpecies, QueueStatus } from '@/generated/prisma/enums'
 import { isUniqueViolation } from '@/lib/db-errors'
 import { DomainError, ERROR_CODE } from '@/lib/errors'
 import { prisma } from '@/lib/prisma'
@@ -125,6 +125,30 @@ export const patientService = {
           ? { id: holder.id, name: holder.name, ownerName: `${holder.owner.firstNames} ${holder.owner.lastNames}`.trim() }
           : null,
     }
+  },
+
+  /**
+   * The expediente placeholder: the patient, the visit being attended (if `visitId`)
+   * and whether this is their first visit in the system.
+   */
+  async getRecordSummary(id: string, visitId: string | null) {
+    const patient = await prisma.patient.findFirst({ where: { id, deletedAt: null }, include: { owner: true } })
+    if (!patient) return null
+    const [visit, visitCount, openEntry] = await Promise.all([
+      visitId
+        ? prisma.visit.findFirst({
+            where: { id: visitId, patientId: id },
+            include: { queueEntry: { include: { broughtBy: true } } },
+          })
+        : null,
+      prisma.visit.count({ where: { patientId: id } }),
+      prisma.queueEntry.findFirst({
+        where: { patientId: id, status: { in: [QueueStatus.WAITING, QueueStatus.CALLED] } },
+        orderBy: { arrivedAt: 'desc' },
+        select: { id: true, turnNumber: true },
+      }),
+    ])
+    return { patient, visit, isFirstVisit: visitCount <= 1, openEntry }
   },
 
   /** What the attach screen shows about a patient (null if missing or deleted). */
