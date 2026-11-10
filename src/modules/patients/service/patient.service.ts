@@ -96,7 +96,59 @@ export async function createPatient(
   }
 }
 
+export type FileNumberAvailability = {
+  canonical: string
+  valid: boolean
+  available: boolean
+  /** Held by a deleted patient: retired, never reused. */
+  retired: boolean
+  patient: { id: string; name: string; ownerName: string } | null
+}
+
 export const patientService = {
+  suggestFileNumber,
+
+  async checkFileNumber(value: string): Promise<FileNumberAvailability> {
+    const canonical = canonicalFileNumber(value)
+    if (!isValidFileNumber(canonical)) {
+      return { canonical, valid: false, available: false, retired: false, patient: null }
+    }
+    const holder = await prisma.patient.findUnique({ where: { fileNumber: canonical }, include: { owner: true } })
+    if (!holder) return { canonical, valid: true, available: true, retired: false, patient: null }
+    return {
+      canonical,
+      valid: true,
+      available: false,
+      retired: holder.deletedAt !== null,
+      patient:
+        holder.deletedAt === null
+          ? { id: holder.id, name: holder.name, ownerName: `${holder.owner.firstNames} ${holder.owner.lastNames}`.trim() }
+          : null,
+    }
+  },
+
+  /** What the attach screen shows about a patient (null if missing or deleted). */
+  async getArrivalSummary(id: string) {
+    const patient = await prisma.patient.findFirst({
+      where: { id, deletedAt: null },
+      include: {
+        owner: true,
+        // Distinct past companions, newest first, for «¿Quién lo trae hoy?».
+        queueEntries: {
+          distinct: ['broughtById'],
+          orderBy: { arrivedAt: 'desc' },
+          take: 5,
+          select: { broughtBy: true },
+        },
+      },
+    })
+    if (!patient) return null
+    const companions = patient.queueEntries
+      .map((entry) => entry.broughtBy)
+      .filter((person) => person.id !== patient.ownerId && person.deletedAt === null)
+    return { patient, companions }
+  },
+
   /**
    * Standalone create in its own transaction. In auto mode a lost race against a
    * hand-typed number is retried once; the retry skips the taken number.
