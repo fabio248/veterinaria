@@ -137,6 +137,14 @@ export const queueService = {
     return entry
   },
 
+  /** The patient was registered together with this entry (no earlier visits, created moments before). */
+  async isFirstEntry(entry: { id: string; patientId: string; arrivedAt: Date; patient: { createdAt: Date } }) {
+    const earlier = await prisma.queueEntry.count({
+      where: { patientId: entry.patientId, arrivedAt: { lt: entry.arrivedAt }, id: { not: entry.id } },
+    })
+    return earlier === 0 && entry.arrivedAt.getTime() - entry.patient.createdAt.getTime() < 60_000
+  },
+
   /** Today's active entries for a patient (duplicate warning on the attach screen). */
   async activeEntriesToday(patientId: string, now: Date = new Date()) {
     const entries = await prisma.queueEntry.findMany({
