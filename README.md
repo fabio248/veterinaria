@@ -8,8 +8,11 @@ Veterinary clinic management system. Tech stack decisions are documented in
 1. Start a local PostgreSQL instance: `docker compose up -d`
    (matches the default `DATABASE_URL` in `.env`; edit both together if you change credentials)
 2. Install dependencies: `npm install`
-3. Apply the schema: `npx prisma migrate dev`
-4. Start the dev server: `npm run dev`
+3. Apply the schema: `npm run db:migrate` (after pulling a regenerated init migration: `npm run db:reset`)
+4. Load demo data: `npm run db:seed` (empty database only)
+5. Start the dev server: `npm run dev`
+
+Checks: `npm run typecheck`, `npm run lint`, `npm test`.
 
 Open [http://localhost:3000](http://localhost:3000).
 
