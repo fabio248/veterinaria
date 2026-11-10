@@ -12,7 +12,8 @@ Veterinary clinic management system. Tech stack decisions are documented in
 4. Load demo data: `npm run db:seed` (empty database only)
 5. Start the dev server: `npm run dev`
 
-Checks: `npm run typecheck`, `npm run lint`, `npm test`.
+Checks: `npm run typecheck`, `npm run lint`, `npm test`; end-to-end (seeded DB, `AUTH_DEV_STUB=true`):
+`npm run test:e2e` (first time: `npx playwright install chromium`).
 
 Open [http://localhost:3000](http://localhost:3000).
 
