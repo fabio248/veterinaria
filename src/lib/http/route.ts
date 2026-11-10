@@ -9,7 +9,15 @@ import { DomainError, ERROR_CODE, ERROR_STATUS, type ApiErrorBody, type ErrorCod
 
 const NO_STORE = { 'Cache-Control': 'no-store' }
 
-type Handler<TBody, TOut> = (ctx: { user: CurrentUser; body: TBody; request: NextRequest }) => Promise<TOut>
+type Handler<TBody, TOut> = (ctx: {
+  user: CurrentUser
+  body: TBody
+  params: Record<string, string>
+  request: NextRequest
+}) => Promise<TOut>
+
+/** Next.js route context; dynamic segments arrive as a Promise. */
+type RouteContext = { params: Promise<Record<string, string | string[]>> }
 
 type RouteOptions<TBody, TOut> = {
   permission: Permission
@@ -36,7 +44,7 @@ function isSameOrigin(request: NextRequest): boolean {
  * error monitoring sees it.
  */
 export function route<TBody = undefined, TOut = unknown>(options: RouteOptions<TBody, TOut>) {
-  return async (request: NextRequest): Promise<NextResponse> => {
+  return async (request: NextRequest, context?: RouteContext): Promise<NextResponse> => {
     try {
       const user = await requireUser()
       if (!can(user, options.permission)) return errorResponse(ERROR_CODE.FORBIDDEN)
@@ -48,7 +56,11 @@ export function route<TBody = undefined, TOut = unknown>(options: RouteOptions<T
         body = options.body.parse(json)
       }
 
-      const result = await options.handler({ user, body, request })
+      const rawParams = (await context?.params) ?? {}
+      const params = Object.fromEntries(
+        Object.entries(rawParams).map(([key, value]) => [key, Array.isArray(value) ? value.join('/') : value]),
+      )
+      const result = await options.handler({ user, body, params, request })
       return NextResponse.json(result, { status: options.status ?? 200, headers: NO_STORE })
     } catch (error) {
       if (error instanceof z.ZodError) {
