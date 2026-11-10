@@ -1,0 +1,37 @@
+export const arrivalSearchCopy = {
+  title: 'Registrar llegada',
+  intro: 'Busca primero, así evitamos duplicar pacientes.',
+  label: 'Buscar paciente',
+  placeholder: 'Mascota, propietario, DUI, teléfono o nº de expediente',
+  clear: 'Borrar búsqueda',
+  cancel: 'Cancelar',
+  tooShort: 'Escribe al menos 2 letras',
+  searchingByName: 'Buscando por nombre',
+  searchingByNumber: 'Buscando por número',
+  searching: 'Buscando…',
+  slow: 'La conexión está lenta. Seguimos buscando…',
+  resultCount: (count: number) => (count === 1 ? '1 resultado' : `${count} resultados`),
+  sameNameHint: (count: number, name: string) =>
+    `Hay ${count} «${name}». Pregunta el apellido o el teléfono del propietario.`,
+  noResults: (query: string) => `No encontramos «${query}».`,
+  noResultsHint: 'Prueba con el teléfono del propietario o el nº de expediente.',
+  error: 'No pudimos buscar. Revisa la señal e intenta de nuevo.',
+  retry: 'Reintentar',
+  offline: 'Sin conexión. Para buscar necesitas señal; vuelve a intentarlo en un momento.',
+  registerNew: 'Registrar nuevo paciente',
+  newPetFor: (name: string) => `Nueva mascota para ${name}`,
+  petCount: (count: number) => (count === 0 ? 'Sin mascotas registradas' : count === 1 ? '1 mascota' : `${count} mascotas`),
+  matchedOn: (fields: string) => `Coincide: ${fields}`,
+  broughtBefore: (name: string) => `Lo trajo antes: ${name}`,
+  duiMatched: (masked: string) => `DUI ${masked}`,
+  lastVisit: (date: string) => `últ. visita ${date}`,
+  todayEntry: (label: string, turn: number) => `${label} · Turno ${turn}`,
+  fileNumber: 'Expediente',
+} as const
+
+export const arrivalPlaceholderCopy = {
+  newPatientTitle: 'Nuevo paciente',
+  attachTitle: 'Agregar a la cola',
+  comingSoon: 'Esta pantalla se está construyendo.',
+  back: 'Volver a la búsqueda',
+} as const
