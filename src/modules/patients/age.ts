@@ -33,3 +33,11 @@ export function estimateBirthDate(today: string, amount: number, unit: AgeUnit):
   const date = new Date(Date.UTC(year, month - 1 - monthsBack, 1))
   return date.toISOString().slice(0, 10)
 }
+
+/** Whole months between a `YYYY-MM-DD` birth date and `today` (never negative). */
+export function ageInMonths(birthDate: string, today: string): number {
+  const [by, bm, bd] = birthDate.split('-').map(Number)
+  const [ty, tm, td] = today.split('-').map(Number)
+  const months = (ty - by) * 12 + (tm - bm) - (td < bd ? 1 : 0)
+  return Math.max(0, months)
+}
