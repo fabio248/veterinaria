@@ -12,6 +12,11 @@ export const ERROR_COPY = {
   FILE_NUMBER_INVALID: 'El nº de expediente no es válido.',
   FILE_NUMBER_TAKEN: 'Ese nº de expediente ya está en uso.',
   SPECIES_OTHER_REQUIRED: 'Escribe la especie.',
+  PATIENT_DELETED: 'Este paciente fue eliminado.',
+  DUPLICATE_ACTIVE: 'Este paciente ya está en la cola de hoy.',
+  IDEMPOTENCY_KEY_REUSED: 'Algo salió mal al reenviar. Vuelve a intentarlo desde la búsqueda.',
+  INVALID_TRANSITION: 'Este turno cambió desde otro teléfono. Revisa la cola.',
+  NOT_TODAY: 'Este turno es de otro día y ya no se puede cambiar.',
 } satisfies Record<ErrorCode, string>
 
 export const NETWORK_COPY = {
