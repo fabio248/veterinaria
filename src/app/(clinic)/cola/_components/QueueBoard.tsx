@@ -14,6 +14,7 @@ import { errorMessage } from '@/i18n/es/errors'
 import { formatTime } from '@/i18n/es/format'
 import { QUEUE_VIEW, QUEUE_VIEW_EMPTY, QUEUE_VIEW_LABEL, queueCopy as copy, type QueueView } from '@/i18n/es/queue'
 import { ERROR_CODE } from '@/lib/errors'
+import { makeShellChromeInert } from '@/lib/dom/shell-chrome'
 import { api, ApiRequestError } from '@/lib/http/api-client'
 import { API_ROUTES, ROUTES } from '@/lib/routes'
 import { CLINIC_TIME_ZONE } from '@/lib/time/clinic-date'
@@ -139,6 +140,13 @@ export function QueueBoard({ initialSnapshot }: { initialSnapshot: QueueSnapshot
     if (lostSelection > 0) mainRef.current?.querySelector<HTMLElement>('h1')?.focus()
   }, [lostSelection])
 
+  // The modal sheet covers the whole app: the shell chrome goes inert along with the list.
+  const modalOpen = Boolean(selected) && detailIsModal
+  useEffect(() => {
+    if (!modalOpen) return
+    return makeShellChromeInert()
+  }, [modalOpen])
+
   useEffect(() => {
     if (!selectedId) return
     const onKeyDown = (event: KeyboardEvent) => {
@@ -199,7 +207,7 @@ export function QueueBoard({ initialSnapshot }: { initialSnapshot: QueueSnapshot
         ref={mainRef}
         className={styles['queue-board__main']}
         // While the modal sheet is open, the list behind it is out of reach (keyboard and screen readers).
-        inert={Boolean(selected) && detailIsModal}
+        inert={modalOpen}
       >
         <header className={styles['queue-board__header']}>
           <h1 tabIndex={-1} className={styles['queue-board__title']}>

@@ -41,6 +41,8 @@ export function ShellNav({ placement }: ShellNavProps) {
   return (
     <nav
       aria-label={shellCopy.navLabel}
+      // Made inert by modal sheets (see SHELL_CHROME_SELECTOR).
+      data-shell-chrome
       className={`${styles['shell-nav']} ${styles[`shell-nav--${placement}`]}`}
     >
       <ul className={styles['shell-nav__list']}>

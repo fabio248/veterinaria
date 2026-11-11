@@ -20,11 +20,11 @@ type AppShellProps = {
 export function AppShell({ children }: AppShellProps) {
   return (
     <div className={styles['app-shell']}>
-      <a href={`#${MAIN_ID}`} className={styles['app-shell__skip']}>
+      <a href={`#${MAIN_ID}`} className={styles['app-shell__skip']} data-shell-chrome>
         {shellCopy.skipToContent}
       </a>
 
-      <header className={styles['app-shell__header']} data-surface="brand">
+      <header className={styles['app-shell__header']} data-surface="brand" data-shell-chrome>
         <Link href={ROUTES.arrival} className={styles['app-shell__brand']}>
           <svg viewBox="0 0 24 24" aria-hidden="true" className={styles['app-shell__brand-mark']}>
             <circle cx="7" cy="7.5" r="2" />
