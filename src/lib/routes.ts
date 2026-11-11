@@ -4,6 +4,8 @@
  */
 export const ROUTES = {
   home: '/',
+  /** Placeholder until the auth module provides its login page. */
+  signIn: '/ingresar',
   arrival: '/llegada',
   arrivalNewPatient: (options?: { ownerId?: string }) =>
     options?.ownerId ? `/llegada/nuevo?propietario=${encodeURIComponent(options.ownerId)}` : '/llegada/nuevo',

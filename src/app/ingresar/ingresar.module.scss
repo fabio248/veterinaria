@@ -1,0 +1,20 @@
+@use '../../styles/variables' as *;
+
+.ingresar {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+  max-width: 480px;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: 24px 16px;
+}
+
+.ingresar__title {
+  font-size: 28px;
+}
+
+.ingresar__message {
+  color: $content-secondary;
+}

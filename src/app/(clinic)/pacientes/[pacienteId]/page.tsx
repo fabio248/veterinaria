@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 
+import { requirePageUser } from '@/lib/auth/current-user'
 import { SpeciesIcon } from '@/components/SpeciesIcon'
 import { QueueStatus } from '@/generated/prisma/enums'
 import { SPECIES_LABEL, VISIT_REASON_LABEL } from '@/i18n/es/enums'
@@ -26,6 +27,7 @@ function displayName(person: { firstNames: string; lastNames: string }) {
  * builds the clinical record: it shows who is being attended and lets the queue continue.
  */
 export default async function PatientRecordPage({ params, searchParams }: PageProps<'/pacientes/[pacienteId]'>) {
+  await requirePageUser()
   const [{ pacienteId }, { visita }] = await Promise.all([params, searchParams])
   const summary = await patientService.getRecordSummary(pacienteId, typeof visita === 'string' ? visita : null)
   if (!summary) notFound()

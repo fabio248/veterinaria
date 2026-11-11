@@ -18,10 +18,16 @@ class EnvConfigService {
 
     this.auth = authConfigSchema.parse({
       devStub: process.env.AUTH_DEV_STUB,
+      devStubAllowPreview: process.env.AUTH_DEV_STUB_ALLOW_PREVIEW,
       vercelEnv: process.env.VERCEL_ENV,
     })
     if (this.auth.devStub && this.auth.vercelEnv === 'production') {
       throw new Error('AUTH_DEV_STUB must not be enabled in the production deployment')
+    }
+    if (this.auth.devStub && this.auth.vercelEnv === 'preview' && !this.auth.devStubAllowPreview) {
+      throw new Error(
+        'AUTH_DEV_STUB on a preview deployment needs AUTH_DEV_STUB_ALLOW_PREVIEW=true (and Vercel deployment protection)',
+      )
     }
   }
 

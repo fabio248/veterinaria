@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 
+import { requirePageUser } from '@/lib/auth/current-user'
 import { ticketCopy } from '@/i18n/es/arrival'
 import { DomainError } from '@/lib/errors'
 import { queueService, toEntryView } from '@/modules/queue/service/queue.service'
@@ -13,6 +14,7 @@ export const metadata: Metadata = {
 
 /** Has its own URL so a reload or a lost response lands here, not on a second registration. */
 export default async function TicketPage({ params }: PageProps<'/llegada/turno/[entradaId]'>) {
+  await requirePageUser()
   const { entradaId } = await params
   const entry = await queueService.getEntry(entradaId).catch((error: unknown) => {
     if (error instanceof DomainError) notFound()
