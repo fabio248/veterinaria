@@ -1,7 +1,7 @@
 import 'server-only'
 
 import type { Prisma } from '@/generated/prisma/client'
-import { QueueCancelReason, QueueEventType, QueueStatus, type VisitReason } from '@/generated/prisma/enums'
+import { QueueCancelReason, QueueEventType, QueueStatus, VisitReason } from '@/generated/prisma/enums'
 import { DomainError, ERROR_CODE } from '@/lib/errors'
 import { prisma } from '@/lib/prisma'
 import { ROUTES } from '@/lib/routes'
@@ -30,6 +30,12 @@ export type EnqueueInput = {
   note?: string
   isEmergency: boolean
   allowDuplicate: boolean
+}
+
+/** «Emergencia» also records the EMERGENCY motivo (PO round 3), kept in sync with the flag. */
+function withEmergencyReason(reasons: VisitReason[], isEmergency: boolean): VisitReason[] {
+  const others = reasons.filter((reason) => reason !== VisitReason.EMERGENCY)
+  return isEmergency ? [VisitReason.EMERGENCY, ...others] : others
 }
 
 function displayName(person: { firstNames: string; lastNames: string }) {
@@ -113,7 +119,7 @@ export async function enqueueInTransaction(
     turnNumber,
     sortKey: await queueRepository.nextSortKey(tx, day.id),
     isEmergency: input.isEmergency,
-    reasons: input.reasons,
+    reasons: withEmergencyReason(input.reasons, input.isEmergency),
     note: input.note || null,
     clientRequestId: input.clientRequestId,
     createdById: actorId,
@@ -122,7 +128,14 @@ export async function enqueueInTransaction(
   return entry
 }
 
-type ActionContext = { tx: Prisma.TransactionClient; entry: EntryWithRelations; actorId: string; now: Date }
+type ActionContext = {
+  tx: Prisma.TransactionClient
+  entry: EntryWithRelations
+  actorId: string
+  now: Date
+  /** QUEUE_MANAGE: may act on consultations other users started. */
+  canManage: boolean
+}
 
 type ActionDefinition = {
   from: readonly QueueStatus[]
@@ -131,6 +144,11 @@ type ActionDefinition = {
   data: (ctx: ActionContext) => Prisma.QueueEntryUncheckedUpdateManyInput
   /** Allowed on an earlier day's entry (finishing a consultation left open overnight). */
   allowPastDay?: boolean
+  /**
+   * A resend that finds the entry already in the target status counts as success only
+   * if this user made the change; otherwise someone else took the turn.
+   */
+  ownerOf?: (entry: EntryWithRelations) => string | null
   before?: (ctx: ActionContext) => Promise<void>
   after?: (ctx: ActionContext) => Promise<void>
 }
@@ -142,11 +160,12 @@ const ACTIONS: Record<QueueAction, ActionDefinition> = {
     to: CALLED,
     event: QueueEventType.CALLED,
     data: ({ now, actorId }) => ({ calledAt: now, calledById: actorId }),
+    ownerOf: (entry) => entry.calledById,
   },
   [QUEUE_ACTION.RETURN]: {
     from: [CALLED],
     to: WAITING,
-    event: QueueEventType.RELEASED,
+    event: QueueEventType.RETURNED,
     data: () => ({ calledAt: null, calledById: null }),
   },
   [QUEUE_ACTION.START]: {
@@ -154,6 +173,7 @@ const ACTIONS: Record<QueueAction, ActionDefinition> = {
     to: IN_CONSULTATION,
     event: QueueEventType.STARTED,
     data: ({ now, actorId }) => ({ startedAt: now, startedById: actorId }),
+    ownerOf: (entry) => entry.startedById,
     // Share-lock the patient: a concurrent «registered by mistake» delete can't slip in.
     before: async ({ tx, entry }) => {
       if (!(await queueRepository.lockLivePatient(tx, entry.patientId))) {
@@ -169,6 +189,12 @@ const ACTIONS: Record<QueueAction, ActionDefinition> = {
     to: WAITING,
     event: QueueEventType.RELEASED,
     data: () => ({ startedAt: null, startedById: null, calledAt: null, calledById: null }),
+    // Only whoever started it (or a manager) may undo someone's consultation.
+    before: async ({ entry, actorId, canManage }) => {
+      if (entry.status === IN_CONSULTATION && entry.startedById !== actorId && !canManage) {
+        throw new DomainError(ERROR_CODE.FORBIDDEN)
+      }
+    },
     // The visit is still the empty hand-off stub; the consultation team adds a guard once it holds notes.
     after: async ({ tx, entry }) => {
       await tx.visit.deleteMany({ where: { queueEntryId: entry.id } })
@@ -256,11 +282,17 @@ export const queueService = {
     return entries.map((entry) => ({ ...entry, arrivedAt: entry.arrivedAt.toISOString() }))
   },
 
+  /**
+   * Lazy end-of-day: earlier days' waiting entries become automatic no-shows.
+   * Run after responses (not on every poll's critical path); reads filter by today anyway.
+   */
+  closePastDays(now: Date = new Date()) {
+    return prisma.$transaction((tx) => queueRepository.closePastDays(tx, clinicToday(now)))
+  },
+
   /** Everything the queue screen shows, grouped by status, in display order. */
   async snapshot(now: Date = new Date()): Promise<QueueSnapshot> {
     const clinicDate = clinicToday(now)
-    await prisma.$transaction((tx) => queueRepository.closePastDays(tx, clinicDate))
-
     const day = await queueRepository.findClinicDay(prisma, dateOnly(clinicDate))
     const [entries, openFromPreviousDays] = await Promise.all([
       day ? queueRepository.findDayEntries(prisma, day.id) : Promise.resolve([]),
@@ -302,7 +334,7 @@ export const queueService = {
     id: string,
     action: QueueAction,
     actorId: string,
-    options: { cancelReason?: QueueCancelReason } = {},
+    options: { cancelReason?: QueueCancelReason; canManage?: boolean } = {},
     now: Date = new Date(),
   ): Promise<QueueActionResult> {
     const definition = ACTIONS[action]
@@ -311,7 +343,7 @@ export const queueService = {
       if (!entry) throw new DomainError(ERROR_CODE.NOT_FOUND)
       if (!definition.allowPastDay && !isToday(entry, now)) throw new DomainError(ERROR_CODE.NOT_TODAY)
 
-      const ctx: ActionContext = { tx, entry, actorId, now }
+      const ctx: ActionContext = { tx, entry, actorId, now, canManage: options.canManage ?? false }
       await definition.before?.(ctx)
       // Status changes that affect the order (restore, reinstate…) serialize on the day lock.
       if (isToday(entry, now)) await queueRepository.lockClinicDay(tx, clinicToday(now))
@@ -323,7 +355,11 @@ export const queueService = {
       const changed = await queueRepository.transition(tx, id, definition.from, { status: definition.to, ...data })
       if (changed === 0) {
         const current = (await queueRepository.findById(tx, id))!
-        if (current.status === definition.to) return resultFor(current, action)
+        if (current.status === definition.to) {
+          const owner = definition.ownerOf?.(current)
+          if (owner === undefined || owner === actorId) return resultFor(current, action)
+          throw new DomainError(ERROR_CODE.TAKEN_BY_OTHER, { status: current.status })
+        }
         throw new DomainError(ERROR_CODE.INVALID_TRANSITION, { status: current.status })
       }
 
@@ -339,16 +375,23 @@ export const queueService = {
    */
   async callNext(expectedEntryId: string, actorId: string, now: Date = new Date()): Promise<QueueActionResult> {
     return prisma.$transaction(async (tx) => {
-      const head = (await lockedWaitingList(tx, now)).find((entry) => entry.status === WAITING)
+      const list = await lockedWaitingList(tx, now)
+      // A resend after a lost response: this user already called the expected entry.
+      const expected = list.find((entry) => entry.id === expectedEntryId)
+      if (expected?.status === CALLED && expected.calledById === actorId) return { entry: toEntryView(expected) }
+
+      const head = list.find((entry) => entry.status === WAITING)
       if (!head) throw new DomainError(ERROR_CODE.QUEUE_EMPTY)
       if (head.id !== expectedEntryId) {
         throw new DomainError(ERROR_CODE.QUEUE_HEAD_CHANGED, { head: toEntryView(head) })
       }
-      await queueRepository.transition(tx, head.id, [WAITING], {
+      const changed = await queueRepository.transition(tx, head.id, [WAITING], {
         status: CALLED,
         calledAt: now,
         calledById: actorId,
       })
+      // Impossible under the day lock; fail loudly rather than report a call that didn't happen.
+      if (changed !== 1) throw new Error(`call-next: expected 1 row, changed ${changed}`)
       await queueRepository.addEvent(tx, { entryId: head.id, type: QueueEventType.CALLED, actorId })
       return { entry: toEntryView((await queueRepository.findById(tx, head.id))!) }
     })
@@ -410,7 +453,10 @@ export const queueService = {
         throw new DomainError(ERROR_CODE.INVALID_TRANSITION, { status: entry.status })
       }
       if (entry.isEmergency !== isEmergency) {
-        await tx.queueEntry.update({ where: { id }, data: { isEmergency } })
+        await tx.queueEntry.update({
+          where: { id },
+          data: { isEmergency, reasons: withEmergencyReason(entry.reasons, isEmergency) },
+        })
         await queueRepository.addEvent(tx, {
           entryId: id,
           type: isEmergency ? QueueEventType.EMERGENCY_ON : QueueEventType.EMERGENCY_OFF,

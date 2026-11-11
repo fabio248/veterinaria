@@ -20,6 +20,7 @@ export const ERROR_COPY = {
   QUEUE_EMPTY: 'No hay pacientes en espera.',
   QUEUE_HEAD_CHANGED: 'La cola cambió desde otro teléfono.',
   QUEUE_ORDER_CHANGED: 'Alguien más cambió la cola. La actualizamos.',
+  TAKEN_BY_OTHER: 'Otra persona ya tomó este turno. Revisa la cola.',
 } satisfies Record<ErrorCode, string>
 
 export const NETWORK_COPY = {
