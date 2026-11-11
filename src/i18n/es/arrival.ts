@@ -131,3 +131,35 @@ export const ticketCopy = {
   restored: (turn: number) => `Turno ${turn} restaurado.`,
   announce: (pet: string, turn: number) => `${pet} en la cola. Turno ${turn}.`,
 } as const
+
+export const duplicateCopy = {
+  title: '¿Es alguno de estos?',
+  phoneTaken: (name: string) => `Este teléfono ya es de ${name}.`,
+  duiTaken: (name: string) => `Ese DUI ya es de ${name}.`,
+  pets: (list: string) => `Mascotas: ${list}`,
+  noPets: 'Sin mascotas registradas',
+  useOwner: (name: string) => `Usar a ${name}`,
+  notThisPerson: 'No, es otra persona · Guardar',
+  samePet: 'Parece que esta mascota ya está registrada.',
+  isThis: 'Es esta → agregar a la cola',
+  notThisPet: 'No, es otra mascota · Guardar',
+  petLine: (name: string, fileNumber: string, owner: string) => `${name} · ${fileNumber} · ${owner}`,
+} as const
+
+export const deleteCopy = {
+  undoChoice: '¿Qué quieres deshacer?',
+  onlyQueue: 'Solo quitar de la cola',
+  deletePatient: 'Quitar y eliminar el paciente (registro por error)',
+  back: 'Volver',
+  confirmTitle: (pet: string, fileNumber: string) => `¿Eliminar a ${pet} (${fileNumber})?`,
+  confirmBody: (fileNumber: string) =>
+    `Se cancelarán sus turnos de hoy. El número ${fileNumber} no se volverá a usar.`,
+  confirmOwner: 'Si el propietario no tiene otras mascotas, también se eliminará.',
+  confirm: 'Eliminar',
+  deleting: 'Eliminando…',
+  deleted: (pet: string) => `${pet} eliminado del registro.`,
+  undo: 'Deshacer',
+  restoring: 'Restaurando…',
+  restored: (pet: string) => `${pet} restaurado.`,
+  action: 'Eliminar paciente (registro por error)',
+} as const

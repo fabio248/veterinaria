@@ -16,5 +16,5 @@ export default async function NewPatientPage({ searchParams }: PageProps<'/llega
   const { propietario } = await searchParams
   const ownerId = typeof propietario === 'string' ? propietario : null
   const linkedOwner = ownerId ? await personService.getSummary(ownerId) : null
-  return <NewPatientForm linkedOwner={linkedOwner} />
+  return <NewPatientForm initialOwner={linkedOwner} />
 }

@@ -21,7 +21,12 @@ import { keepFocus } from '@/lib/dom/keep-focus'
 import { api, ApiRequestError } from '@/lib/http/api-client'
 import { API_ROUTES, ROUTES } from '@/lib/routes'
 import { clinicToday } from '@/lib/time/clinic-date'
-import { BIRTH_KIND, type RegisterNewRequest } from '@/modules/arrival/schema/arrival.schema'
+import {
+  BIRTH_KIND,
+  type DuplicatePatientCandidate,
+  type DuplicatePersonCandidate,
+  type RegisterNewRequest,
+} from '@/modules/arrival/schema/arrival.schema'
 import { AGE_LIMITS, AGE_UNIT, type AgeUnit } from '@/modules/patients/age'
 import { canonicalFileNumber, FILE_NUMBER_MAX_LENGTH, isValidFileNumber } from '@/modules/patients/file-number'
 import type { FileNumberAvailability } from '@/modules/patients/service/patient.service'
@@ -29,6 +34,7 @@ import { canonicalDui } from '@/modules/people/dui'
 import { canonicalPhone } from '@/modules/people/phone'
 import type { ArrivalResult } from '@/modules/queue/schema/queue.schema'
 
+import { DUPLICATE_KIND, DuplicatePanel, type DuplicateState } from './DuplicatePanel'
 import { consumeArrivalQuery } from './handoff'
 import styles from './new-patient-form.module.scss'
 import {
@@ -106,7 +112,12 @@ function toBirth(values: Values): RegisterNewRequest['patient']['birth'] {
   return { kind: BIRTH_KIND.APPROX, value: amount, unit: values.ageUnit }
 }
 
-export function NewPatientForm({ linkedOwner }: { linkedOwner: LinkedOwner | null }) {
+export function NewPatientForm({ initialOwner }: { initialOwner: LinkedOwner | null }) {
+  /** Set from «Nueva mascota para …» or by choosing an existing person in the duplicate panel. */
+  const [linkedOwner, setLinkedOwner] = useState(initialOwner)
+  const [duplicates, setDuplicates] = useState<DuplicateState | null>(null)
+  /** One-shot: the next submit says «it's someone/something new» after seeing the duplicates. */
+  const confirmNotDuplicate = useRef(false)
   const router = useRouter()
   const formRef = useRef<HTMLFormElement>(null)
   // Survives a reload: resubmitting the same registration after a lost response never creates it twice.
@@ -137,6 +148,18 @@ export function NewPatientForm({ linkedOwner }: { linkedOwner: LinkedOwner | nul
         [ERROR_CODE.PHONE_INVALID]: { ownerPhone: copy.phoneInvalid },
         [ERROR_CODE.SPECIES_OTHER_REQUIRED]: { speciesOther: copy.speciesOtherRequired },
       }
+      const details = error.details ?? {}
+      if (error.code === ERROR_CODE.POSSIBLE_DUPLICATE_PERSON) {
+        setDuplicates({ kind: DUPLICATE_KIND.PERSON_PHONE, candidates: details.candidates as DuplicatePersonCandidate[] })
+        return
+      }
+      if (error.code === ERROR_CODE.POSSIBLE_DUPLICATE_PATIENT) {
+        setDuplicates({ kind: DUPLICATE_KIND.PATIENT, candidates: details.candidates as DuplicatePatientCandidate[] })
+        return
+      }
+      if (error.code === ERROR_CODE.DUI_TAKEN && details.person) {
+        setDuplicates({ kind: DUPLICATE_KIND.PERSON_DUI, candidates: [details.person as DuplicatePersonCandidate] })
+      }
       const fieldErrors = error.code ? byCode[error.code] : undefined
       if (fieldErrors) setServerErrors(fieldErrors)
     },
@@ -150,7 +173,9 @@ export function NewPatientForm({ linkedOwner }: { linkedOwner: LinkedOwner | nul
     validate: (values) => validate(values) as FormikErrors<Values>,
     onSubmit: (values) => {
       setServerErrors({})
+      setDuplicates(null)
       const request: Omit<RegisterNewRequest, 'clientRequestId'> = {
+        confirmNotDuplicate: confirmNotDuplicate.current,
         owner: linkedOwner
           ? { personId: linkedOwner.id }
           : {
@@ -175,6 +200,7 @@ export function NewPatientForm({ linkedOwner }: { linkedOwner: LinkedOwner | nul
         reasons: values.visit.reasons,
         note: values.visit.note.trim() || undefined,
       }
+      confirmNotDuplicate.current = false
       mutation.mutate({ ...request, clientRequestId: requestKey.keyFor(JSON.stringify(request)) })
     },
   })
@@ -268,7 +294,7 @@ export function NewPatientForm({ linkedOwner }: { linkedOwner: LinkedOwner | nul
           : copy.takenGeneric
       : undefined)
 
-  const showBanner = mutation.isError && !Object.keys(serverErrors).length
+  const showBanner = mutation.isError && !Object.keys(serverErrors).length && !duplicates
 
   return (
     <form ref={formRef} className={styles['new-patient-form']} onSubmit={formik.handleSubmit} noValidate>
@@ -440,9 +466,9 @@ export function NewPatientForm({ linkedOwner }: { linkedOwner: LinkedOwner | nul
               <strong>{linkedOwner.displayName}</strong>
               {linkedOwner.phoneMasked ? ` · ${linkedOwner.phoneMasked}` : null}
             </span>
-            <Link href={ROUTES.arrivalNewPatient()} className={styles['new-patient-form__link']}>
+            <button type="button" onClick={() => setLinkedOwner(null)} className={styles['new-patient-form__link']}>
               {copy.changeOwner}
-            </Link>
+            </button>
           </div>
         ) : (
           <>
@@ -514,6 +540,22 @@ export function NewPatientForm({ linkedOwner }: { linkedOwner: LinkedOwner | nul
           onChange={(next) => void setFieldValue('visit', next, formik.submitCount > 0)}
         />
       </section>
+
+      {duplicates ? (
+        <DuplicatePanel
+          state={duplicates}
+          busy={mutation.isPending}
+          onUseOwner={(person) => {
+            setLinkedOwner({ id: person.id, displayName: person.displayName, phoneMasked: person.phoneMasked })
+            setServerErrors({})
+            setDuplicates(null)
+          }}
+          onConfirmNew={() => {
+            confirmNotDuplicate.current = true
+            void formik.submitForm()
+          }}
+        />
+      ) : null}
 
       <div className={styles['new-patient-form__footer']}>
         {showBanner ? (
