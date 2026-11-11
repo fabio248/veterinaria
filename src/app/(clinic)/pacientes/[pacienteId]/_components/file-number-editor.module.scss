@@ -1,0 +1,55 @@
+@use '../../../../../styles/variables' as *;
+
+.file-number-editor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.file-number-editor__value {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: $content-secondary;
+  text-transform: uppercase;
+}
+
+.file-number-editor__link {
+  min-height: $touch-target;
+  font-weight: 600;
+  color: $content-link;
+  text-decoration: underline;
+}
+
+.file-number-editor__saved {
+  flex-basis: 100%;
+  font-size: 14px;
+  font-weight: 600;
+  color: $feedback-success;
+}
+
+.file-number-editor__form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 360px;
+}
+
+.file-number-editor__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.file-number-editor__save {
+  min-height: $touch-target;
+  padding: 0 20px;
+  font-weight: 700;
+  color: $content-on-action;
+  background: $action-primary;
+  border-radius: $radius;
+
+  &:disabled {
+    opacity: 0.6;
+  }
+}

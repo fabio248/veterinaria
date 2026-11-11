@@ -9,6 +9,7 @@ import { recordCopy as copy } from '@/i18n/es/queue'
 import { maskPhone } from '@/modules/people/phone'
 import { patientService } from '@/modules/patients/service/patient.service'
 
+import { FileNumberEditor } from './_components/FileNumberEditor'
 import { RecordActions } from './_components/RecordActions'
 import styles from './paciente.module.scss'
 
@@ -54,9 +55,7 @@ export default async function PatientRecordPage({ params, searchParams }: PagePr
           <SpeciesIcon species={patient.species} label={patient.speciesOther ?? undefined} />
         </span>
         <div>
-          <p className={styles['paciente__eyebrow']}>
-            {copy.title} {patient.fileNumber}
-          </p>
+          <FileNumberEditor patientId={patient.id} fileNumber={patient.fileNumber} />
           <h1 className={styles['paciente__name']}>{patient.name}</h1>
           <p className={styles['paciente__meta']}>
             {patient.speciesOther ?? SPECIES_LABEL[patient.species]}

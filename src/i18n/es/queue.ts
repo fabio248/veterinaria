@@ -116,3 +116,12 @@ export const recordCopy = {
   startFromQueue: (turn: number) => `Iniciar atención (turno ${turn})`,
   notFound: 'Este paciente ya no existe o fue eliminado.',
 } as const
+
+export const fileNumberEditCopy = {
+  change: 'Cambiar nº',
+  label: 'Nº de expediente',
+  save: 'Guardar',
+  saving: 'Guardando…',
+  cancel: 'Cancelar',
+  saved: (value: string) => `Nº de expediente cambiado a ${value}.`,
+} as const
