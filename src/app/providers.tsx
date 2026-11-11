@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ThemeProvider } from 'next-themes'
 import { useState } from 'react'
 
+import { BrowserThemeColor } from '@/components/BrowserThemeColor'
 import { ApiRequestError } from '@/lib/http/api-client'
 
 /** Backoff for automatic GET-style retries on flaky cellular data: 1 s, then 3 s. */
@@ -32,6 +33,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
   return (
     // Design system: next-themes drives <html data-theme>; no attribute = follow the OS.
     <ThemeProvider attribute="data-theme" defaultTheme="system" enableSystem>
+      <BrowserThemeColor />
       <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
     </ThemeProvider>
   )
