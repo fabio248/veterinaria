@@ -1,3 +1,4 @@
+import { ThemeToggle } from "@/components/ThemeToggle/ThemeToggle";
 import styles from "./page.module.scss";
 
 export default function Home() {
@@ -6,6 +7,7 @@ export default function Home() {
       <main className={styles.main}>
         <h1>Veterinaria</h1>
         <p>Clinic management system — under construction.</p>
+        <ThemeToggle />
       </main>
     </div>
   );
