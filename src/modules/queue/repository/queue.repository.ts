@@ -11,7 +11,7 @@ import { ACTIVE_STATUSES } from '../constants'
 type Db = Prisma.TransactionClient | typeof prisma
 
 export const ENTRY_VIEW_INCLUDE = {
-  patient: { include: { owner: true } },
+  patient: { include: { owner: true, _count: { select: { visits: true, medicalRecords: true } } } },
   broughtBy: true,
   visit: { select: { id: true } },
 } satisfies Prisma.QueueEntryInclude

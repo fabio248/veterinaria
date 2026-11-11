@@ -73,6 +73,7 @@ export function toEntryView(
       speciesOther: patient.speciesOther,
       sex: patient.sex,
       isNew: options.isNewPatient ?? false,
+      canDelete: patient._count.visits + patient._count.medicalRecords === 0,
     },
     owner: {
       id: patient.owner.id,

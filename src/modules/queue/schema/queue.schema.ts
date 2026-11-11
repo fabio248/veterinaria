@@ -92,6 +92,8 @@ export type QueueEntryView = {
     sex: PatientSex
     /** Registered in this same arrival. */
     isNew: boolean
+    /** No visits or records yet: «Eliminar paciente (registro por error)» is allowed. */
+    canDelete: boolean
   }
   owner: { id: string; displayName: string; phoneMasked: string | null }
   /** null when the owner brought it. */

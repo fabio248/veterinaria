@@ -25,6 +25,9 @@ export const API_ROUTES = {
   nextFileNumber: '/api/patients/next-file-number',
   fileNumberAvailability: (value: string) =>
     `/api/patients/file-number-availability?value=${encodeURIComponent(value)}`,
+  patient: (patientId: string) => `/api/patients/${encodeURIComponent(patientId)}`,
+  patientRestore: (patientId: string) => `/api/patients/${encodeURIComponent(patientId)}/restore`,
+  patientFileNumber: (patientId: string) => `/api/patients/${encodeURIComponent(patientId)}/file-number`,
   queue: '/api/queue',
   queueCallNext: '/api/queue/call-next',
   queueEntry: (entryId: string) => `/api/queue/entries/${encodeURIComponent(entryId)}`,

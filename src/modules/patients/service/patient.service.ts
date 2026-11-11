@@ -1,7 +1,7 @@
 import 'server-only'
 
 import { type Prisma } from '@/generated/prisma/client'
-import { PatientSpecies, QueueStatus } from '@/generated/prisma/enums'
+import { PatientSpecies, QueueCancelReason, QueueEventType, QueueStatus } from '@/generated/prisma/enums'
 import { isUniqueViolation } from '@/lib/db-errors'
 import { DomainError, ERROR_CODE } from '@/lib/errors'
 import { prisma } from '@/lib/prisma'
@@ -105,8 +105,102 @@ export type FileNumberAvailability = {
   patient: { id: string; name: string; ownerName: string } | null
 }
 
+export type DeleteResult = { patientId: string; ownerDeleted: boolean }
+
 export const patientService = {
   suggestFileNumber,
+
+  /**
+   * «Eliminar paciente (registro por error)»: soft delete, only while the patient has
+   * no visits. Cancels today's waiting entries, retires the file number (never
+   * reused) and also hides the owner if they only existed for this pet. Lock order
+   * matches «Iniciar atención»: patient first.
+   */
+  async deleteByMistake(id: string, actorId: string, now: Date = new Date()): Promise<DeleteResult> {
+    return prisma.$transaction(async (tx) => {
+      const locked = await tx.$queryRaw<{ id: string; ownerId: string }[]>`
+        SELECT id, "ownerId" FROM patients WHERE id = ${id} AND "deletedAt" IS NULL FOR UPDATE`
+      if (locked.length === 0) throw new DomainError(ERROR_CODE.NOT_FOUND)
+      const { ownerId } = locked[0]
+
+      // Sequential: a transaction is one connection.
+      const visits = await tx.visit.count({ where: { patientId: id } })
+      const records = await tx.medicalRecord.count({ where: { patientId: id } })
+      if (visits + records > 0) throw new DomainError(ERROR_CODE.PATIENT_HAS_VISITS)
+
+      const active = await tx.queueEntry.findMany({
+        where: { patientId: id, status: { in: [QueueStatus.WAITING, QueueStatus.CALLED] } },
+        select: { id: true },
+      })
+      for (const entry of active) {
+        await tx.queueEntry.update({
+          where: { id: entry.id },
+          data: { status: QueueStatus.CANCELLED, closedAt: now, cancelReason: QueueCancelReason.PATIENT_DELETED },
+        })
+        await tx.queueEvent.create({ data: { entryId: entry.id, type: QueueEventType.CANCELLED, actorId } })
+      }
+
+      await tx.patient.update({ where: { id }, data: { deletedAt: now, deletedById: actorId } })
+
+      // Same `now` on both rows: restore uses it to know the owner went with this pet.
+      const otherPets = await tx.patient.count({ where: { ownerId, deletedAt: null } })
+      const broughtOthers = await tx.queueEntry.count({ where: { broughtById: ownerId, patientId: { not: id } } })
+      const ownerDeleted = otherPets === 0 && broughtOthers === 0
+      if (ownerDeleted) {
+        await tx.person.update({ where: { id: ownerId }, data: { deletedAt: now, updatedById: actorId } })
+      }
+      return { patientId: id, ownerDeleted }
+    })
+  },
+
+  /** Undo of `deleteByMistake`: only by whoever deleted it, on the same clinic day. */
+  async restore(id: string, actorId: string, now: Date = new Date()) {
+    return prisma.$transaction(async (tx) => {
+      const patient = await tx.patient.findUnique({ where: { id }, include: { owner: true } })
+      if (!patient || patient.deletedAt === null) throw new DomainError(ERROR_CODE.NOT_FOUND)
+      if (patient.deletedById !== actorId) throw new DomainError(ERROR_CODE.FORBIDDEN)
+      if (clinicToday(patient.deletedAt) !== clinicToday(now)) throw new DomainError(ERROR_CODE.NOT_TODAY)
+
+      if (patient.owner.deletedAt?.getTime() === patient.deletedAt.getTime()) {
+        await tx.person.update({ where: { id: patient.ownerId }, data: { deletedAt: null, updatedById: actorId } })
+      }
+      await tx.patient.update({ where: { id }, data: { deletedAt: null, deletedById: null, updatedById: actorId } })
+
+      const cancelled = await tx.queueEntry.findMany({
+        where: {
+          patientId: id,
+          status: QueueStatus.CANCELLED,
+          cancelReason: QueueCancelReason.PATIENT_DELETED,
+          clinicDay: { date: dateOnly(clinicToday(now)) },
+        },
+        select: { id: true },
+      })
+      for (const entry of cancelled) {
+        await tx.queueEntry.update({
+          where: { id: entry.id },
+          data: { status: QueueStatus.WAITING, closedAt: null, cancelReason: null },
+        })
+        await tx.queueEvent.create({ data: { entryId: entry.id, type: QueueEventType.RESTORED, actorId } })
+      }
+      return { patientId: id }
+    })
+  },
+
+  /** Edit the expediente number later (e.g. the paper number turns up). Same rules as at registration. */
+  async changeFileNumber(id: string, value: string, actorId: string) {
+    const fileNumber = canonicalFileNumber(value)
+    if (!isValidFileNumber(fileNumber)) throw new DomainError(ERROR_CODE.FILE_NUMBER_INVALID)
+    const patient = await prisma.patient.findFirst({ where: { id, deletedAt: null } })
+    if (!patient) throw new DomainError(ERROR_CODE.NOT_FOUND)
+    if (patient.fileNumber === fileNumber) return { id, fileNumber }
+    try {
+      await prisma.patient.update({ where: { id }, data: { fileNumber, updatedById: actorId } })
+    } catch (error) {
+      if (isUniqueViolation(error, 'fileNumber')) throw new DomainError(ERROR_CODE.FILE_NUMBER_TAKEN, { fileNumber })
+      throw error
+    }
+    return { id, fileNumber }
+  },
 
   async checkFileNumber(value: string): Promise<FileNumberAvailability> {
     const canonical = canonicalFileNumber(value)
