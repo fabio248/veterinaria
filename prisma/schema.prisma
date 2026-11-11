@@ -213,15 +213,24 @@ model QueueEvent {
   @@map("queue_events")
 }
 
+/// Lifecycle of a consultation. The consultation workstream may add states (agree with them).
+enum VisitStatus {
+  /// Created by «Iniciar atención».
+  IN_PROGRESS
+  /// Set by «Marcar como atendido».
+  COMPLETED
+}
+
 /// Minimal hand-off target; the consultation workstream adds the clinical fields.
 /// Hard-deleted when an empty visit is released back to the queue.
 model Visit {
-  id           String     @id @default(uuid())
+  id           String      @id @default(uuid())
+  status       VisitStatus @default(IN_PROGRESS)
   patientId    String
-  patient      Patient    @relation(fields: [patientId], references: [id], onDelete: Restrict)
-  queueEntryId String     @unique
-  queueEntry   QueueEntry @relation(fields: [queueEntryId], references: [id], onDelete: Restrict)
-  createdAt    DateTime   @default(now()) @db.Timestamptz(3)
+  patient      Patient     @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  queueEntryId String      @unique
+  queueEntry   QueueEntry  @relation(fields: [queueEntryId], references: [id], onDelete: Restrict)
+  createdAt    DateTime    @default(now()) @db.Timestamptz(3)
   createdById  String
 
   @@index([patientId, createdAt(sort: Desc)])
@@ -258,15 +267,15 @@ model Appointment {
 }
 
 model MedicalRecord {
-  id          String   @id @default(uuid())
+  id          String    @id @default(uuid())
   diagnosis   String
   treatment   String?
   weightKg    Float?
   temperature Float?
-  attachments String[] @default([])
+  attachments String[]  @default([])
   notes       String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
   deletedAt   DateTime?
 
   patientId String

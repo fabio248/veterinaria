@@ -1,7 +1,7 @@
 import 'server-only'
 
 import type { Prisma } from '@/generated/prisma/client'
-import { QueueCancelReason, QueueEventType, QueueStatus, VisitReason } from '@/generated/prisma/enums'
+import { QueueCancelReason, QueueEventType, QueueStatus, VisitReason, VisitStatus } from '@/generated/prisma/enums'
 import { DomainError, ERROR_CODE } from '@/lib/errors'
 import { prisma } from '@/lib/prisma'
 import { ROUTES } from '@/lib/routes'
@@ -207,6 +207,9 @@ const ACTIONS: Record<QueueAction, ActionDefinition> = {
     event: QueueEventType.FINISHED,
     data: ({ now }) => ({ closedAt: now }),
     allowPastDay: true,
+    after: async ({ tx, entry }) => {
+      await tx.visit.updateMany({ where: { queueEntryId: entry.id }, data: { status: VisitStatus.COMPLETED } })
+    },
   },
   [QUEUE_ACTION.NO_SHOW]: {
     from: [WAITING, CALLED],
