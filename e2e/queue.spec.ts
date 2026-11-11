@@ -82,4 +82,9 @@ test('shows the phone detail as a modal dialog', async ({ page, request, isMobil
 
   await page.getByRole('button', { name: `Turno ${entry.turnNumber}, Simba` }).click()
   await expect(page.getByRole('dialog', { name: 'Simba' })).toBeVisible()
+  // Everything behind the sheet is out of reach, including the app shell's header and tab bar.
+  await expect(page.locator('header[data-shell-chrome]')).toHaveJSProperty('inert', true)
+  await expect(page.locator('nav[data-shell-chrome]').last()).toHaveJSProperty('inert', true)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('header[data-shell-chrome]')).toHaveJSProperty('inert', false)
 })
