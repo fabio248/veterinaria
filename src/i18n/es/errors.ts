@@ -21,6 +21,9 @@ export const ERROR_COPY = {
   QUEUE_HEAD_CHANGED: 'La cola cambió desde otro teléfono.',
   QUEUE_ORDER_CHANGED: 'Alguien más cambió la cola. La actualizamos.',
   TAKEN_BY_OTHER: 'Otra persona ya tomó este turno. Revisa la cola.',
+  POSSIBLE_DUPLICATE_PERSON: 'Ese teléfono ya está registrado.',
+  POSSIBLE_DUPLICATE_PATIENT: 'Parece que este paciente ya está registrado.',
+  PATIENT_HAS_VISITS: 'Este paciente ya tiene consultas; no se puede eliminar.',
 } satisfies Record<ErrorCode, string>
 
 export const NETWORK_COPY = {

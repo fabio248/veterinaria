@@ -57,6 +57,26 @@ export const registerNewRequestSchema = visitFieldsSchema.extend({
     birth: birthSchema.optional(),
   }),
   broughtBy: broughtBySchema,
+  /** The user saw the possible duplicates and says this is someone/something new. */
+  confirmNotDuplicate: z.boolean().default(false),
 })
 
 export type RegisterNewRequest = z.input<typeof registerNewRequestSchema>
+
+/** `details` of POSSIBLE_DUPLICATE_PERSON / DUI_TAKEN. */
+export type DuplicatePersonCandidate = {
+  id: string
+  displayName: string
+  phoneMasked: string | null
+  pets: { id: string; name: string; fileNumber: string }[]
+}
+
+/** `details` of POSSIBLE_DUPLICATE_PATIENT. */
+export type DuplicatePatientCandidate = {
+  id: string
+  name: string
+  fileNumber: string
+  species: PatientSpecies
+  ownerName: string
+  ownerPhoneMasked: string | null
+}

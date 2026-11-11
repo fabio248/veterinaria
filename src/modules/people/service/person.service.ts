@@ -59,7 +59,7 @@ export const personService = {
   /**
    * Creates a person. A DUI already on file is a hard conflict (`DUI_TAKEN` with the
    * existing person's id) so the caller can offer «Usar a …». Phone-based soft
-   * duplicates are checked by the arrival flow, not here.
+   * duplicates are checked by `arrivalService.registerNewPatient` before calling this.
    */
   async create(input: CreatePersonInput, actorId: string, db: Db = prisma) {
     const data = toPersonData(input, actorId)

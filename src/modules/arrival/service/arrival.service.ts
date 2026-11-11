@@ -1,12 +1,16 @@
 import 'server-only'
 
 import type { Prisma } from '@/generated/prisma/client'
+import { PatientSpecies } from '@/generated/prisma/enums'
 import { isUniqueViolation } from '@/lib/db-errors'
 import { DomainError, ERROR_CODE } from '@/lib/errors'
 import { prisma } from '@/lib/prisma'
+import { normalizeText } from '@/lib/text/normalize'
 import { clinicToday } from '@/lib/time/clinic-date'
 import { AGE_UNIT, estimateBirthDate } from '@/modules/patients/age'
 import { createPatient } from '@/modules/patients/service/patient.service'
+import { canonicalDui } from '@/modules/people/dui'
+import { canonicalPhone, maskPhone } from '@/modules/people/phone'
 import { personService } from '@/modules/people/service/person.service'
 import { queueRepository } from '@/modules/queue/repository/queue.repository'
 import type { ArrivalResult } from '@/modules/queue/schema/queue.schema'
@@ -17,11 +21,79 @@ import {
   enqueueRequestSchema,
   registerNewRequestSchema,
   type BirthInput,
+  type DuplicatePatientCandidate,
+  type DuplicatePersonCandidate,
   type EnqueueRequest,
   type RegisterNewRequest,
 } from '../schema/arrival.schema'
 
 type BroughtByInput = EnqueueRequest['broughtBy']
+
+const MAX_CANDIDATES = 3
+/** Surname tokens shorter than this («de», «la») say nothing about a family. */
+const MIN_SURNAME_TOKEN = 3
+
+function displayName(person: { firstNames: string; lastNames: string }) {
+  return `${person.firstNames} ${person.lastNames}`.trim()
+}
+
+async function personCandidates(tx: Prisma.TransactionClient, where: Prisma.PersonWhereInput) {
+  const people = await tx.person.findMany({
+    where: { ...where, deletedAt: null },
+    take: MAX_CANDIDATES,
+    include: { ownedPatients: { where: { deletedAt: null }, select: { id: true, name: true, fileNumber: true } } },
+  })
+  return people.map(
+    (person): DuplicatePersonCandidate => ({
+      id: person.id,
+      displayName: displayName(person),
+      phoneMasked: person.phone ? maskPhone(person.phone) : null,
+      pets: person.ownedPatients,
+    }),
+  )
+}
+
+/**
+ * Likely the same pet: same name and species, and either the same owner or (new
+ * owner) an owner sharing a surname. Exact on the normalized name on purpose: the
+ * fuzzy search already helped the user look before getting here.
+ */
+async function patientCandidates(
+  tx: Prisma.TransactionClient,
+  pet: { name: string; species: PatientSpecies },
+  owner: { id: string } | { lastNames: string },
+) {
+  const sameOwner = 'id' in owner
+  const surnameTokens = sameOwner
+    ? []
+    : normalizeText(owner.lastNames)
+        .split(' ')
+        .filter((token) => token.length >= MIN_SURNAME_TOKEN)
+  if (!sameOwner && surnameTokens.length === 0) return []
+
+  const patients = await tx.patient.findMany({
+    where: {
+      deletedAt: null,
+      nameNorm: normalizeText(pet.name),
+      species: pet.species,
+      ...(sameOwner
+        ? { ownerId: owner.id }
+        : { owner: { OR: surnameTokens.map((token) => ({ nameNorm: { contains: token } })) } }),
+    },
+    take: MAX_CANDIDATES,
+    include: { owner: true },
+  })
+  return patients.map(
+    (patient): DuplicatePatientCandidate => ({
+      id: patient.id,
+      name: patient.name,
+      fileNumber: patient.fileNumber,
+      species: patient.species,
+      ownerName: displayName(patient.owner),
+      ownerPhoneMasked: patient.owner.phone ? maskPhone(patient.owner.phone) : null,
+    }),
+  )
+}
 
 async function resolveBroughtBy(
   tx: Prisma.TransactionClient,
@@ -105,6 +177,29 @@ export const arrivalService = {
       prisma.$transaction(async (tx) => {
         const replay = await replayIfProcessed(tx, input.clientRequestId)
         if (replay) return { entry: toEntryView(replay, { isNewPatient: true }), replayed: true }
+
+        // A DUI on file is the same person, always: hand the form who it is.
+        if ('newPerson' in input.owner && input.owner.newPerson.dui) {
+          const dui = canonicalDui(input.owner.newPerson.dui)
+          if (dui) {
+            const [existing] = await personCandidates(tx, { dui })
+            if (existing) throw new DomainError(ERROR_CODE.DUI_TAKEN, { person: existing })
+          }
+        }
+
+        if (!input.confirmNotDuplicate) {
+          if ('newPerson' in input.owner && input.owner.newPerson.phone) {
+            const phone = canonicalPhone(input.owner.newPerson.phone)
+            const people = phone ? await personCandidates(tx, { phone }) : []
+            if (people.length > 0) throw new DomainError(ERROR_CODE.POSSIBLE_DUPLICATE_PERSON, { candidates: people })
+          }
+          const patients = await patientCandidates(
+            tx,
+            { name: input.patient.name, species: input.patient.species },
+            'personId' in input.owner ? { id: input.owner.personId } : { lastNames: input.owner.newPerson.lastNames },
+          )
+          if (patients.length > 0) throw new DomainError(ERROR_CODE.POSSIBLE_DUPLICATE_PATIENT, { candidates: patients })
+        }
 
         let ownerId: string
         if ('personId' in input.owner) {
