@@ -1,24 +1,30 @@
 # SCSS Variables
 
-All SCSS must import tokens from `src/styles/_variables.scss` and use them for
-colors, border-radius, and shadows. Raw hex values are never acceptable.
+Colors come from the design system, not from Sass. Follow
+`.claude/rules/design-system.md`: semantic tokens from `src/styles/tokens.css`,
+written as `var(--token)` directly in the module (`var(--surface-card)`,
+`var(--content-secondary)`, `var(--feedback-warning)`…). Raw colors, Sass color
+variables or functions, and primitive tokens (`--crimson-700`) are never acceptable.
 
-`src/styles/_variables.scss` does not exist yet — create it (with `$foreground`,
-`$background`, `$border`, `$action`, `$error`, `$radius`, etc.) the first time a
-component needs a token, then keep extending the same file rather than
-inlining values or starting a second token file.
+`src/styles/_variables.scss` holds only non-color values: radii (aliasing the
+radius tokens), breakpoints, touch-target sizes, shell dimensions and z-index
+layers. `src/styles/_mixins.scss` holds the responsive and interaction mixins
+(`from($bp)`, `fine-pointer`, `reduced-motion`, `visually-hidden`).
 
 ## Import
 
-Every `.module.scss` file must start with:
+A `.module.scss` that needs those values starts with:
 
 ```scss
 @use '../../styles/variables' as *; // adjust relative path as needed
+@use '../../styles/mixins' as *;
 ```
 
 ## Rules
 
-- Never write a raw hex color (`#1C1C1C`, `#fff`, etc.) — always use a token.
-- Never write `border-radius` with a raw value — use the shared `$radius` token.
+- Colors: `var(--token)` only, per the design-system rule (and its pairing table).
+- Never write `border-radius` with a raw value — use `$radius` / `$radius-sm|md|lg`
+  (or `$radius-pill`).
+- Breakpoints only through `@include from($bp-…)`; mobile-first, `min-width` only.
 - Raw values are acceptable for spacing (`padding`, `margin`), `font-size`,
   and `font-weight` until a spacing token system exists.
