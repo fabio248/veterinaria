@@ -7,6 +7,7 @@
  */
 import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
+import { hashPassword } from "better-auth/crypto";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { PERMISSIONS, PERMISSION_KEYS, ROLE_DEFAULTS, ROLE_KEYS } from "../src/lib/auth/permissions";
 import type { RoleKey } from "../src/lib/auth/types";
@@ -15,11 +16,11 @@ const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
 });
 
-type DevUserSeed = { roleKey: RoleKey; nameVar: string; emailVar: string };
+type DevUserSeed = { roleKey: RoleKey; nameVar: string; emailVar: string; passwordVar: string };
 
 const DEV_USERS: readonly DevUserSeed[] = [
-  { roleKey: "admin", nameVar: "SEED_ADMIN_NAME", emailVar: "SEED_ADMIN_EMAIL" },
-  { roleKey: "medico_veterinario", nameVar: "SEED_VET_NAME", emailVar: "SEED_VET_EMAIL" },
+  { roleKey: "admin", nameVar: "SEED_ADMIN_NAME", emailVar: "SEED_ADMIN_EMAIL", passwordVar: "SEED_ADMIN_PASSWORD" },
+  { roleKey: "medico_veterinario", nameVar: "SEED_VET_NAME", emailVar: "SEED_VET_EMAIL", passwordVar: "SEED_VET_PASSWORD" },
 ];
 
 async function syncPermissions() {
@@ -68,24 +69,45 @@ async function syncRoles() {
 
 /**
  * Creates one user per role from env vars, only outside production.
- * Existing users are left untouched. Passwords are added by the auth PR,
- * since credential storage depends on the auth library.
+ * Existing users are left untouched. A password login (Better Auth
+ * "credential" account) is added only if the user doesn't have one yet,
+ * so re-seeding never resets a password.
  */
 async function seedDevUsers() {
   if (process.env.NODE_ENV === "production") return;
 
-  for (const { roleKey, nameVar, emailVar } of DEV_USERS) {
+  for (const { roleKey, nameVar, emailVar, passwordVar } of DEV_USERS) {
     const email = process.env[emailVar]?.trim().toLowerCase();
     if (!email) {
       console.log(`Skipping dev ${roleKey} user: ${emailVar} is not set`);
       continue;
     }
     const role = await prisma.role.findUniqueOrThrow({ where: { key: roleKey } });
-    await prisma.user.upsert({
+    const user = await prisma.user.upsert({
       where: { email },
       create: { email, name: process.env[nameVar] ?? roleKey, roleId: role.id },
       update: {},
     });
+
+    const password = process.env[passwordVar];
+    if (!password) {
+      console.log(`Dev ${roleKey} user has no password: ${passwordVar} is not set`);
+      continue;
+    }
+    const hasCredential = await prisma.account.findFirst({
+      where: { userId: user.id, providerId: "credential" },
+      select: { id: true },
+    });
+    if (!hasCredential) {
+      await prisma.account.create({
+        data: {
+          userId: user.id,
+          accountId: user.id,
+          providerId: "credential",
+          password: await hashPassword(password),
+        },
+      });
+    }
   }
 }
 
