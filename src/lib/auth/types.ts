@@ -1,3 +1,4 @@
+import type { NextRequest } from "next/server";
 import type { Prisma } from "@/generated/prisma/client";
 import type { PERMISSIONS, ROLE_KEYS } from "./permissions";
 
@@ -25,3 +26,10 @@ type SessionUserRecord = Prisma.UserGetPayload<{
 
 /** The authenticated user as seen by the app on every request. */
 export type SessionUser = SessionUserRecord & { permissions: PermissionKey[] };
+
+/** A route handler that runs only after the permission check passed. */
+export type AuthorizedRouteHandler<Context> = (
+  request: NextRequest,
+  context: Context,
+  user: SessionUser,
+) => Promise<Response>;
