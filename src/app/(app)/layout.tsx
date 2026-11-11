@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Can } from "@/components/Can/Can";
 import { logout } from "@/lib/auth/actions";
 import { getCurrentUser } from "@/lib/auth/session";
 import { ROUTES } from "@/lib/routes";
@@ -12,6 +14,12 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <>
       <header className={styles.header}>
+        <nav aria-label="Principal" className={styles.nav}>
+          <Link href={ROUTES.home}>Inicio</Link>
+          <Can permission="users:read">
+            <Link href={ROUTES.admin.users}>Usuarios</Link>
+          </Can>
+        </nav>
         <span className={styles.user}>
           {user.name} <span className={styles.role}>· {user.role.name}</span>
         </span>

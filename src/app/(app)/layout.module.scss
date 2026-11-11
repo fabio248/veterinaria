@@ -8,6 +8,17 @@
   border-bottom: 1px solid var(--border-subtle);
 }
 
+.nav {
+  display: flex;
+  gap: 16px;
+  margin-right: auto;
+
+  a {
+    color: var(--content-link);
+    text-decoration: underline;
+  }
+}
+
 .user {
   color: var(--content-primary);
 }
