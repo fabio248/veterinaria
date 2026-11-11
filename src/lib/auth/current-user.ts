@@ -1,6 +1,7 @@
 import 'server-only'
 
 import { redirect } from 'next/navigation'
+import { connection } from 'next/server'
 import { cache } from 'react'
 
 import { env } from '@/lib/config'
@@ -26,6 +27,10 @@ const DEV_USER: CurrentUser = {
  * dev stub (AUTH_DEV_STUB) signs anyone in.
  */
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
+  // Authentication is per request. Without this, a page whose only "request" input is this
+  // check (the dev stub reads env, not cookies) gets prerendered at build time — patient data
+  // baked into static HTML and the check run once, at build.
+  await connection()
   return env.authConfig().devStub ? DEV_USER : null
 })
 
