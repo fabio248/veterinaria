@@ -42,8 +42,8 @@
   padding-right: env(safe-area-inset-right);
   padding-bottom: env(safe-area-inset-bottom);
   padding-left: env(safe-area-inset-left);
-  background: $surface-card;
-  border-top: 1px solid $border-subtle;
+  background: var(--surface-card);
+  border-top: 1px solid var(--border-subtle);
 
   .shell-nav__list {
     display: grid;
@@ -61,11 +61,11 @@
     width: 100%;
     min-height: $shell-tabbar-height;
     font-size: 13px;
-    color: $content-secondary;
+    color: var(--content-secondary);
 
     // Link color: crimson-700 light / crimson-300 dark keeps ≥ 4.5:1 on the tab bar.
     &[aria-current='page'] {
-      color: $content-link;
+      color: var(--content-link);
     }
   }
 
@@ -77,7 +77,7 @@
   }
 
   .shell-nav__link[aria-current='page'] .shell-nav__icon {
-    background: $surface-brand-subtle;
+    background: var(--surface-brand-subtle);
   }
 
   @include from($bp-tablet) {
@@ -99,7 +99,7 @@
     min-height: $touch-target;
     padding: 0 16px;
     font-size: 16px;
-    color: $content-on-brand;
+    color: var(--content-on-brand);
     opacity: 0.85;
 
     &[aria-current='page'] {
@@ -120,7 +120,8 @@
     @include fine-pointer {
       &:hover {
         opacity: 1;
-        background: color-mix(in srgb, currentColor 12%, transparent);
+        text-decoration: underline;
+        text-underline-offset: 6px;
       }
     }
   }

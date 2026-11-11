@@ -6,13 +6,13 @@ type SwitchProps = {
   onDescription?: string
   checked: boolean
   onChange: (checked: boolean) => void
-  /** Danger styling (e.g. «Emergencia»). */
-  tone?: 'default' | 'danger'
+  /** Clinical alert styling (e.g. «Emergencia», triage rojo). */
+  tone?: 'default' | 'alert'
 }
 
 export function Switch({ label, onDescription, checked, onChange, tone = 'default' }: SwitchProps) {
   return (
-    <label className={`${styles.switch} ${tone === 'danger' && checked ? styles['switch--danger'] : ''}`}>
+    <label className={`${styles.switch} ${tone === 'alert' && checked ? styles['switch--alert'] : ''}`}>
       <span className={styles['switch__text']}>
         <span className={styles['switch__label']}>{label}</span>
         {checked && onDescription ? <span className={styles['switch__description']}>{onDescription}</span> : null}

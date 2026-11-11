@@ -128,7 +128,7 @@ export function TodayVisitFields({ sex, ownerName, companions = [], value, error
       <Switch
         label={copy.emergency}
         onDescription={copy.emergencyOn}
-        tone="danger"
+        tone="alert"
         checked={value.isEmergency}
         onChange={(next) => set('isEmergency', next)}
       />

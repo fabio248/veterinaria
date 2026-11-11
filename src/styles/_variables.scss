@@ -1,65 +1,15 @@
-// Design tokens for component styles. Import with:
+// Non-color design values for component styles. Import with:
 //   @use '../../styles/variables' as *;
 //
-// Colors are aliases of the runtime CSS custom properties defined in `_theme.scss`,
-// so light/dark switching works without recompiling. Never write raw colors elsewhere.
+// Colors are NEVER Sass variables: use the semantic tokens from src/styles/tokens.css
+// directly as var(--token) (see .claude/rules/design-system.md).
 
-// Content
-$content-primary: var(--content-primary);
-$content-secondary: var(--content-secondary);
-$content-disabled: var(--content-disabled);
-$content-on-action: var(--content-on-action);
-$content-on-action-secondary: var(--content-on-action-secondary);
-$content-on-brand: var(--content-on-brand);
-$content-on-feedback: var(--content-on-feedback);
-$content-link: var(--content-link);
-
-// Surfaces
-$surface-page: var(--surface-page);
-$surface-subtle: var(--surface-subtle);
-$surface-card: var(--surface-card);
-$surface-brand: var(--surface-brand);
-$surface-brand-subtle: var(--surface-brand-subtle);
-
-// Borders
-$border-subtle: var(--border-subtle);
-$border-default: var(--border-default);
-$border-input: var(--border-input);
-
-// Actions
-$action-primary: var(--action-primary);
-$action-primary-hover: var(--action-primary-hover);
-$action-primary-active: var(--action-primary-active);
-$action-secondary: var(--action-secondary);
-$action-secondary-hover: var(--action-secondary-hover);
-
-// Feedback
-$feedback-success: var(--feedback-success);
-$feedback-success-subtle: var(--feedback-success-subtle);
-$feedback-warning: var(--feedback-warning);
-$feedback-warning-subtle: var(--feedback-warning-subtle);
-$feedback-error: var(--feedback-error);
-$feedback-error-subtle: var(--feedback-error-subtle);
-$feedback-info: var(--feedback-info);
-$feedback-info-subtle: var(--feedback-info-subtle);
-
-// Focus ring
-$focus-ring-width: var(--focus-ring-width);
-$focus-ring-gap: var(--focus-ring-gap);
-$focus-ring-inner: var(--focus-ring-inner);
-$focus-ring-outer: var(--focus-ring-outer);
-
-// Shape
+// Shape (aliases of the tokens in tokens.css)
 $radius-sm: var(--radius-sm);
 $radius-md: var(--radius-md);
 $radius-lg: var(--radius-lg);
 $radius: $radius-md;
 $radius-pill: 999px;
-$shadow-raised: 0 2px 12px var(--shadow-color);
-
-// Typography
-$font-sans: var(--font-sans);
-$font-display: var(--font-display);
 
 // Breakpoints — mobile-first, min-width only (see `_mixins.scss`).
 $bp-phone-lg: 480px;

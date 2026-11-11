@@ -17,7 +17,7 @@
   font-size: 15px;
   font-weight: 700;
   letter-spacing: 0.04em;
-  color: $content-secondary;
+  color: var(--content-secondary);
   text-transform: uppercase;
 }
 
@@ -32,7 +32,7 @@
     width: 22px;
     height: 22px;
     fill: none;
-    stroke: $content-secondary;
+    stroke: var(--content-secondary);
     stroke-width: 2;
     stroke-linecap: round;
   }
@@ -50,8 +50,8 @@
   flex-shrink: 0;
   width: 52px;
   height: 52px;
-  color: $content-link;
-  background: $surface-brand-subtle;
+  color: var(--content-link);
+  background: var(--surface-brand-subtle);
   border-radius: $radius-pill;
 }
 
@@ -60,7 +60,7 @@
 }
 
 .entry-detail__meta {
-  color: $content-secondary;
+  color: var(--content-secondary);
 }
 
 .entry-detail__facts {
@@ -79,7 +79,7 @@
   }
 
   dd {
-    color: $content-secondary;
+    color: var(--content-secondary);
   }
 }
 
@@ -91,19 +91,19 @@
   align-self: flex-start;
   padding: 4px 12px;
   font-weight: 700;
-  color: $feedback-error;
-  background: $feedback-error-subtle;
+  color: var(--feedback-error);
+  background: var(--feedback-error-subtle);
   border-radius: $radius-pill;
 }
 
 .entry-detail__offline {
   font-weight: 600;
-  color: $feedback-warning;
+  color: var(--feedback-warning);
 }
 
 .entry-detail__error {
   font-weight: 600;
-  color: $feedback-error;
+  color: var(--feedback-error);
 }
 
 .entry-detail__actions {
@@ -129,9 +129,9 @@
   min-height: $touch-target;
   padding: 0 16px;
   font-weight: 700;
-  color: $content-primary;
-  background: $surface-card;
-  border: 1.5px solid $border-input;
+  color: var(--content-primary);
+  background: var(--surface-card);
+  border: 1.5px solid var(--border-input);
   border-radius: $radius;
 
   &:disabled {
@@ -146,18 +146,22 @@
 .entry-detail__button--primary {
   min-height: $touch-target-primary;
   font-size: 17px;
-  color: $content-on-action;
-  background: $action-primary;
-  border-color: $action-primary;
+  color: var(--content-on-action);
+  background: var(--action-primary);
+  border-color: var(--action-primary);
 }
 
-.entry-detail__button--danger {
-  color: $feedback-error;
-  border-color: $feedback-error;
+// Destructive but not a clinical alert (design system: red is for alerts): ghost button,
+// explicit label, confirmation where it can't be undone.
+.entry-detail__button--ghost {
+  color: var(--content-primary);
+  background: transparent;
+  border-color: var(--border-default);
 }
 
-.entry-detail__button--danger-outline {
-  color: $feedback-error;
+// «Marcar emergencia» is triage rojo: a clinical alert, so red + icon + label.
+.entry-detail__button--emergency {
+  color: var(--feedback-error);
 }
 
 .entry-detail__link {
@@ -166,13 +170,13 @@
   justify-content: center;
   min-height: $touch-target;
   font-weight: 600;
-  color: $content-link;
+  color: var(--content-link);
 }
 
 .entry-detail__divider {
   margin: 8px 0;
   border: 0;
-  border-top: 1px solid $border-subtle;
+  border-top: 1px solid var(--border-subtle);
 }
 
 .entry-detail__confirm {
@@ -180,7 +184,8 @@
   flex-direction: column;
   gap: 8px;
   padding: 12px;
-  background: $feedback-error-subtle;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-default);
   border-radius: $radius;
 }
 

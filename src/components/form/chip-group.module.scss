@@ -13,7 +13,7 @@
 
 .chip-group__optional {
   font-weight: 400;
-  color: $content-secondary;
+  color: var(--content-secondary);
 }
 
 .chip-group__options {
@@ -28,23 +28,23 @@
   min-height: $touch-target;
   padding: 0 16px;
   font-weight: 600;
-  color: $content-primary;
-  background: $surface-card;
-  border: 1.5px solid $border-input;
+  color: var(--content-primary);
+  background: var(--surface-card);
+  border: 1.5px solid var(--border-input);
   border-radius: $radius-pill;
   cursor: pointer;
   user-select: none;
 
   &:has(.chip-group__input:checked) {
-    color: $content-on-action;
-    background: $action-primary;
-    border-color: $action-primary;
+    color: var(--content-on-action);
+    background: var(--action-primary);
+    border-color: var(--action-primary);
   }
 
   &:has(.chip-group__input:focus-visible) {
-    outline: $focus-ring-width solid $focus-ring-outer;
-    outline-offset: $focus-ring-gap;
-    box-shadow: 0 0 0 $focus-ring-gap $focus-ring-inner;
+    outline: var(--focus-ring-width) solid var(--focus-ring-outer);
+    outline-offset: var(--focus-ring-gap);
+    box-shadow: 0 0 0 var(--focus-ring-gap) var(--focus-ring-inner);
   }
 }
 
@@ -56,5 +56,5 @@
   margin-top: 6px;
   font-size: 14px;
   font-weight: 600;
-  color: $feedback-error;
+  color: var(--feedback-error);
 }

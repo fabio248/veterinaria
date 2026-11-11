@@ -7,15 +7,15 @@
   gap: 12px;
   min-height: $touch-target-primary;
   padding: 8px 16px;
-  background: $surface-card;
-  border: 1.5px solid $border-input;
+  background: var(--surface-card);
+  border: 1.5px solid var(--border-input);
   border-radius: $radius;
   cursor: pointer;
 }
 
-.switch--danger {
-  background: $feedback-error-subtle;
-  border-color: $feedback-error;
+.switch--alert {
+  background: var(--feedback-error-subtle);
+  border-color: var(--feedback-error);
 }
 
 .switch__text {
@@ -30,7 +30,7 @@
 
 .switch__description {
   font-size: 14px;
-  color: $content-secondary;
+  color: var(--content-secondary);
 }
 
 .switch__input {
@@ -42,22 +42,22 @@
   flex-shrink: 0;
   width: 52px;
   height: 32px;
-  background: $border-default;
+  background: var(--border-default);
   border-radius: $radius-pill;
   transition: background 150ms;
 
   .switch__input:checked + & {
-    background: $action-primary;
+    background: var(--action-primary);
   }
 
-  .switch--danger .switch__input:checked + & {
-    background: $feedback-error;
+  .switch--alert .switch__input:checked + & {
+    background: var(--feedback-error);
   }
 
   .switch__input:focus-visible + & {
-    outline: $focus-ring-width solid $focus-ring-outer;
-    outline-offset: $focus-ring-gap;
-    box-shadow: 0 0 0 $focus-ring-gap $focus-ring-inner;
+    outline: var(--focus-ring-width) solid var(--focus-ring-outer);
+    outline-offset: var(--focus-ring-gap);
+    box-shadow: 0 0 0 var(--focus-ring-gap) var(--focus-ring-inner);
   }
 }
 
@@ -67,9 +67,9 @@
   left: 4px;
   width: 24px;
   height: 24px;
-  background: $surface-card;
+  background: var(--surface-card);
   border-radius: $radius-pill;
-  box-shadow: $shadow-raised;
+  box-shadow: var(--shadow-raised);
   transition: transform 150ms;
 
   .switch__input:checked + .switch__track & {

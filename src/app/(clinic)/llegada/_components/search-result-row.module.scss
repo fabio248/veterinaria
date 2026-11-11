@@ -11,17 +11,17 @@
   gap: 12px;
   min-height: $touch-target-primary;
   padding: 12px;
-  background: $surface-card;
-  border: 1px solid $border-default;
+  background: var(--surface-card);
+  border: 1px solid var(--border-default);
   border-radius: $radius;
 
   &:active {
-    background: $surface-subtle;
+    background: var(--surface-subtle);
   }
 
   @include fine-pointer {
     &:hover {
-      border-color: $border-input;
+      border-color: var(--border-input);
     }
   }
 }
@@ -32,8 +32,8 @@
   flex-shrink: 0;
   width: 44px;
   height: 44px;
-  color: $content-link;
-  background: $surface-brand-subtle;
+  color: var(--content-link);
+  background: var(--surface-brand-subtle);
   border-radius: $radius-pill;
 }
 
@@ -61,7 +61,7 @@
 
 .search-result-row__sex {
   font-size: 16px;
-  color: $content-secondary;
+  color: var(--content-secondary);
 }
 
 .search-result-row__file-number {
@@ -70,7 +70,7 @@
   font-size: 14px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: $content-secondary;
+  color: var(--content-secondary);
 }
 
 .search-result-row__sr {
@@ -88,8 +88,8 @@
   padding: 2px 8px;
   font-size: 13px;
   font-weight: 600;
-  color: $feedback-info;
-  background: $feedback-info-subtle;
+  color: var(--feedback-info);
+  background: var(--feedback-info-subtle);
   border-radius: $radius-pill;
 }
 
@@ -117,17 +117,17 @@
 .search-result-row__owner-phone {
   flex-shrink: 0;
   font-variant-numeric: tabular-nums;
-  color: $content-secondary;
+  color: var(--content-secondary);
 }
 
 .search-result-row__details {
   font-size: 14px;
-  color: $content-secondary;
+  color: var(--content-secondary);
 }
 
 .search-result-row__match {
   font-size: 13px;
-  color: $content-secondary;
+  color: var(--content-secondary);
 }
 
 .search-result-row__chevron {
@@ -136,7 +136,7 @@
   width: 20px;
   height: 20px;
   fill: none;
-  stroke: $content-secondary;
+  stroke: var(--content-secondary);
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;

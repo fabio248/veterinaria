@@ -17,13 +17,13 @@
   gap: 4px;
   padding: 24px 16px;
   text-align: center;
-  background: $surface-card;
-  border: 1.5px solid $feedback-success;
+  background: var(--surface-card);
+  border: 1.5px solid var(--feedback-success);
   border-radius: $radius-lg;
 }
 
 .ticket__card--cancelled {
-  border-color: $border-default;
+  border-color: var(--border-default);
   opacity: 0.75;
 
   .ticket__number {
@@ -41,7 +41,7 @@
   font-size: 14px;
   font-weight: 700;
   letter-spacing: 0.12em;
-  color: $content-secondary;
+  color: var(--content-secondary);
   text-transform: uppercase;
 }
 
@@ -51,7 +51,7 @@
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1;
-  color: $content-primary;
+  color: var(--content-primary);
 }
 
 .ticket__tell {
@@ -61,29 +61,29 @@
 }
 
 .ticket__meta {
-  color: $content-secondary;
+  color: var(--content-secondary);
 }
 
 .ticket__emergency {
   margin-top: 8px;
   padding: 4px 12px;
   font-weight: 700;
-  color: $feedback-error;
-  background: $feedback-error-subtle;
+  color: var(--feedback-error);
+  background: var(--feedback-error-subtle);
   border-radius: $radius-pill;
 }
 
 .ticket__toast {
   padding: 12px 16px;
   font-weight: 600;
-  color: $feedback-success;
-  background: $feedback-success-subtle;
+  color: var(--feedback-success);
+  background: var(--feedback-success-subtle);
   border-radius: $radius;
 }
 
 .ticket__error {
   font-weight: 600;
-  color: $feedback-error;
+  color: var(--feedback-error);
 }
 
 .ticket__actions {
@@ -105,18 +105,18 @@
 }
 
 .ticket__primary {
-  color: $content-on-action;
-  background: $action-primary;
+  color: var(--content-on-action);
+  background: var(--action-primary);
 
   &:active {
-    background: $action-primary-active;
+    background: var(--action-primary-active);
   }
 }
 
 .ticket__secondary {
-  color: $content-link;
-  background: $surface-card;
-  border: 1.5px solid $border-input;
+  color: var(--content-link);
+  background: var(--surface-card);
+  border: 1.5px solid var(--border-input);
 }
 
 .ticket__link {
@@ -124,13 +124,15 @@
   min-height: $touch-target;
   padding: 0 16px;
   font-weight: 600;
-  color: $content-link;
+  color: var(--content-link);
   text-decoration: underline;
 }
 
-.ticket__secondary--danger {
-  color: $feedback-error;
-  border-color: $feedback-error;
+// Destructive but not a clinical alert: ghost, explicit label (design system: red is for alerts).
+.ticket__secondary--ghost {
+  color: var(--content-primary);
+  background: transparent;
+  border-color: var(--border-default);
 }
 
 .ticket__choice {
@@ -138,7 +140,7 @@
   flex-direction: column;
   gap: 8px;
   padding: 16px;
-  background: $surface-subtle;
+  background: var(--surface-subtle);
   border-radius: $radius;
 }
 
@@ -149,5 +151,5 @@
 
 .ticket__hint {
   font-size: 14px;
-  color: $content-secondary;
+  color: var(--content-secondary);
 }

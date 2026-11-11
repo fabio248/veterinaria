@@ -13,29 +13,32 @@
   min-height: $touch-target-primary;
   padding: 12px;
   text-align: left;
-  background: $surface-card;
-  border: 1px solid $border-default;
-  border-left: 4px solid $border-default;
+  background: var(--surface-card);
+  border: 1px solid var(--border-default);
+  border-left: 4px solid var(--border-default);
   border-radius: $radius;
 
+  // Selected: soft brand tint + stronger border (not a box-shadow, which would hide the focus ring).
   &[aria-pressed='true'] {
-    border-color: $action-primary;
-    box-shadow: 0 0 0 1px $action-primary;
+    background: var(--surface-brand-subtle);
+    border-color: var(--action-primary);
+    border-width: 2px;
+    border-left-width: 4px;
   }
 
   &:active {
-    background: $surface-subtle;
+    background: var(--surface-subtle);
   }
 
   @include fine-pointer {
     &:hover {
-      border-color: $border-input;
+      border-color: var(--border-input);
     }
   }
 }
 
 .queue-row__button--emergency {
-  border-left-color: $feedback-error;
+  border-left-color: var(--feedback-error);
 }
 
 .queue-row__turn {
@@ -54,7 +57,7 @@
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.06em;
-  color: $content-secondary;
+  color: var(--content-secondary);
   text-transform: uppercase;
 }
 
@@ -64,8 +67,8 @@
   flex-shrink: 0;
   width: 40px;
   height: 40px;
-  color: $content-link;
-  background: $surface-brand-subtle;
+  color: var(--content-link);
+  background: var(--surface-brand-subtle);
   border-radius: $radius-pill;
 }
 
@@ -97,7 +100,7 @@
   font-size: 14px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: $content-secondary;
+  color: var(--content-secondary);
 }
 
 .queue-row__owner {
@@ -118,28 +121,28 @@
   padding: 2px 8px;
   font-size: 13px;
   font-weight: 700;
-  color: $content-secondary;
-  background: $surface-subtle;
+  color: var(--content-secondary);
+  background: var(--surface-subtle);
   border-radius: $radius-pill;
 }
 
 .queue-row__badge--emergency {
-  color: $feedback-error;
-  background: $feedback-error-subtle;
+  color: var(--feedback-error);
+  background: var(--feedback-error-subtle);
 }
 
 .queue-row__badge--called {
-  color: $feedback-info;
-  background: $feedback-info-subtle;
+  color: var(--feedback-info);
+  background: var(--feedback-info-subtle);
 }
 
 .queue-row__details {
   font-size: 14px;
-  color: $content-secondary;
+  color: var(--content-secondary);
 }
 
 .queue-row__note {
   font-size: 14px;
   font-style: italic;
-  color: $content-secondary;
+  color: var(--content-secondary);
 }

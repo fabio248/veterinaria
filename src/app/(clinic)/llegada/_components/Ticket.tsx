@@ -124,7 +124,7 @@ export function Ticket({ initialEntry }: { initialEntry: QueueEntryView }) {
             type="button"
             disabled={busy}
             onClick={() => command.mutate(COMMAND.DELETE_PATIENT)}
-            className={`${styles['ticket__secondary']} ${styles['ticket__secondary--danger']}`}
+            className={`${styles['ticket__secondary']} ${styles['ticket__secondary--ghost']}`}
           >
             {busy ? deleteCopy.deleting : deleteCopy.deletePatient}
           </button>

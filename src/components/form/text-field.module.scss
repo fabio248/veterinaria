@@ -14,7 +14,7 @@
 
 .text-field__optional {
   font-weight: 400;
-  color: $content-secondary;
+  color: var(--content-secondary);
 }
 
 .text-field__input {
@@ -23,27 +23,27 @@
   padding: 0 14px;
   // ≥ 16px or iOS zooms on focus.
   font-size: 17px;
-  color: $content-primary;
-  background: $surface-card;
-  border: 1.5px solid $border-input;
+  color: var(--content-primary);
+  background: var(--surface-card);
+  border: 1.5px solid var(--border-input);
   border-radius: $radius;
 
   &::placeholder {
-    color: $content-secondary;
+    color: var(--content-secondary);
   }
 }
 
 .text-field__input--invalid {
-  border-color: $feedback-error;
+  border-color: var(--feedback-error);
 }
 
 .text-field__hint {
   font-size: 14px;
-  color: $content-secondary;
+  color: var(--content-secondary);
 }
 
 .text-field__error {
   font-size: 14px;
   font-weight: 600;
-  color: $feedback-error;
+  color: var(--feedback-error);
 }

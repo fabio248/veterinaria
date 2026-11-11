@@ -19,8 +19,8 @@
     padding: 12px 16px;
     margin: 0;
     clip-path: none;
-    color: $content-primary;
-    background: $surface-card;
+    color: var(--content-primary);
+    background: var(--surface-card);
     border-radius: $radius;
   }
 }
@@ -35,8 +35,8 @@
   min-height: calc(#{$shell-header-height} + env(safe-area-inset-top));
   padding: env(safe-area-inset-top) max(8px, env(safe-area-inset-right)) 0
     max(16px, env(safe-area-inset-left));
-  color: $content-on-brand;
-  background: $surface-brand;
+  color: var(--content-on-brand);
+  background: var(--surface-brand);
 
   @include from($bp-tablet) {
     gap: 16px;
@@ -51,7 +51,7 @@
   gap: 8px;
   min-height: $touch-target;
   margin-right: auto;
-  font-family: $font-display;
+  font-family: var(--font-display);
   font-size: 18px;
   font-weight: 600;
   border-radius: $radius-sm;
@@ -70,7 +70,7 @@
 .app-shell__main {
   flex: 1;
   width: 100%;
-  max-width: $content-max-width;
+  max-width: var(--content-max-width);
   margin: 0 auto;
   // Leave room for the fixed tab bar on phones.
   padding: 16px max(16px, env(safe-area-inset-right))

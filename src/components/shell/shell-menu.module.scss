@@ -8,14 +8,8 @@
   place-items: center;
   width: $touch-target;
   height: $touch-target;
-  color: $content-on-brand;
+  color: var(--content-on-brand);
   border-radius: $radius-pill;
-
-  @include fine-pointer {
-    &:hover {
-      background: color-mix(in srgb, currentColor 12%, transparent);
-    }
-  }
 }
 
 .shell-menu__icon {
@@ -33,11 +27,11 @@
   width: min(320px, calc(100vw - 16px));
   margin: 0;
   padding: 16px;
-  color: $content-primary;
-  background: $surface-card;
-  border: 1px solid $border-subtle;
+  color: var(--content-primary);
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
   border-radius: $radius-lg;
-  box-shadow: $shadow-raised;
+  box-shadow: var(--shadow-raised);
 }
 
 .shell-menu__label {

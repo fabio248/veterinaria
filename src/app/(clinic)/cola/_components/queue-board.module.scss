@@ -36,10 +36,10 @@
 }
 
 .queue-board__date {
-  font-family: $font-sans;
+  font-family: var(--font-sans);
   font-size: 18px;
   font-weight: 600;
-  color: $content-secondary;
+  color: var(--content-secondary);
 }
 
 .queue-board__summary {
@@ -52,26 +52,26 @@
   align-items: center;
   gap: 8px;
   font-size: 14px;
-  color: $content-secondary;
+  color: var(--content-secondary);
 }
 
 .queue-board__freshness--stale {
   font-weight: 600;
-  color: $feedback-warning;
+  color: var(--feedback-warning);
 }
 
 .queue-board__refresh {
   min-height: $touch-target;
   font-weight: 700;
-  color: $content-link;
+  color: var(--content-link);
   text-decoration: underline;
 }
 
 .queue-board__banner {
   padding: 12px 16px;
   font-weight: 600;
-  color: $feedback-warning;
-  background: $feedback-warning-subtle;
+  color: var(--feedback-warning);
+  background: var(--feedback-warning-subtle);
   border-radius: $radius;
 }
 
@@ -102,14 +102,14 @@
   padding: 0 14px;
   font-weight: 600;
   white-space: nowrap;
-  background: $surface-card;
-  border: 1.5px solid $border-input;
+  background: var(--surface-card);
+  border: 1.5px solid var(--border-input);
   border-radius: $radius-pill;
 
   &[aria-pressed='true'] {
-    color: $content-on-action;
-    background: $action-primary;
-    border-color: $action-primary;
+    color: var(--content-on-action);
+    background: var(--action-primary);
+    border-color: var(--action-primary);
   }
 }
 
@@ -140,14 +140,21 @@
   padding: 0 20px;
   font-size: 17px;
   font-weight: 700;
-  color: $content-on-action;
-  background: $action-primary;
+  color: var(--content-on-action);
+  background: var(--action-primary);
   border-radius: $radius;
-  box-shadow: $shadow-raised;
+  box-shadow: var(--shadow-raised);
+
+  // Box-shadows don't stack: keep the focus ring's inner ring with the elevation.
+  &:focus-visible {
+    box-shadow:
+      0 0 0 var(--focus-ring-gap) var(--focus-ring-inner),
+      var(--shadow-raised);
+  }
 
   &:disabled {
-    color: $content-secondary;
-    background: $surface-subtle;
+    color: var(--content-secondary);
+    background: var(--surface-subtle);
     box-shadow: none;
   }
 
@@ -163,9 +170,9 @@
   gap: 8px;
   padding: 12px 16px;
   font-weight: 600;
-  background: $feedback-warning-subtle;
+  background: var(--feedback-warning-subtle);
   border-radius: $radius;
-  box-shadow: $shadow-raised;
+  box-shadow: var(--shadow-raised);
 }
 
 .queue-board__conflict-actions {
@@ -181,15 +188,15 @@
   min-height: $touch-target;
   padding: 0 16px;
   font-weight: 700;
-  color: $content-link;
-  background: $surface-card;
-  border: 1.5px solid $border-input;
+  color: var(--content-link);
+  background: var(--surface-card);
+  border: 1.5px solid var(--border-input);
   border-radius: $radius;
 }
 
 .queue-board__error {
   font-weight: 600;
-  color: $feedback-error;
+  color: var(--feedback-error);
 }
 
 .queue-board__announcement {
@@ -203,14 +210,14 @@
 }
 
 .queue-board__group-title {
-  font-family: $font-sans;
+  font-family: var(--font-sans);
   font-size: 15px;
   font-weight: 700;
-  color: $content-secondary;
+  color: var(--content-secondary);
 }
 
 .queue-board__group-title--emergency {
-  color: $feedback-error;
+  color: var(--feedback-error);
 }
 
 .queue-board__list {
@@ -226,7 +233,7 @@
   align-items: center;
   gap: 12px;
   padding: 32px 8px;
-  color: $content-secondary;
+  color: var(--content-secondary);
   text-align: center;
 }
 
@@ -234,7 +241,7 @@
   position: fixed;
   inset: 0;
   z-index: $z-overlay;
-  background: color-mix(in srgb, $content-primary 40%, transparent);
+  background: var(--surface-scrim);
 
   @include from($bp-desktop) {
     display: none;
@@ -252,9 +259,9 @@
     max(16px, env(safe-area-inset-left));
   overflow-y: auto;
   overscroll-behavior: contain;
-  background: $surface-page;
+  background: var(--surface-page);
   border-radius: $radius-lg $radius-lg 0 0;
-  box-shadow: $shadow-raised;
+  box-shadow: var(--shadow-raised);
 
   @include from($bp-tablet) {
     right: 50%;
@@ -273,8 +280,8 @@
     width: auto;
     max-height: calc(100dvh - #{$shell-header-height} - 32px);
     transform: none;
-    background: $surface-card;
-    border: 1px solid $border-default;
+    background: var(--surface-card);
+    border: 1px solid var(--border-default);
     border-radius: $radius-lg;
     box-shadow: none;
   }
@@ -288,7 +295,7 @@
   gap: 8px;
   padding: 8px 8px 8px 16px;
   font-weight: 600;
-  background: $surface-subtle;
-  border: 1px solid $border-default;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-default);
   border-radius: $radius;
 }

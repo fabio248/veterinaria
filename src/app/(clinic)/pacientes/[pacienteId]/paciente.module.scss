@@ -20,8 +20,8 @@
   flex-shrink: 0;
   width: 56px;
   height: 56px;
-  color: $content-link;
-  background: $surface-brand-subtle;
+  color: var(--content-link);
+  background: var(--surface-brand-subtle);
   border-radius: $radius-pill;
 }
 
@@ -30,20 +30,20 @@
 }
 
 .paciente__meta {
-  color: $content-secondary;
+  color: var(--content-secondary);
 }
 
 .paciente__banner {
   padding: 12px 16px;
   font-weight: 600;
-  color: $feedback-info;
-  background: $feedback-info-subtle;
+  color: var(--feedback-info);
+  background: var(--feedback-info-subtle);
   border-radius: $radius;
 }
 
 .paciente__banner--preview {
-  color: $content-secondary;
-  background: $surface-subtle;
+  color: var(--content-secondary);
+  background: var(--surface-subtle);
 }
 
 .paciente__owner {
@@ -52,7 +52,7 @@
   gap: 4px 8px;
 
   dt {
-    color: $content-secondary;
+    color: var(--content-secondary);
   }
 
   dd {
@@ -65,8 +65,8 @@
   place-items: center;
   min-height: 160px;
   padding: 24px;
-  color: $content-secondary;
+  color: var(--content-secondary);
   text-align: center;
-  border: 2px dashed $border-default;
+  border: 2px dashed var(--border-default);
   border-radius: $radius-lg;
 }

@@ -16,16 +16,16 @@
 .record-actions__error {
   flex-basis: 100%;
   font-weight: 600;
-  color: $feedback-error;
+  color: var(--feedback-error);
 }
 
 .record-actions__button {
   min-height: $touch-target;
   padding: 0 20px;
   font-weight: 700;
-  color: $content-primary;
-  background: $surface-card;
-  border: 1.5px solid $border-input;
+  color: var(--content-primary);
+  background: var(--surface-card);
+  border: 1.5px solid var(--border-input);
   border-radius: $radius;
 
   &:disabled {
@@ -35,9 +35,9 @@
 
 .record-actions__button--primary {
   min-height: $touch-target-primary;
-  color: $content-on-action;
-  background: $action-primary;
-  border-color: $action-primary;
+  color: var(--content-on-action);
+  background: var(--action-primary);
+  border-color: var(--action-primary);
 }
 
 .record-actions__link {
@@ -47,5 +47,5 @@
   min-height: $touch-target;
   padding: 0 12px;
   font-weight: 600;
-  color: $content-link;
+  color: var(--content-link);
 }

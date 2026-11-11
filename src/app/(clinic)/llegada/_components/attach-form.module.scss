@@ -14,7 +14,7 @@
   align-self: flex-start;
   min-height: $touch-target;
   font-weight: 600;
-  color: $content-link;
+  color: var(--content-link);
 }
 
 .attach-form__title {
@@ -26,7 +26,7 @@
   align-items: center;
   gap: 12px;
   padding: 12px;
-  background: $surface-subtle;
+  background: var(--surface-subtle);
   border-radius: $radius;
 }
 
@@ -36,8 +36,8 @@
   flex-shrink: 0;
   width: 48px;
   height: 48px;
-  color: $content-link;
-  background: $surface-brand-subtle;
+  color: var(--content-link);
+  background: var(--surface-brand-subtle);
   border-radius: $radius-pill;
 }
 
@@ -55,18 +55,18 @@
 .attach-form__file-number {
   font-size: 16px;
   font-weight: 600;
-  color: $content-secondary;
+  color: var(--content-secondary);
 }
 
 .attach-form__owner {
-  color: $content-secondary;
+  color: var(--content-secondary);
 }
 
 .attach-form__warning {
   padding: 12px 16px;
-  color: $content-primary;
-  background: $feedback-warning-subtle;
-  border-left: 4px solid $feedback-warning;
+  color: var(--content-primary);
+  background: var(--feedback-warning-subtle);
+  border-left: 4px solid var(--feedback-warning);
   border-radius: $radius;
 }
 
@@ -82,7 +82,7 @@
   flex-direction: column;
   gap: 8px;
   padding: 12px 0;
-  background: $surface-page;
+  background: var(--surface-page);
 
   :global(:root:has(input:focus)) & {
     bottom: 0;
@@ -95,13 +95,13 @@
 
 .attach-form__error {
   font-weight: 600;
-  color: $feedback-error;
+  color: var(--feedback-error);
 }
 
 .attach-form__status {
   font-size: 14px;
   font-weight: 600;
-  color: $feedback-warning;
+  color: var(--feedback-warning);
 }
 
 .attach-form__submit {
@@ -109,8 +109,8 @@
   padding: 0 24px;
   font-size: 17px;
   font-weight: 700;
-  color: $content-on-action;
-  background: $action-primary;
+  color: var(--content-on-action);
+  background: var(--action-primary);
   border-radius: $radius;
 
   &:disabled {
@@ -118,12 +118,12 @@
   }
 
   &:active:not(:disabled) {
-    background: $action-primary-active;
+    background: var(--action-primary-active);
   }
 
   @include fine-pointer {
     &:hover:not(:disabled) {
-      background: $action-primary-hover;
+      background: var(--action-primary-hover);
     }
   }
 

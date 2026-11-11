@@ -110,7 +110,7 @@ export function EntryDetail({
   const isWaitingList = entry.status === QueueStatus.WAITING || entry.status === QueueStatus.CALLED
   const isStarting = command.isPending && command.variables?.kind === 'action' && command.variables.action === QUEUE_ACTION.START
 
-  const actionButton = (action: QueueAction, label: string, variant: 'primary' | 'secondary' | 'danger' = 'secondary') => (
+  const actionButton = (action: QueueAction, label: string, variant: 'primary' | 'secondary' | 'ghost' = 'secondary') => (
     <button
       type="button"
       disabled={busy}
@@ -238,14 +238,14 @@ export function EntryDetail({
               type="button"
               disabled={busy}
               onClick={() => run({ kind: 'emergency', isEmergency: !entry.isEmergency })}
-              className={`${styles['entry-detail__button']} ${entry.isEmergency ? '' : styles['entry-detail__button--danger-outline']}`}
+              className={`${styles['entry-detail__button']} ${entry.isEmergency ? '' : styles['entry-detail__button--emergency']}`}
             >
               {entry.isEmergency ? copy.unmarkEmergency : `⚠ ${copy.markEmergency}`}
             </button>
 
             <hr className={styles['entry-detail__divider']} />
             {entry.status === QueueStatus.WAITING ? actionButton(QUEUE_ACTION.NO_SHOW, copy.noShow) : null}
-            {actionButton(QUEUE_ACTION.CANCEL, copy.cancelTurn, 'danger')}
+            {actionButton(QUEUE_ACTION.CANCEL, copy.cancelTurn, 'ghost')}
             {entry.patient.canDelete ? (
               confirmingDelete ? (
                 <div ref={confirmRef} className={styles['entry-detail__confirm']} role="group" aria-labelledby={`${headingId}-confirm`}>
@@ -258,7 +258,7 @@ export function EntryDetail({
                     type="button"
                     disabled={busy}
                     onClick={() => run({ kind: 'deletePatient' })}
-                    className={`${styles['entry-detail__button']} ${styles['entry-detail__button--danger']}`}
+                    className={`${styles['entry-detail__button']} ${styles['entry-detail__button--ghost']}`}
                   >
                     {command.isPending ? deleteCopy.deleting : deleteCopy.confirm}
                   </button>
