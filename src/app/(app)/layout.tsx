@@ -19,6 +19,9 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           <Can permission="users:read">
             <Link href={ROUTES.admin.users}>Usuarios</Link>
           </Can>
+          <Can permission="audit:read">
+            <Link href={ROUTES.admin.auditLog}>Bitácora</Link>
+          </Can>
         </nav>
         <span className={styles.user}>
           {user.name} <span className={styles.role}>· {user.role.name}</span>

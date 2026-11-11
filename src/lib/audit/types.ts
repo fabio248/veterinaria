@@ -66,3 +66,31 @@ export type SecurityEvent = {
   ip: string | null;
   userAgent: string | null;
 };
+
+export const auditLogSelect = {
+  id: true,
+  action: true,
+  entityType: true,
+  entityId: true,
+  changes: true,
+  ip: true,
+  createdAt: true,
+  actor: { select: { id: true, name: true } },
+} satisfies Prisma.AuditLogSelect;
+
+/** One row of the bitácora viewer. */
+export type AuditLogEntry = Prisma.AuditLogGetPayload<{ select: typeof auditLogSelect }>;
+
+/** Viewer filters, parsed from the URL. Dates are YYYY-MM-DD in clinic local time. */
+export type AuditLogFilters = {
+  actorId?: string;
+  entityType?: string;
+  entityId?: string;
+  from?: string;
+  to?: string;
+  cursor?: string;
+};
+
+export type AuditLogPage = { entries: AuditLogEntry[]; nextCursor: string | null };
+
+export type AuditActorOption = { id: string; name: string };
