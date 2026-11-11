@@ -8,6 +8,7 @@ import { useState } from 'react'
 import { SpeciesIcon } from '@/components/SpeciesIcon'
 import type { PatientSex, PatientSpecies, QueueStatus } from '@/generated/prisma/enums'
 import { useElapsedFlag } from '@/hooks/useElapsedFlag'
+import { useRequestKey } from '@/hooks/useRequestKey'
 import { arrivalSearchCopy, attachCopy as copy, newPatientCopy } from '@/i18n/es/arrival'
 import { TODAY_ENTRY_LABEL } from '@/i18n/es/enums'
 import { errorMessage } from '@/i18n/es/errors'
@@ -49,15 +50,18 @@ type AttachFormProps = {
 
 export function AttachForm({ patient, owner, companions, activeEntries }: AttachFormProps) {
   const router = useRouter()
-  // One key per intent: reused on every retry and double tap, so the server never enqueues twice.
-  const [clientRequestId] = useState(() => crypto.randomUUID())
+  // Reused on every retry, double tap and reload of the same request: the server never enqueues twice.
+  const requestKey = useRequestKey(`attach:${patient.id}`)
   const [fields, setFields] = useState(EMPTY_VISIT_FIELDS)
   const [errors, setErrors] = useState<VisitFieldsErrors>({})
   const [duplicates, setDuplicates] = useState<ActiveEntry[]>(activeEntries)
 
   const mutation = useMutation({
     mutationFn: (body: EnqueueRequest) => api.post<ArrivalResult>(API_ROUTES.arrivals, body),
-    onSuccess: (result) => router.replace(ROUTES.arrivalTicket(result.entry.id)),
+    onSuccess: (result) => {
+      requestKey.clear()
+      router.replace(ROUTES.arrivalTicket(result.entry.id))
+    },
     onError: (error) => {
       if (error instanceof ApiRequestError && error.code === ERROR_CODE.DUPLICATE_ACTIVE) {
         setDuplicates((error.details?.entries as ActiveEntry[] | undefined) ?? [])
@@ -71,15 +75,15 @@ export function AttachForm({ patient, owner, companions, activeEntries }: Attach
     const nextErrors = validateVisitFields(fields, newPatientCopy.phoneInvalid)
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length > 0) return
-    mutation.mutate({
-      clientRequestId,
+    const request = {
       patientId: patient.id,
       broughtBy: toBroughtBy(fields),
       isEmergency: fields.isEmergency,
       reasons: fields.reasons,
       note: fields.note.trim() || undefined,
       allowDuplicate: duplicates.length > 0,
-    })
+    }
+    mutation.mutate({ ...request, clientRequestId: requestKey.keyFor(JSON.stringify(request)) })
   }
 
   const showError =

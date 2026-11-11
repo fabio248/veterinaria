@@ -11,6 +11,7 @@ import { TextField } from '@/components/form/TextField'
 import { PatientSex, PatientSpecies } from '@/generated/prisma/enums'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useElapsedFlag } from '@/hooks/useElapsedFlag'
+import { useRequestKey } from '@/hooks/useRequestKey'
 import { newPatientCopy as copy } from '@/i18n/es/arrival'
 import { SEX_OPTION_LABEL, SPECIES_LABEL } from '@/i18n/es/enums'
 import { errorMessage } from '@/i18n/es/errors'
@@ -108,7 +109,8 @@ function toBirth(values: Values): RegisterNewRequest['patient']['birth'] {
 export function NewPatientForm({ linkedOwner }: { linkedOwner: LinkedOwner | null }) {
   const router = useRouter()
   const formRef = useRef<HTMLFormElement>(null)
-  const [clientRequestId] = useState(() => crypto.randomUUID())
+  // Survives a reload: resubmitting the same registration after a lost response never creates it twice.
+  const requestKey = useRequestKey('new-patient')
   /** false = keep the suggested number and let the server assign it (`fileNumber: null`). */
   const [fileNumberEdited, setFileNumberEdited] = useState(false)
   const [serverErrors, setServerErrors] = useState<FieldErrors>({})
@@ -121,7 +123,10 @@ export function NewPatientForm({ linkedOwner }: { linkedOwner: LinkedOwner | nul
 
   const mutation = useMutation({
     mutationFn: (body: RegisterNewRequest) => api.post<ArrivalResult>(API_ROUTES.arrivalsNewPatient, body),
-    onSuccess: (result) => router.replace(ROUTES.arrivalTicket(result.entry.id)),
+    onSuccess: (result) => {
+      requestKey.clear()
+      router.replace(ROUTES.arrivalTicket(result.entry.id))
+    },
     onError: (error) => {
       if (!(error instanceof ApiRequestError)) return
       const byCode: Partial<Record<string, FieldErrors>> = {
@@ -145,8 +150,7 @@ export function NewPatientForm({ linkedOwner }: { linkedOwner: LinkedOwner | nul
     validate: (values) => validate(values) as FormikErrors<Values>,
     onSubmit: (values) => {
       setServerErrors({})
-      mutation.mutate({
-        clientRequestId,
+      const request: Omit<RegisterNewRequest, 'clientRequestId'> = {
         owner: linkedOwner
           ? { personId: linkedOwner.id }
           : {
@@ -170,7 +174,8 @@ export function NewPatientForm({ linkedOwner }: { linkedOwner: LinkedOwner | nul
         isEmergency: values.visit.isEmergency,
         reasons: values.visit.reasons,
         note: values.visit.note.trim() || undefined,
-      })
+      }
+      mutation.mutate({ ...request, clientRequestId: requestKey.keyFor(JSON.stringify(request)) })
     },
   })
   const { values, setFieldValue } = formik
