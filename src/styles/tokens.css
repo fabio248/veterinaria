@@ -80,8 +80,8 @@
   --gray-50: #FBF9F9;
   --black: #000000;
   --white: #FFFFFF;
-  /* next/font registers the families under generated names (--font-figtree / --font-fraunces,
-     set on <html> in app/layout.tsx); the literal names only match locally installed fonts. */
+  /* --font-figtree / --font-fraunces come from next/font (set on <html> in app/layout.tsx) and
+     include Next's metric-matched fallback faces, which reduce layout shift while fonts load. */
   --font-sans: var(--font-figtree), "Figtree", "Gordita", system-ui, sans-serif;
   --font-display: var(--font-fraunces), "Fraunces", "Butler", Georgia, serif;
   --radius-sm: 6px; --radius-md: 10px; --radius-lg: 16px;
