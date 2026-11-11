@@ -1,0 +1,44 @@
+/* =========================================================
+   Arco Design Mobile → UES Vet design system bridge
+   Points every Arco Mobile CSS variable at OUR semantic tokens,
+   so Arco components follow the crimson brand, light/dark
+   (via data-theme) and the audited contrast pairs.
+
+   Requirements:
+   - Arco's CSS-variable layer must be ON (@use-css-vars: 1, see
+     arco-design-implementation.md §3).
+   - Load AFTER Arco's stylesheet and AFTER tokens.css.
+   - Keep ContextProvider useDarkMode={false}: dark mode comes from
+     <html data-theme>, not from .arco-theme-dark.
+   - Verify these names against the installed package
+     (node_modules/@arco-design/mobile-react) and map any extra
+     color variable it defines. Never point one at a raw hex.
+   ========================================================= */
+
+:root:root,
+:root:root .arco-theme-dark {
+  /* Brand / actions */
+  --primary-color: var(--action-primary);
+  --primary-disabled-color: var(--surface-brand-subtle);
+  --lighter-primary-color: var(--surface-brand-subtle);
+
+  /* Feedback (= triage: verde / amarillo / rojo) */
+  --success-color: var(--feedback-success);
+  --warning-color: var(--feedback-warning);
+  --danger-color: var(--feedback-error);
+
+  /* Text */
+  --font-color: var(--content-primary);
+  --sub-font-color: var(--content-secondary);
+  --sub-info-font-color: var(--content-secondary); /* no tertiary: it failed AA */
+  --disabled-color: var(--content-disabled);
+
+  /* Surfaces */
+  --background-color: var(--surface-page);
+  --container-background-color: var(--surface-card);
+  --card-background-color: var(--surface-subtle);
+
+  /* Lines */
+  --line-color: var(--border-default);
+  --lighter-line-color: var(--border-subtle);
+}

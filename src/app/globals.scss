@@ -1,5 +1,5 @@
-@use '../styles/theme';
-@use '../styles/variables' as *;
+// Colors, theme switching and the focus ring come from src/styles/tokens.css
+// (design system: .claude/rules/design-system.md). This file is the reset and base type.
 @use '../styles/mixins' as *;
 
 *,
@@ -16,14 +16,22 @@ html {
   text-size-adjust: 100%;
 }
 
+html,
+body {
+  max-width: 100vw;
+  overflow-x: hidden;
+}
+
 body {
   min-height: 100%;
   min-height: 100dvh;
-  font-family: $font-sans;
+  display: flex;
+  flex-direction: column;
+  font-family: var(--font-sans);
   font-size: 16px;
   line-height: 1.5;
-  color: $content-primary;
-  background: $surface-page;
+  color: var(--content-primary);
+  background: var(--surface-page);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   -webkit-tap-highlight-color: transparent;
@@ -31,7 +39,7 @@ body {
 
 h1,
 h2 {
-  font-family: $font-display;
+  font-family: var(--font-display);
   font-weight: 600;
   line-height: 1.2;
 }
@@ -53,21 +61,6 @@ button {
   cursor: pointer;
   background: none;
   border: 0;
-}
-
-// One focus standard for every interactive element: a two-tone ring.
-// Never remove it with `outline: none`; restyle through the focus tokens.
-:focus-visible {
-  outline: $focus-ring-width solid $focus-ring-outer;
-  outline-offset: $focus-ring-gap;
-  box-shadow: 0 0 0 $focus-ring-gap $focus-ring-inner;
-}
-
-@media (forced-colors: active) {
-  :focus-visible {
-    outline-color: Highlight;
-    box-shadow: none;
-  }
 }
 
 @include reduced-motion {

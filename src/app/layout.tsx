@@ -2,9 +2,10 @@ import type { Metadata, Viewport } from 'next'
 import { Figtree, Fraunces } from 'next/font/google'
 
 import { shellCopy } from '@/i18n/es/shell'
-import { BROWSER_THEME_COLOR, themeAttribute } from '@/lib/theme'
-import { readThemePreference } from '@/lib/theme-preference'
+import { BROWSER_THEME_COLOR } from '@/lib/theme'
 
+import '../styles/tokens.css'
+import '../styles/arco-bridge.css'
 import './globals.scss'
 import { Providers } from './providers'
 
@@ -40,19 +41,14 @@ export const viewport: Viewport = {
   ],
 }
 
-export default async function RootLayout({
+export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode
 }>) {
-  const theme = await readThemePreference()
-
   return (
-    <html
-      lang="es-SV"
-      data-theme={themeAttribute(theme)}
-      className={`${figtree.variable} ${fraunces.variable}`}
-    >
+    // next-themes sets data-theme before hydration, hence suppressHydrationWarning.
+    <html lang="es-SV" className={`${figtree.variable} ${fraunces.variable}`} suppressHydrationWarning>
       <body>
         <Providers>{children}</Providers>
       </body>
