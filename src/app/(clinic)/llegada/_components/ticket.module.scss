@@ -127,3 +127,27 @@
   color: $content-link;
   text-decoration: underline;
 }
+
+.ticket__secondary--danger {
+  color: $feedback-error;
+  border-color: $feedback-error;
+}
+
+.ticket__choice {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  background: $surface-subtle;
+  border-radius: $radius;
+}
+
+.ticket__choice-title {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.ticket__hint {
+  font-size: 14px;
+  color: $content-secondary;
+}
