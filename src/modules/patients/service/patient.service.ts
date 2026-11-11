@@ -6,7 +6,7 @@ import { isUniqueViolation } from '@/lib/db-errors'
 import { DomainError, ERROR_CODE } from '@/lib/errors'
 import { prisma } from '@/lib/prisma'
 import { normalizeText, tidyText } from '@/lib/text/normalize'
-import { clinicYear, dateOnly } from '@/lib/time/clinic-date'
+import { clinicToday, clinicYear, dateOnly } from '@/lib/time/clinic-date'
 
 import { autoFileNumber, canonicalFileNumber, isValidFileNumber } from '../file-number'
 import { fileNumberCounterRepository, patientRepository } from '../repository/patient.repository'
@@ -143,7 +143,11 @@ export const patientService = {
         : null,
       prisma.visit.count({ where: { patientId: id } }),
       prisma.queueEntry.findFirst({
-        where: { patientId: id, status: { in: [QueueStatus.WAITING, QueueStatus.CALLED] } },
+        where: {
+          patientId: id,
+          status: { in: [QueueStatus.WAITING, QueueStatus.CALLED] },
+          clinicDay: { date: dateOnly(clinicToday()) },
+        },
         orderBy: { arrivedAt: 'desc' },
         select: { id: true, turnNumber: true },
       }),
