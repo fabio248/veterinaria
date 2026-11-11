@@ -3,14 +3,16 @@ import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
+import { logSecurityEvent } from "@/lib/audit/security-events";
 import { prisma } from "@/lib/prisma";
+import { clientIp, userAgent } from "@/lib/request";
 import { clearLoginFailures, isLoginBlocked, recordLoginFailure } from "./login-rate-limit";
 
 const SIGN_IN_PATH = "/sign-in/email";
 
-/** Client IP as forwarded by the platform proxy (Railway sets x-forwarded-for). */
-function clientIp(headers: Headers | undefined) {
-  return headers?.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+/** Rate-limit key for the client IP. */
+function ipKey(headers: Headers | undefined) {
+  return clientIp(headers) ?? "unknown";
 }
 
 function signInEmail(body: unknown) {
@@ -66,7 +68,7 @@ export const auth = betterAuth({
     before: createAuthMiddleware(async (ctx) => {
       if (ctx.path !== SIGN_IN_PATH) return;
       const email = signInEmail(ctx.body);
-      if (email && isLoginBlocked(email, clientIp(ctx.headers))) {
+      if (email && isLoginBlocked(email, ipKey(ctx.headers))) {
         throw new APIError("TOO_MANY_REQUESTS", { message: "TOO_MANY_ATTEMPTS" });
       }
     }),
@@ -74,9 +76,33 @@ export const auth = betterAuth({
       if (ctx.path !== SIGN_IN_PATH) return;
       const email = signInEmail(ctx.body);
       if (!email) return;
-      const ip = clientIp(ctx.headers);
-      if (ctx.context.newSession) clearLoginFailures(email, ip);
-      else recordLoginFailure(email, ip);
+      const ip = ipKey(ctx.headers);
+      const newSession = ctx.context.newSession;
+      const metadata = { ip: clientIp(ctx.headers), userAgent: userAgent(ctx.headers) };
+
+      if (newSession) {
+        clearLoginFailures(email, ip);
+        await logSecurityEvent({
+          action: "LOGIN",
+          entityId: newSession.user.id,
+          actorId: newSession.user.id,
+          ...metadata,
+        });
+        return;
+      }
+
+      recordLoginFailure(email, ip);
+      const normalizedEmail = email.trim().toLowerCase();
+      const user = await prisma.user.findUnique({
+        where: { email: normalizedEmail },
+        select: { id: true },
+      });
+      await logSecurityEvent({
+        action: "LOGIN_FAILED",
+        entityId: user?.id ?? normalizedEmail,
+        actorId: null,
+        ...metadata,
+      });
     }),
   },
   // Must be last: lets server actions set the session cookie.
