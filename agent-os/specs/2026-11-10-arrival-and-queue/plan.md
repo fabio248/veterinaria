@@ -159,7 +159,8 @@ yet. → Build a **demo milestone first** (below), harden afterwards.
   datos» expander from flows-v1 §5; only the minimum lives in `Patient`/`Person` columns, because search,
   dedupe and uniqueness need them.
 - **Visit is William's.** The hand-off needs only a minimal contract: `Visit { id, patientId, queueEntryId,
-  status, createdById, createdAt }`. Agree it with William before Phase 1 so his dynamic form attaches to it.
+  status, createdById, createdAt }`, with `status` = `IN_PROGRESS` (created by «Iniciar atención») or `COMPLETED`
+  (set by «Marcar como atendido»). William extends the enum and adds the clinical fields; agree changes with him.
 - **Audit is Fabio's.** Keep `*ById` columns (plain strings until his `User` lands). `QueueEvent` stays as
   queue-domain history (who moved/reinstated an entry, shown in the UI). Confirm with Fabio whether his audit log
   subsumes it or reads from it, so we don't build two audit trails.
@@ -171,25 +172,19 @@ yet. → Build a **demo milestone first** (below), harden afterwards.
   existing patients. Reuse the approximate-age parser and number normalizers; the import itself is a separate,
   unassigned task.
 
-**Design system:** `agent-os/product/discovery/reference/preview_1.html` ("Vet site color system").
-- **Tokens:** two layers. Layer 1 holds the primitives: crimson (crimson-700 `#8B0E13` is the UES color),
-  teal accent, crimson-tinted grays, and green/amber/red/blue for feedback. Layer 2 holds the semantic tokens
-  that components use: `--content-*`, `--surface-*`, `--border-*`, `--action-*`, `--feedback-*`, `--focus-ring-*`.
-- **Theme:** `<html data-theme="light|dark">`, with no attribute meaning follow the OS. This matches flows-v1
-  §11.2.
-- **Shared rules:** one two-tone focus ring, inverted inside `data-surface="brand"`, with `forced-colors`
-  support. Fonts are Figtree (sans) and Fraunces (display). Radii are 6/10/16.
-
-How it fits the SCSS standard (scss-variables.md wants `$tokens` in `_variables.scss`, never raw hex):
-- Runtime theming needs CSS custom properties. Define both layers as custom properties in
-  `src/styles/_theme.scss`; it is the only file with hex values.
-- `_variables.scss` exposes semantic SCSS aliases, e.g. `$surface-page: var(--surface-page)`. Components keep
-  using `$tokens`, and the standard holds.
-- flows-v1's `$danger`/`$triage-*` names map to `$feedback-error` etc.
-- «Emergencia» uses feedback-error plus an icon plus text, never color alone. It sits close to the crimson
-  primary.
-- Note for the preview's author: the teal swatches rendered on the page don't match the teal CSS variables
-  (e.g. `teal-50` swatch `#E8FDFA` vs. variable `#EBFAF8`). Pick one.
+**Design system** (the team's, merged from develop; it overrides anything in ux.md / flows-v1 / tech-v1 about colors):
+- **Rule:** `.claude/rules/design-system.md`. **Tokens:** `src/styles/tokens.css` (primitives + semantic tokens +
+  focus ring). **Visual reference:** `docs/design-system/preview.html`; contrast audit in
+  `docs/design-system/contrast-audit.html`.
+- **Usage:** components use semantic tokens directly as `var(--token)` (`--content-*`, `--surface-*`,
+  `--border-*`, `--action-*`, `--feedback-*`). No raw colors, no Sass color variables, no primitives.
+  `src/styles/_variables.scss` holds only radius, breakpoints, touch targets and layers.
+- **Theme:** `next-themes` sets `<html data-theme="light|dark">`; no attribute follows the OS. The shell menu uses
+  the shared `ThemeToggle`.
+- **Red is for clinical alerts:** «Emergencia» (triage rojo) and real errors only, always with an icon or text.
+  Destructive actions that aren't alerts («Cancelar turno», «Eliminar paciente») are ghost buttons with explicit
+  labels and a confirmation where the action can't be undone.
+- flows-v1's `$danger`/`$triage-*` names are obsolete: use `--feedback-error`, `--feedback-warning`, etc.
 
 **Demo milestone (re-slice of tech-v1 build plan):**
 1. Tokens/theme + AppShell (phone first).
