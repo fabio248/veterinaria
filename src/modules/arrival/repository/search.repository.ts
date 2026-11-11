@@ -40,8 +40,8 @@ export const searchRepository = {
       // SET LOCAL can't take bind parameters; the value is a constant.
       await tx.$executeRawUnsafe(`SET LOCAL pg_trgm.word_similarity_threshold = ${WORD_SIMILARITY_THRESHOLD}`)
 
-      const [patients, people] = await Promise.all([
-        tx.$queryRaw<TextMatchRow[]>`
+      // Sequential: one transaction = one connection, which can't run queries in parallel.
+      const patients = await tx.$queryRaw<TextMatchRow[]>`
           WITH tokens AS (SELECT unnest(${tokens}::text[]) AS t),
           per_c AS (
             SELECT id FROM people
@@ -90,13 +90,12 @@ export const searchRepository = {
           FROM scored
           WHERE hit_pet OR hit_owner OR hit_brought
           ORDER BY score DESC
-          LIMIT ${limit}`,
-        tx.$queryRaw<PersonMatchRow[]>`
+          LIMIT ${limit}`
+      const people = await tx.$queryRaw<PersonMatchRow[]>`
           SELECT id FROM people
           WHERE "deletedAt" IS NULL AND (${anyTokenMatches(Prisma.sql`"nameNorm"`, tokens)})
           ORDER BY (SELECT max(word_similarity(t, "nameNorm")) FROM unnest(${tokens}::text[]) AS t) DESC
-          LIMIT ${limit}`,
-      ])
+          LIMIT ${limit}`
       return { patients, people }
     })
   },
