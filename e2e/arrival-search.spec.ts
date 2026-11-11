@@ -25,7 +25,9 @@ test('ranks pet + owner surname first, despite a typo', async ({ page }) => {
 test('finds by phone and masks it', async ({ page }) => {
   await page.getByRole('searchbox').fill('7123-5512')
 
-  await expect(page.getByText('Buscando por número · 2 resultados')).toBeVisible()
+  // Other tests may add pets for this owner: assert on what's always true.
+  await expect(page.getByText(/Buscando por número · \d+ resultados/)).toBeVisible()
+  await expect(page.getByRole('main').getByRole('link', { name: /Max/ })).toBeVisible()
   await expect(page.getByText('Coincide: teléfono').first()).toBeVisible()
 })
 

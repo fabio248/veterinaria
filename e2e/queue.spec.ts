@@ -62,3 +62,24 @@ test('pins an emergency to the top and marks a no-show', async ({ page, request 
   await page.getByRole('button', { name: /^En espera/ }).click()
   await expect(row).toBeVisible()
 })
+
+test('closes the detail with Escape and returns focus to the row', async ({ page, request }) => {
+  const entry = await arrive(request, 'copito')
+  await page.goto('/cola')
+  const row = page.getByRole('button', { name: `Turno ${entry.turnNumber}, Copito` })
+
+  await row.click()
+  await expect(page.getByRole('heading', { name: 'Copito' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: 'Iniciar atención' })).toBeHidden()
+  await expect(row).toBeFocused()
+})
+
+test('shows the phone detail as a modal dialog', async ({ page, request, isMobile }) => {
+  test.skip(!isMobile, 'Desktop shows a side pane, not a modal')
+  const entry = await arrive(request, 'simba')
+  await page.goto('/cola')
+
+  await page.getByRole('button', { name: `Turno ${entry.turnNumber}, Simba` }).click()
+  await expect(page.getByRole('dialog', { name: 'Simba' })).toBeVisible()
+})
