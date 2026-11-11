@@ -68,7 +68,9 @@ export type DuplicatePersonCandidate = {
   id: string
   displayName: string
   phoneMasked: string | null
+  /** The first few pets, newest first. */
   pets: { id: string; name: string; fileNumber: string }[]
+  petCount: number
 }
 
 /** `details` of POSSIBLE_DUPLICATE_PATIENT. */

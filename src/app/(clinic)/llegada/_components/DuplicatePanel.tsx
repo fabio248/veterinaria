@@ -79,7 +79,14 @@ export function DuplicatePanel({ state, onUseOwner, onConfirmNew, busy }: Duplic
                 </span>
                 <span className={styles['duplicate-panel__meta']}>
                   {person.pets.length > 0
-                    ? copy.pets(formatList(person.pets.map((pet) => `${pet.name} (${pet.fileNumber})`)))
+                    ? copy.pets(
+                        formatList([
+                          ...person.pets.map((pet) => `${pet.name} (${pet.fileNumber})`),
+                          ...(person.petCount > person.pets.length
+                            ? [copy.morePets(person.petCount - person.pets.length)]
+                            : []),
+                        ]),
+                      )
                     : copy.noPets}
                 </span>
                 <button type="button" onClick={() => onUseOwner(person)} className={styles['duplicate-panel__button']}>

@@ -30,6 +30,7 @@ import {
 type BroughtByInput = EnqueueRequest['broughtBy']
 
 const MAX_CANDIDATES = 3
+const MAX_PETS_SHOWN = 4
 /** Surname tokens shorter than this («de», «la») say nothing about a family. */
 const MIN_SURNAME_TOKEN = 3
 
@@ -41,7 +42,15 @@ async function personCandidates(tx: Prisma.TransactionClient, where: Prisma.Pers
   const people = await tx.person.findMany({
     where: { ...where, deletedAt: null },
     take: MAX_CANDIDATES,
-    include: { ownedPatients: { where: { deletedAt: null }, select: { id: true, name: true, fileNumber: true } } },
+    include: {
+      ownedPatients: {
+        where: { deletedAt: null },
+        orderBy: { createdAt: 'desc' },
+        take: MAX_PETS_SHOWN,
+        select: { id: true, name: true, fileNumber: true },
+      },
+      _count: { select: { ownedPatients: { where: { deletedAt: null } } } },
+    },
   })
   return people.map(
     (person): DuplicatePersonCandidate => ({
@@ -49,6 +58,7 @@ async function personCandidates(tx: Prisma.TransactionClient, where: Prisma.Pers
       displayName: displayName(person),
       phoneMasked: person.phone ? maskPhone(person.phone) : null,
       pets: person.ownedPatients,
+      petCount: person._count.ownedPatients,
     }),
   )
 }

@@ -137,6 +137,7 @@ export const duplicateCopy = {
   phoneTaken: (name: string) => `Este teléfono ya es de ${name}.`,
   duiTaken: (name: string) => `Ese DUI ya es de ${name}.`,
   pets: (list: string) => `Mascotas: ${list}`,
+  morePets: (count: number) => `${count} más`,
   noPets: 'Sin mascotas registradas',
   useOwner: (name: string) => `Usar a ${name}`,
   notThisPerson: 'No, es otra persona · Guardar',
