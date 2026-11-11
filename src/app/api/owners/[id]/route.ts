@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
+import { withPermission } from "@/lib/auth/authorize";
 import { ZodError } from "zod";
 import { OwnerNotFoundError, ownerService } from "@/modules/owners/service/owner.service";
 import { updateOwnerSchema } from "@/modules/owners/schema/owner.schema";
 
 type RouteParams = { params: Promise<{ id: string }> };
 
-export async function GET(_request: NextRequest, { params }: RouteParams) {
+export const GET = withPermission("patients:read", async (_request: NextRequest, { params }: RouteParams) => {
   const { id } = await params;
   try {
     const owner = await ownerService.get(id);
@@ -16,9 +17,9 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
     }
     throw error;
   }
-}
+});
 
-export async function PATCH(request: NextRequest, { params }: RouteParams) {
+export const PATCH = withPermission("patients:write", async (request: NextRequest, { params }: RouteParams) => {
   const { id } = await params;
   try {
     const body = updateOwnerSchema.parse(await request.json());
@@ -33,9 +34,9 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
     }
     throw error;
   }
-}
+});
 
-export async function DELETE(_request: NextRequest, { params }: RouteParams) {
+export const DELETE = withPermission("patients:write", async (_request: NextRequest, { params }: RouteParams) => {
   const { id } = await params;
   try {
     await ownerService.remove(id);
@@ -46,4 +47,4 @@ export async function DELETE(_request: NextRequest, { params }: RouteParams) {
     }
     throw error;
   }
-}
+});
