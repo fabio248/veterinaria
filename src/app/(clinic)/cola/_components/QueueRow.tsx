@@ -27,6 +27,7 @@ export function QueueRow({ entry, minutes, selected, onSelect }: QueueRowProps) 
       <button
         type="button"
         onClick={onSelect}
+        data-entry-id={entry.id}
         aria-pressed={selected}
         aria-label={copy.openEntry(entry.turnNumber, entry.patient.name)}
         className={`${styles['queue-row__button']} ${entry.isEmergency ? styles['queue-row__button--emergency'] : ''}`}

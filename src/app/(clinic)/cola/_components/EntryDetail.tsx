@@ -3,10 +3,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { SpeciesIcon } from '@/components/SpeciesIcon'
 import { QueueStatus, VisitReason } from '@/generated/prisma/enums'
+import { deleteCopy } from '@/i18n/es/arrival'
 import { VISIT_REASON_LABEL } from '@/i18n/es/enums'
 import { errorMessage } from '@/i18n/es/errors'
 import { formatTime } from '@/i18n/es/format'
@@ -35,14 +36,37 @@ type EntryDetailProps = {
   onClose: () => void
   /** Result line for the live region («Turno 12 reintegrado.»). */
   onDone: (message: string) => void
+  /** The patient was deleted as registered by mistake (the board offers «Deshacer»). */
+  onPatientDeleted: (patient: { id: string; name: string }) => void
+  /** For `aria-labelledby` when the detail is a modal dialog. */
+  headingId: string
 }
 
 type Command =
   | { kind: 'action'; action: QueueAction }
   | { kind: 'move'; direction: MoveDirection; expectedNeighborId?: string }
   | { kind: 'emergency'; isEmergency: boolean }
+  | { kind: 'deletePatient' }
 
-export function EntryDetail({ entry, previous, next, online, onClose, onDone }: EntryDetailProps) {
+export function EntryDetail({
+  entry,
+  previous,
+  next,
+  online,
+  onClose,
+  onDone,
+  onPatientDeleted,
+  headingId,
+}: EntryDetailProps) {
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
+  const confirmRef = useRef<HTMLDivElement>(null)
+
+  // The confirmation opens at the bottom of a long sheet: bring it into view.
+  useEffect(() => {
+    if (!confirmingDelete) return
+    confirmRef.current?.scrollIntoView({ block: 'nearest' })
+    confirmRef.current?.querySelector('button')?.focus()
+  }, [confirmingDelete])
   const router = useRouter()
   const queryClient = useQueryClient()
   const headingRef = useRef<HTMLHeadingElement>(null)
@@ -63,9 +87,15 @@ export function EntryDetail({ entry, previous, next, online, onClose, onDone }: 
           })
         case 'emergency':
           return api.patch<QueueActionResult>(API_ROUTES.queueEntry(entry.id), { isEmergency: cmd.isEmergency })
+        case 'deletePatient':
+          return api.delete<QueueActionResult>(API_ROUTES.patient(entry.patient.id))
       }
     },
     onSuccess: (result, cmd) => {
+      if (cmd.kind === 'deletePatient') {
+        onPatientDeleted({ id: entry.patient.id, name: entry.patient.name })
+        return
+      }
       if (cmd.kind === 'action' && cmd.action === QUEUE_ACTION.START && result.href) {
         router.push(result.href)
         return
@@ -92,7 +122,7 @@ export function EntryDetail({ entry, previous, next, online, onClose, onDone }: 
   )
 
   return (
-    <section className={styles['entry-detail']} aria-labelledby={`entry-${entry.id}`}>
+    <section className={styles['entry-detail']} aria-labelledby={headingId}>
       <header className={styles['entry-detail__header']}>
         <span className={styles['entry-detail__turn']}>
           {entry.status === QueueStatus.CALLED ? copy.calledHeading : queueCopy.turn} {entry.turnNumber}
@@ -109,7 +139,7 @@ export function EntryDetail({ entry, previous, next, online, onClose, onDone }: 
           <SpeciesIcon species={entry.patient.species} label={entry.patient.speciesOther ?? undefined} />
         </span>
         <div>
-          <h2 id={`entry-${entry.id}`} ref={headingRef} tabIndex={-1} className={styles['entry-detail__name']}>
+          <h2 id={headingId} ref={headingRef} tabIndex={-1} className={styles['entry-detail__name']}>
             {entry.patient.name}
           </h2>
           <p className={styles['entry-detail__meta']}>{copy.fileNumber(entry.patient.fileNumber)}</p>
@@ -216,6 +246,37 @@ export function EntryDetail({ entry, previous, next, online, onClose, onDone }: 
             <hr className={styles['entry-detail__divider']} />
             {entry.status === QueueStatus.WAITING ? actionButton(QUEUE_ACTION.NO_SHOW, copy.noShow) : null}
             {actionButton(QUEUE_ACTION.CANCEL, copy.cancelTurn, 'danger')}
+            {entry.patient.canDelete ? (
+              confirmingDelete ? (
+                <div ref={confirmRef} className={styles['entry-detail__confirm']} role="group" aria-labelledby={`${headingId}-confirm`}>
+                  <p id={`${headingId}-confirm`} className={styles['entry-detail__confirm-title']}>
+                    {deleteCopy.confirmTitle(entry.patient.name, entry.patient.fileNumber)}
+                  </p>
+                  <p>{deleteCopy.confirmBody(entry.patient.fileNumber)}</p>
+                  <p>{deleteCopy.confirmOwner}</p>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => run({ kind: 'deletePatient' })}
+                    className={`${styles['entry-detail__button']} ${styles['entry-detail__button--danger']}`}
+                  >
+                    {command.isPending ? deleteCopy.deleting : deleteCopy.confirm}
+                  </button>
+                  <button type="button" onClick={() => setConfirmingDelete(false)} className={styles['entry-detail__button']}>
+                    {deleteCopy.back}
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setConfirmingDelete(true)}
+                  className={styles['entry-detail__link']}
+                >
+                  {deleteCopy.action}
+                </button>
+              )
+            ) : null}
           </>
         ) : null}
 

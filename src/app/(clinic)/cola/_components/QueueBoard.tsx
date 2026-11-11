@@ -3,11 +3,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 
 import { QueueStatus } from '@/generated/prisma/enums'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useNow } from '@/hooks/useNow'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
+import { deleteCopy } from '@/i18n/es/arrival'
 import { errorMessage } from '@/i18n/es/errors'
 import { formatTime } from '@/i18n/es/format'
 import { QUEUE_VIEW, QUEUE_VIEW_EMPTY, QUEUE_VIEW_LABEL, queueCopy as copy, type QueueView } from '@/i18n/es/queue'
@@ -66,6 +68,11 @@ export function QueueBoard({ initialSnapshot }: { initialSnapshot: QueueSnapshot
   const online = useOnlineStatus()
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [announcement, setAnnouncement] = useState('')
+  const [deletedPatient, setDeletedPatient] = useState<{ id: string; name: string } | null>(null)
+  const mainRef = useRef<HTMLDivElement>(null)
+  const detailHeadingId = useId()
+  // Below the desktop breakpoint the detail is a modal sheet over the list.
+  const detailIsModal = useMediaQuery('(max-width: 1023.98px)')
   const [conflictHead, setConflictHead] = useState<QueueEntryView | null>(null)
 
   const viewParam = searchParams.get('ver')
@@ -108,6 +115,47 @@ export function QueueBoard({ initialSnapshot }: { initialSnapshot: QueueSnapshot
 
   const entries = entriesFor(snapshot, view)
   const selected = selectedId ? (allEntries(snapshot).find((entry) => entry.id === selectedId) ?? null) : null
+
+  /** Close the detail and give focus back to the row that opened it (or the list). */
+  const closeDetail = useCallback((returnFocusTo: string | null) => {
+    setSelectedId(null)
+    requestAnimationFrame(() => {
+      const row = returnFocusTo
+        ? mainRef.current?.querySelector<HTMLElement>(`[data-entry-id="${returnFocusTo}"]`)
+        : null
+      ;(row ?? mainRef.current?.querySelector<HTMLElement>('h1'))?.focus()
+    })
+  }, [])
+
+  // A refresh removed the open entry (e.g. another phone deleted it): close cleanly
+  // (adjusting state during render, React's pattern for derived state) and move focus
+  // to the list heading so it isn't lost.
+  const [lostSelection, setLostSelection] = useState(0)
+  if (selectedId && !selected) {
+    setSelectedId(null)
+    setLostSelection((count) => count + 1)
+  }
+  useEffect(() => {
+    if (lostSelection > 0) mainRef.current?.querySelector<HTMLElement>('h1')?.focus()
+  }, [lostSelection])
+
+  useEffect(() => {
+    if (!selectedId) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closeDetail(selectedId)
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [selectedId, closeDetail])
+
+  const restorePatient = useMutation({
+    mutationFn: (patientId: string) => api.post(API_ROUTES.patientRestore(patientId), {}),
+    onSuccess: (_result, patientId) => {
+      setAnnouncement(deleteCopy.restored(deletedPatient?.id === patientId ? deletedPatient.name : ''))
+      setDeletedPatient(null)
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: QUEUE_QUERY_KEY }),
+  })
   const head = snapshot.waiting.find((entry) => entry.status === QueueStatus.WAITING) ?? null
   const totalToday = allEntries(snapshot).length - snapshot.openFromPreviousDays.length
 
@@ -139,7 +187,7 @@ export function QueueBoard({ initialSnapshot }: { initialSnapshot: QueueSnapshot
           entry={entry}
           minutes={rowMinutes(entry)}
           selected={entry.id === selectedId}
-          onSelect={() => setSelectedId(entry.id === selectedId ? null : entry.id)}
+          onSelect={() => (entry.id === selectedId ? closeDetail(entry.id) : setSelectedId(entry.id))}
         />
       ))}
     </ul>
@@ -147,9 +195,14 @@ export function QueueBoard({ initialSnapshot }: { initialSnapshot: QueueSnapshot
 
   return (
     <div className={`${styles['queue-board']} ${selected ? styles['queue-board--with-detail'] : ''}`}>
-      <div className={styles['queue-board__main']}>
+      <div
+        ref={mainRef}
+        className={styles['queue-board__main']}
+        // While the modal sheet is open, the list behind it is out of reach (keyboard and screen readers).
+        inert={Boolean(selected) && detailIsModal}
+      >
         <header className={styles['queue-board__header']}>
-          <h1 className={styles['queue-board__title']}>
+          <h1 tabIndex={-1} className={styles['queue-board__title']}>
             {copy.title} <span className={styles['queue-board__date']}>· {DAY_LABEL.format(new Date(snapshot.serverNow))}</span>
           </h1>
           <p className={styles['queue-board__summary']}>
@@ -223,6 +276,25 @@ export function QueueBoard({ initialSnapshot }: { initialSnapshot: QueueSnapshot
           </div>
         ) : null}
 
+        {deletedPatient ? (
+          <div role="status" className={styles['queue-board__toast']}>
+            <span>{deleteCopy.deleted(deletedPatient.name)}</span>
+            <button
+              type="button"
+              disabled={restorePatient.isPending || !online}
+              onClick={() => restorePatient.mutate(deletedPatient.id)}
+              className={styles['queue-board__plain-button']}
+            >
+              {restorePatient.isPending ? deleteCopy.restoring : deleteCopy.undo}
+            </button>
+          </div>
+        ) : null}
+        {restorePatient.isError ? (
+          <p role="alert" className={styles['queue-board__error']}>
+            {errorMessage(restorePatient.error)}
+          </p>
+        ) : null}
+
         <p aria-live="polite" className={styles['queue-board__announcement']}>
           {announcement}
         </p>
@@ -283,17 +355,28 @@ export function QueueBoard({ initialSnapshot }: { initialSnapshot: QueueSnapshot
 
       {selected ? (
         <>
-          <div className={styles['queue-board__backdrop']} onClick={() => setSelectedId(null)} aria-hidden="true" />
-          <aside className={styles['queue-board__detail']}>
+          <div className={styles['queue-board__backdrop']} onClick={() => closeDetail(selected.id)} aria-hidden="true" />
+          <aside
+            className={styles['queue-board__detail']}
+            role={detailIsModal ? 'dialog' : undefined}
+            aria-modal={detailIsModal ? true : undefined}
+            aria-labelledby={detailIsModal ? detailHeadingId : undefined}
+          >
             <EntryDetail
               key={selected.id}
               entry={selected}
               {...neighbours(selected)}
               online={online}
-              onClose={() => setSelectedId(null)}
+              headingId={detailHeadingId}
+              onClose={() => closeDetail(selected.id)}
               onDone={(message) => {
                 setAnnouncement(message)
-                setSelectedId(null)
+                closeDetail(selected.id)
+              }}
+              onPatientDeleted={(patient) => {
+                setDeletedPatient(patient)
+                setAnnouncement(deleteCopy.deleted(patient.name))
+                closeDetail(null)
               }}
             />
           </aside>

@@ -174,3 +174,16 @@
   border: 0;
   border-top: 1px solid $border-subtle;
 }
+
+.entry-detail__confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  background: $feedback-error-subtle;
+  border-radius: $radius;
+}
+
+.entry-detail__confirm-title {
+  font-weight: 700;
+}
