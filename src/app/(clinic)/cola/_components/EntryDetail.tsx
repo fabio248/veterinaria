@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useRef } from 'react'
 
 import { SpeciesIcon } from '@/components/SpeciesIcon'
-import { QueueStatus } from '@/generated/prisma/enums'
+import { QueueStatus, VisitReason } from '@/generated/prisma/enums'
 import { VISIT_REASON_LABEL } from '@/i18n/es/enums'
 import { errorMessage } from '@/i18n/es/errors'
 import { formatTime } from '@/i18n/es/format'
@@ -126,9 +126,11 @@ export function EntryDetail({ entry, previous, next, online, onClose, onDone }: 
             <dt>{queueCopy.broughtBy(entry.broughtBy.displayName)}</dt>
           </div>
         ) : null}
-        {entry.reasons.length > 0 ? (
+        {entry.reasons.some((reason) => reason !== VisitReason.EMERGENCY) ? (
           <div>
-            <dt>{entry.reasons.map((reason) => VISIT_REASON_LABEL[reason]).join(', ')}</dt>
+            <dt>{entry.reasons
+      .filter((reason) => reason !== VisitReason.EMERGENCY)
+      .map((reason) => VISIT_REASON_LABEL[reason]).join(', ')}</dt>
           </div>
         ) : null}
         {entry.note ? (

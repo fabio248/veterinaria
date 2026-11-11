@@ -36,7 +36,10 @@ export const EMPTY_VISIT_FIELDS: VisitFieldsValue = {
   note: '',
 }
 
-const REASON_OPTIONS = Object.values(VisitReason).map((value) => ({ value, label: VISIT_REASON_LABEL[value] }))
+// EMERGENCY is recorded by the «Emergencia» switch, not offered as a chip.
+const REASON_OPTIONS = Object.values(VisitReason)
+  .filter((value) => value !== VisitReason.EMERGENCY)
+  .map((value) => ({ value, label: VISIT_REASON_LABEL[value] }))
 
 export function validateVisitFields(value: VisitFieldsValue, phoneInvalid: string): VisitFieldsErrors {
   const errors: VisitFieldsErrors = {}

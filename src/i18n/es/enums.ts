@@ -35,8 +35,9 @@ export const MATCH_FIELD_LABEL = {
   [MATCH_FIELD.BROUGHT_BEFORE]: 'lo trajo antes',
 } satisfies Record<MatchField, string>
 
-/** Chip order = how often the clinic sees each motivo. */
+/** Chip order = how often the clinic sees each motivo (EMERGENCY comes from the switch, not a chip). */
 export const VISIT_REASON_LABEL = {
+  [VisitReason.EMERGENCY]: 'Emergencia',
   [VisitReason.CONSULTATION]: 'Consulta',
   [VisitReason.VACCINATION]: 'Vacunas',
   [VisitReason.DEWORMING]: 'Antiparasitario',

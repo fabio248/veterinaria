@@ -1,5 +1,5 @@
 import { SpeciesIcon } from '@/components/SpeciesIcon'
-import { QueueStatus } from '@/generated/prisma/enums'
+import { QueueStatus, VisitReason } from '@/generated/prisma/enums'
 import { VISIT_REASON_LABEL } from '@/i18n/es/enums'
 import { queueCopy as copy } from '@/i18n/es/queue'
 import type { QueueEntryView } from '@/modules/queue/schema/queue.schema'
@@ -16,7 +16,9 @@ type QueueRowProps = {
 
 export function QueueRow({ entry, minutes, selected, onSelect }: QueueRowProps) {
   const details = [
-    entry.reasons.map((reason) => VISIT_REASON_LABEL[reason]).join(', '),
+    entry.reasons
+      .filter((reason) => reason !== VisitReason.EMERGENCY)
+      .map((reason) => VISIT_REASON_LABEL[reason]).join(', '),
     entry.broughtBy ? copy.broughtBy(entry.broughtBy.displayName) : null,
   ].filter(Boolean)
 
