@@ -209,7 +209,9 @@
   align-items: flex-start;
   gap: 8px;
   padding: 16px;
-  color: var(--content-primary);
+  // Soft alert pattern: feedback-error text on feedback-error-subtle.
+  font-weight: 600;
+  color: var(--feedback-error);
   background: var(--feedback-error-subtle);
   border-radius: $radius;
 }
