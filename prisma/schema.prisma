@@ -111,8 +111,9 @@ model ClinicDay {
   @@map("clinic_days")
 }
 
-/// «Emergencia» is QueueEntry.isEmergency, not a reason.
+/// EMERGENCY is set with QueueEntry.isEmergency (the «Emergencia» switch), never as a chip.
 enum VisitReason {
+  EMERGENCY
   CONSULTATION
   VACCINATION
   DEWORMING
@@ -180,7 +181,10 @@ model QueueEntry {
 enum QueueEventType {
   CREATED
   CALLED
+  /// «Devolver a la cola» after a call (CALLED → WAITING).
+  RETURNED
   STARTED
+  /// A started consultation put back in the queue (IN_CONSULTATION → WAITING).
   RELEASED
   FINISHED
   NO_SHOW
