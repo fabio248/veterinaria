@@ -1,8 +1,7 @@
+import { ThemeToggle } from '@/components/ThemeToggle/ThemeToggle'
 import { shellCopy } from '@/i18n/es/shell'
-import type { Theme } from '@/lib/theme'
 
 import styles from './shell-menu.module.scss'
-import { ThemeSwitcher } from './ThemeSwitcher'
 
 const MENU_ID = 'shell-menu'
 
@@ -28,10 +27,11 @@ export function ShellMenuButton() {
  * Menu panel. Rendered outside the brand header so it keeps the regular
  * (non-inverted) focus ring and surface tokens.
  */
-export function ShellMenuPanel({ theme }: { theme: Theme }) {
+export function ShellMenuPanel() {
   return (
     <div id={MENU_ID} popover="auto" className={styles['shell-menu__panel']}>
-      <ThemeSwitcher initialTheme={theme} />
+      <p className={styles['shell-menu__label']}>{shellCopy.themeLabel}</p>
+      <ThemeToggle />
     </div>
   )
 }

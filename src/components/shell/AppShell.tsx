@@ -2,7 +2,6 @@ import Link from 'next/link'
 
 import { shellCopy } from '@/i18n/es/shell'
 import { ROUTES } from '@/lib/routes'
-import type { Theme } from '@/lib/theme'
 
 import styles from './app-shell.module.scss'
 import { ShellMenuButton, ShellMenuPanel } from './ShellMenu'
@@ -11,7 +10,6 @@ import { ShellNav } from './ShellNav'
 const MAIN_ID = 'contenido'
 
 type AppShellProps = {
-  theme: Theme
   children: React.ReactNode
 }
 
@@ -19,7 +17,7 @@ type AppShellProps = {
  * Mobile-first chrome: brand header + bottom tab bar on phones; from the tablet
  * breakpoint the tabs move into the header. One component tree, CSS-only adaptation.
  */
-export function AppShell({ theme, children }: AppShellProps) {
+export function AppShell({ children }: AppShellProps) {
   return (
     <div className={styles['app-shell']}>
       <a href={`#${MAIN_ID}`} className={styles['app-shell__skip']}>
@@ -40,7 +38,7 @@ export function AppShell({ theme, children }: AppShellProps) {
         <ShellMenuButton />
       </header>
 
-      <ShellMenuPanel theme={theme} />
+      <ShellMenuPanel />
 
       <main id={MAIN_ID} className={styles['app-shell__main']}>
         {children}

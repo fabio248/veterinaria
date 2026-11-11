@@ -1,5 +1,3 @@
-import { THEME, type Theme } from '@/lib/theme'
-
 export const shellCopy = {
   appName: 'Clínica Veterinaria UES',
   appShortName: 'Clínica UES',
@@ -13,9 +11,3 @@ export const shellCopy = {
   menuLabel: 'Más opciones',
   themeLabel: 'Tema',
 } as const
-
-export const THEME_LABEL = {
-  [THEME.SYSTEM]: 'Sistema',
-  [THEME.LIGHT]: 'Claro',
-  [THEME.DARK]: 'Oscuro',
-} satisfies Record<Theme, string>

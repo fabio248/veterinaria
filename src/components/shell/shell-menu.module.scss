@@ -39,3 +39,10 @@
   border-radius: $radius-lg;
   box-shadow: $shadow-raised;
 }
+
+.shell-menu__label {
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--content-secondary);
+}
