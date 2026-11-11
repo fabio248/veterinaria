@@ -7,6 +7,8 @@ export default defineConfig({
   },
   test: {
     environment: "node",
+    // Loads DATABASE_URL for the *.db.test.ts integration tests.
+    setupFiles: ["dotenv/config"],
     include: ["src/**/*.test.ts", "prisma/**/*.test.ts"],
   },
 });
