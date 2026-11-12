@@ -1,4 +1,4 @@
-import { can, PERMISSION } from '@/lib/auth/permissions'
+import { can } from '@/lib/auth/authorize'
 import { route } from '@/lib/http/route'
 import { queueActionBodySchema, queueActionSchema } from '@/modules/queue/schema/queue.schema'
 import { queueService } from '@/modules/queue/service/queue.service'
@@ -8,11 +8,11 @@ import { queueService } from '@/modules/queue/service/queue.service'
  * Idempotent by target state: a resend after a lost response succeeds.
  */
 export const POST = route({
-  permission: PERMISSION.QUEUE_ATTEND,
+  permission: 'queue:manage',
   body: queueActionBodySchema,
   handler: ({ params, body, user }) =>
     queueService.act(params.id, queueActionSchema.parse(params.action), user.id, {
       cancelReason: body.reason,
-      canManage: can(user, PERMISSION.QUEUE_MANAGE),
+      canManage: can(user, 'queue:supervise'),
     }),
 })

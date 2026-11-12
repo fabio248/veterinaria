@@ -1,7 +1,7 @@
 import 'server-only'
 
 import { Prisma } from '@/generated/prisma/client'
-import { prisma } from '@/lib/prisma'
+import { prisma, transaction } from '@/lib/prisma'
 import { dateOnly } from '@/lib/time/clinic-date'
 
 /**
@@ -36,7 +36,7 @@ export const searchRepository = {
    * «chelita martinez» puts the Martínez family's Chelita on top.
    */
   async searchByText(tokens: string[], limit: number) {
-    return prisma.$transaction(async (tx) => {
+    return transaction(async (tx) => {
       // SET LOCAL can't take bind parameters; the value is a constant.
       await tx.$executeRawUnsafe(`SET LOCAL pg_trgm.word_similarity_threshold = ${WORD_SIMILARITY_THRESHOLD}`)
 

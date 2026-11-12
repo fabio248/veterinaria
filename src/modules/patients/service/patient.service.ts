@@ -4,7 +4,7 @@ import { type Prisma } from '@/generated/prisma/client'
 import { PatientSpecies, QueueCancelReason, QueueEventType, QueueStatus } from '@/generated/prisma/enums'
 import { isUniqueViolation } from '@/lib/db-errors'
 import { DomainError, ERROR_CODE } from '@/lib/errors'
-import { prisma } from '@/lib/prisma'
+import { prisma, transaction } from '@/lib/prisma'
 import { normalizeText, tidyText } from '@/lib/text/normalize'
 import { clinicToday, clinicYear, dateOnly } from '@/lib/time/clinic-date'
 
@@ -117,7 +117,7 @@ export const patientService = {
    * matches «Iniciar atención»: patient first.
    */
   async deleteByMistake(id: string, actorId: string, now: Date = new Date()): Promise<DeleteResult> {
-    return prisma.$transaction(async (tx) => {
+    return transaction(async (tx) => {
       const locked = await tx.$queryRaw<{ id: string; ownerId: string }[]>`
         SELECT id, "ownerId" FROM patients WHERE id = ${id} AND "deletedAt" IS NULL FOR UPDATE`
       if (locked.length === 0) throw new DomainError(ERROR_CODE.NOT_FOUND)
@@ -155,7 +155,7 @@ export const patientService = {
 
   /** Undo of `deleteByMistake`: only by whoever deleted it, on the same clinic day. */
   async restore(id: string, actorId: string, now: Date = new Date()) {
-    return prisma.$transaction(async (tx) => {
+    return transaction(async (tx) => {
       const patient = await tx.patient.findUnique({ where: { id }, include: { owner: true } })
       if (!patient || patient.deletedAt === null) throw new DomainError(ERROR_CODE.NOT_FOUND)
       if (patient.deletedById !== actorId) throw new DomainError(ERROR_CODE.FORBIDDEN)
@@ -276,7 +276,7 @@ export const patientService = {
    * hand-typed number is retried once; the retry skips the taken number.
    */
   async create(input: CreatePatientInput, actorId: string) {
-    const run = () => prisma.$transaction((tx) => createPatient(tx, input, actorId))
+    const run = () => transaction((tx) => createPatient(tx, input, actorId))
     try {
       return await run()
     } catch (error) {

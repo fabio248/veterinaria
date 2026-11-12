@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 
-import { requirePageUser } from '@/lib/auth/current-user'
+import { requirePagePermission } from '@/lib/auth/authorize'
 import { queueCopy } from '@/i18n/es/queue'
 import { queueService } from '@/modules/queue/service/queue.service'
 
@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 
 /** Server-rendered first snapshot, so a slow connection never starts on an empty screen. */
 export default async function QueuePage() {
-  await requirePageUser()
+  await requirePagePermission('queue:manage')
   const snapshot = await queueService.snapshot()
   return (
     <Suspense>

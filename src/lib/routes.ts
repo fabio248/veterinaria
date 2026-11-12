@@ -1,11 +1,12 @@
 /**
- * Page routes. URLs are Spanish (user-facing); this is the only code file that
- * spells the Spanish segments.
+ * App routes. Use these constants for every redirect and link; never hardcode
+ * path strings. URLs are in Spanish (user-facing); this is the only code file
+ * that spells the Spanish segments.
  */
 export const ROUTES = {
   home: '/',
-  /** Placeholder until the auth module provides its login page. */
-  signIn: '/ingresar',
+  login: '/iniciar-sesion',
+  forbidden: '/sin-acceso',
   arrival: '/llegada',
   arrivalNewPatient: (options?: { ownerId?: string }) =>
     options?.ownerId ? `/llegada/nuevo?propietario=${encodeURIComponent(options.ownerId)}` : '/llegada/nuevo',
@@ -15,7 +16,19 @@ export const ROUTES = {
   /** Expediente; `visitId` = the consultation just started from the queue. */
   patientRecord: (patientId: string, options?: { visitId?: string }) =>
     `/pacientes/${encodeURIComponent(patientId)}${options?.visitId ? `?visita=${encodeURIComponent(options.visitId)}` : ''}`,
+  admin: {
+    users: '/administracion/usuarios',
+    newUser: '/administracion/usuarios/nuevo',
+    user: (id: string) => `/administracion/usuarios/${id}`,
+    auditLog: '/administracion/bitacora',
+  },
+  api: {
+    auth: '/api/auth',
+  },
 } as const
+
+/** Paths reachable without a session (prefix match). */
+export const PUBLIC_PATHS: readonly string[] = [ROUTES.login, ROUTES.api.auth]
 
 /** API routes (English: code, never shown to users). */
 export const API_ROUTES = {

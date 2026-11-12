@@ -3,14 +3,14 @@ import 'server-only'
 import { NextResponse, type NextRequest } from 'next/server'
 import { z } from 'zod'
 
-import { requireUser, type CurrentUser } from '@/lib/auth/current-user'
-import { can, type Permission } from '@/lib/auth/permissions'
+import { withPermission } from '@/lib/auth/authorize'
+import type { PermissionKey, SessionUser } from '@/lib/auth/types'
 import { DomainError, ERROR_CODE, ERROR_STATUS, type ApiErrorBody, type ErrorCode } from '@/lib/errors'
 
 const NO_STORE = { 'Cache-Control': 'no-store' }
 
 type Handler<TBody, TOut> = (ctx: {
-  user: CurrentUser
+  user: SessionUser
   body: TBody
   params: Record<string, string>
   request: NextRequest
@@ -20,7 +20,7 @@ type Handler<TBody, TOut> = (ctx: {
 type RouteContext = { params: Promise<Record<string, string | string[]>> }
 
 type RouteOptions<TBody, TOut> = {
-  permission: Permission
+  permission: PermissionKey
   /** Validates the JSON body; omit for GET. */
   body?: z.ZodType<TBody>
   status?: number
@@ -39,15 +39,16 @@ function isSameOrigin(request: NextRequest): boolean {
 }
 
 /**
- * Route Handler wrapper: auth → permission → origin check → body validation → handler.
- * Maps ZodError → 400 and DomainError → its status; anything else is re-thrown so
- * error monitoring sees it.
+ * JSON route handler for the arrival and queue API, built on the team's
+ * `withPermission` (docs/auth.md): 401 without a session and 403 without the
+ * permission come from there. On top of it: same-origin check for writes, Zod
+ * body validation, and the `{ error: { code } }` shape the screens map to
+ * Spanish. ZodError → 400, DomainError → its status; anything else is
+ * re-thrown so error monitoring sees it.
  */
 export function route<TBody = undefined, TOut = unknown>(options: RouteOptions<TBody, TOut>) {
-  return async (request: NextRequest, context?: RouteContext): Promise<NextResponse> => {
+  return withPermission(options.permission, async (request, context: RouteContext | undefined, user) => {
     try {
-      const user = await requireUser()
-      if (!can(user, options.permission)) return errorResponse(ERROR_CODE.FORBIDDEN)
       if (request.method !== 'GET' && !isSameOrigin(request)) return errorResponse(ERROR_CODE.FORBIDDEN)
 
       let body = undefined as TBody
@@ -73,5 +74,5 @@ export function route<TBody = undefined, TOut = unknown>(options: RouteOptions<T
       }
       throw error
     }
-  }
+  })
 }

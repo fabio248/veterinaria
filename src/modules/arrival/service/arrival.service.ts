@@ -4,7 +4,7 @@ import type { Prisma } from '@/generated/prisma/client'
 import { PatientSpecies } from '@/generated/prisma/enums'
 import { isUniqueViolation } from '@/lib/db-errors'
 import { DomainError, ERROR_CODE } from '@/lib/errors'
-import { prisma } from '@/lib/prisma'
+import { transaction } from '@/lib/prisma'
 import { normalizeText } from '@/lib/text/normalize'
 import { clinicToday } from '@/lib/time/clinic-date'
 import { AGE_UNIT, estimateBirthDate } from '@/modules/patients/age'
@@ -151,7 +151,7 @@ export const arrivalService = {
   /** «Agregar a la cola» for a patient already on file. */
   async registerArrival(raw: EnqueueRequest, actorId: string, now: Date = new Date()): Promise<ArrivalResult> {
     const input = enqueueRequestSchema.parse(raw)
-    return prisma.$transaction(async (tx) => {
+    return transaction(async (tx) => {
       const replay = await replayIfProcessed(tx, input.clientRequestId, input.patientId)
       if (replay) return { entry: toEntryView(replay), replayed: true }
 
@@ -184,7 +184,7 @@ export const arrivalService = {
   async registerNewPatient(raw: RegisterNewRequest, actorId: string, now: Date = new Date()): Promise<ArrivalResult> {
     const input = registerNewRequestSchema.parse(raw)
     const run = () =>
-      prisma.$transaction(async (tx) => {
+      transaction(async (tx) => {
         const replay = await replayIfProcessed(tx, input.clientRequestId)
         if (replay) return { entry: toEntryView(replay, { isNewPatient: true }), replayed: true }
 

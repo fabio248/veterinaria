@@ -1,4 +1,4 @@
-import type { ApiErrorBody, ErrorCode } from '@/lib/errors'
+import { ERROR_CODE, type ApiErrorBody, type ErrorCode } from '@/lib/errors'
 
 /** Requests give up after this long; cellular connections at the clinic can stall. */
 export const REQUEST_TIMEOUT_MS = 15_000
@@ -71,8 +71,13 @@ async function request<T>(method: string, path: string, body: unknown, options: 
   }
 
   if (!response.ok) {
-    const payload = (await response.json().catch(() => null)) as ApiErrorBody | null
-    throw new ApiRequestError(API_FAILURE.HTTP, response.status, payload?.error.code, payload?.error.details)
+    const payload = (await response.json().catch(() => null)) as ApiErrorBody | { error: string } | null
+    // withPermission (team auth) answers 401/403 with `{ error: "Unauthorized" }`, without a code.
+    const structured = payload && typeof payload.error === 'object' ? payload.error : null
+    const code =
+      structured?.code ??
+      (response.status === 401 ? ERROR_CODE.UNAUTHENTICATED : response.status === 403 ? ERROR_CODE.FORBIDDEN : undefined)
+    throw new ApiRequestError(API_FAILURE.HTTP, response.status, code, structured?.details)
   }
   return (await response.json()) as T
 }

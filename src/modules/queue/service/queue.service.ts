@@ -3,7 +3,7 @@ import 'server-only'
 import type { Prisma } from '@/generated/prisma/client'
 import { QueueCancelReason, QueueEventType, QueueStatus, VisitReason, VisitStatus } from '@/generated/prisma/enums'
 import { DomainError, ERROR_CODE } from '@/lib/errors'
-import { prisma } from '@/lib/prisma'
+import { prisma, transaction } from '@/lib/prisma'
 import { ROUTES } from '@/lib/routes'
 import { clinicToday, dateOnly } from '@/lib/time/clinic-date'
 import { maskPhone } from '@/modules/people/phone'
@@ -291,7 +291,7 @@ export const queueService = {
    * Run after responses (not on every poll's critical path); reads filter by today anyway.
    */
   closePastDays(now: Date = new Date()) {
-    return prisma.$transaction((tx) => queueRepository.closePastDays(tx, clinicToday(now)))
+    return transaction((tx) => queueRepository.closePastDays(tx, clinicToday(now)))
   },
 
   /** Everything the queue screen shows, grouped by status, in display order. */
@@ -342,7 +342,7 @@ export const queueService = {
     now: Date = new Date(),
   ): Promise<QueueActionResult> {
     const definition = ACTIONS[action]
-    return prisma.$transaction(async (tx) => {
+    return transaction(async (tx) => {
       const entry = await queueRepository.findById(tx, id)
       if (!entry) throw new DomainError(ERROR_CODE.NOT_FOUND)
       if (!definition.allowPastDay && !isToday(entry, now)) throw new DomainError(ERROR_CODE.NOT_TODAY)
@@ -378,7 +378,7 @@ export const queueService = {
    * user saw. Otherwise 409 with the new head — never substitute someone silently.
    */
   async callNext(expectedEntryId: string, actorId: string, now: Date = new Date()): Promise<QueueActionResult> {
-    return prisma.$transaction(async (tx) => {
+    return transaction(async (tx) => {
       const list = await lockedWaitingList(tx, now)
       // A resend after a lost response: this user already called the expected entry.
       const expected = list.find((entry) => entry.id === expectedEntryId)
@@ -412,7 +412,7 @@ export const queueService = {
     actorId: string,
     now: Date = new Date(),
   ): Promise<QueueActionResult> {
-    return prisma.$transaction(async (tx) => {
+    return transaction(async (tx) => {
       const list = await lockedWaitingList(tx, now)
       const entry = list.find((candidate) => candidate.id === id)
       if (!entry) throw new DomainError(ERROR_CODE.QUEUE_ORDER_CHANGED)
@@ -448,7 +448,7 @@ export const queueService = {
 
   /** «Marcar / Quitar emergencia». sortKey is untouched, so «Quitar» returns it to its arrival place. */
   async setEmergency(id: string, isEmergency: boolean, actorId: string, now: Date = new Date()) {
-    return prisma.$transaction(async (tx) => {
+    return transaction(async (tx) => {
       await queueRepository.lockClinicDay(tx, clinicToday(now))
       const entry = await queueRepository.findById(tx, id)
       if (!entry) throw new DomainError(ERROR_CODE.NOT_FOUND)

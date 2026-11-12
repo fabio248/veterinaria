@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 
 import { arrivalSearchCopy } from '@/i18n/es/arrival'
-import { requirePageUser } from '@/lib/auth/current-user'
+import { requirePagePermission } from '@/lib/auth/authorize'
 
 import { ArrivalSearch } from './_components/ArrivalSearch'
 
@@ -10,6 +10,6 @@ export const metadata: Metadata = {
 }
 
 export default async function ArrivalPage() {
-  await requirePageUser()
+  await requirePagePermission('queue:manage')
   return <ArrivalSearch />
 }

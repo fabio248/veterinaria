@@ -1,13 +1,13 @@
 import { AppShell } from '@/components/shell/AppShell'
-import { requirePageUser } from '@/lib/auth/current-user'
+import { requireUser } from '@/lib/auth/authorize'
 
 export default async function ClinicLayout({
   children,
 }: Readonly<{
   children: React.ReactNode
 }>) {
-  // Each page checks too; this keeps the shell itself from rendering for strangers.
-  await requirePageUser()
+  // Each page checks its own permission too (layouts don't re-run on navigation).
+  await requireUser()
 
   return <AppShell>{children}</AppShell>
 }

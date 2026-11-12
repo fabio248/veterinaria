@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 
-import { requirePageUser } from '@/lib/auth/current-user'
+import { requirePagePermission } from '@/lib/auth/authorize'
 import { attachCopy } from '@/i18n/es/arrival'
 import { maskPhone } from '@/modules/people/phone'
 import { patientService } from '@/modules/patients/service/patient.service'
@@ -18,7 +18,7 @@ function displayName(person: { firstNames: string; lastNames: string }) {
 }
 
 export default async function AttachPatientPage({ params }: PageProps<'/llegada/paciente/[pacienteId]'>) {
-  await requirePageUser()
+  await requirePagePermission('queue:manage')
   const { pacienteId } = await params
   const [summary, activeEntries] = await Promise.all([
     patientService.getArrivalSummary(pacienteId),
