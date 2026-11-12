@@ -10,4 +10,10 @@ export const shellCopy = {
   },
   menuLabel: 'Más opciones',
   themeLabel: 'Tema',
+  adminLabel: 'Administración',
+  admin: {
+    users: 'Usuarios',
+    auditLog: 'Bitácora',
+  },
+  logout: 'Cerrar sesión',
 } as const

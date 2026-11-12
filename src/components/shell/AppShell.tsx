@@ -4,12 +4,16 @@ import { shellCopy } from '@/i18n/es/shell'
 import { ROUTES } from '@/lib/routes'
 
 import styles from './app-shell.module.scss'
-import { ShellMenuButton, ShellMenuPanel } from './ShellMenu'
+import { ShellMenuButton, ShellMenuPanel, type ShellLink } from './ShellMenu'
 import { ShellNav } from './ShellNav'
 
 const MAIN_ID = 'contenido'
 
 type AppShellProps = {
+  /** The signed-in user, shown in the «⋯» menu. */
+  user: { name: string; roleName: string }
+  /** Administration pages this user may open (already filtered by permission). */
+  adminLinks: ShellLink[]
   children: React.ReactNode
 }
 
@@ -17,7 +21,7 @@ type AppShellProps = {
  * Mobile-first chrome: brand header + bottom tab bar on phones; from the tablet
  * breakpoint the tabs move into the header. One component tree, CSS-only adaptation.
  */
-export function AppShell({ children }: AppShellProps) {
+export function AppShell({ user, adminLinks, children }: AppShellProps) {
   return (
     <div className={styles['app-shell']}>
       <a href={`#${MAIN_ID}`} className={styles['app-shell__skip']} data-shell-chrome>
@@ -38,7 +42,7 @@ export function AppShell({ children }: AppShellProps) {
         <ShellMenuButton />
       </header>
 
-      <ShellMenuPanel />
+      <ShellMenuPanel user={user} adminLinks={adminLinks} />
 
       <main id={MAIN_ID} className={styles['app-shell__main']}>
         {children}

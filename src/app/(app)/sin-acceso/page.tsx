@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Sin acceso · Veterinaria" };
 /** Shown when a signed-in user opens a page they lack permission for. */
 export default function ForbiddenPage() {
   return (
-    <main className={styles.page}>
+    <div className={styles.page}>
       <section className={styles.card} aria-labelledby="forbidden-title">
         <h1 id="forbidden-title" className={styles.title}>
           Sin acceso
@@ -21,6 +21,6 @@ export default function ForbiddenPage() {
           Volver al inicio
         </Link>
       </section>
-    </main>
+    </div>
   );
 }

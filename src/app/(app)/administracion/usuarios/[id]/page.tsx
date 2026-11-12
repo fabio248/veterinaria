@@ -19,7 +19,7 @@ export default async function EditUserPage({ params }: PageProps<"/administracio
   if (!user) notFound();
 
   return (
-    <main className={styles.page}>
+    <div className={styles.page}>
       <Link href={ROUTES.admin.users} className={styles.back}>
         ← Usuarios
       </Link>
@@ -58,6 +58,6 @@ export default async function EditUserPage({ params }: PageProps<"/administracio
           action={setUserActive.bind(null, user.id, !user.active)}
         />
       </section>
-    </main>
+    </div>
   );
 }

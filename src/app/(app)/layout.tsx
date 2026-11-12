@@ -1,38 +1,23 @@
-import Link from "next/link";
-import { redirect } from "next/navigation";
-import { Can } from "@/components/Can/Can";
-import { logout } from "@/lib/auth/actions";
-import { getCurrentUser } from "@/lib/auth/session";
-import { ROUTES } from "@/lib/routes";
-import styles from "./layout.module.scss";
+import { AppShell } from '@/components/shell/AppShell'
+import { shellCopy } from '@/i18n/es/shell'
+import { can, requireUser } from '@/lib/auth/authorize'
+import { ROUTES } from '@/lib/routes'
 
-/** Every page in this group requires a valid session. */
-export default async function AppLayout({ children }: LayoutProps<"/">) {
-  const user = await getCurrentUser();
-  if (!user) redirect(ROUTES.login);
+/**
+ * Every page in this group requires a valid session. Each page still checks its own
+ * permission (layouts don't re-run on navigation; see docs/auth.md).
+ */
+export default async function AppLayout({ children }: LayoutProps<'/'>) {
+  const user = await requireUser()
+
+  const adminLinks = [
+    can(user, 'users:read') ? { href: ROUTES.admin.users, label: shellCopy.admin.users } : null,
+    can(user, 'audit:read') ? { href: ROUTES.admin.auditLog, label: shellCopy.admin.auditLog } : null,
+  ].filter((link) => link !== null)
 
   return (
-    <>
-      <header className={styles.header}>
-        <nav aria-label="Principal" className={styles.nav}>
-          <Link href={ROUTES.home}>Inicio</Link>
-          <Can permission="users:read">
-            <Link href={ROUTES.admin.users}>Usuarios</Link>
-          </Can>
-          <Can permission="audit:read">
-            <Link href={ROUTES.admin.auditLog}>Bitácora</Link>
-          </Can>
-        </nav>
-        <span className={styles.user}>
-          {user.name} <span className={styles.role}>· {user.role.name}</span>
-        </span>
-        <form action={logout}>
-          <button type="submit" className={styles.logout}>
-            Cerrar sesión
-          </button>
-        </form>
-      </header>
+    <AppShell user={{ name: user.name, roleName: user.role.name }} adminLinks={adminLinks}>
       {children}
-    </>
-  );
+    </AppShell>
+  )
 }
