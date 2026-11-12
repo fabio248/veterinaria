@@ -107,7 +107,8 @@ export const queueRepository = {
         SELECT id FROM clinic_days WHERE date < ${clinicDate}::date AND "closedAt" IS NULL FOR UPDATE
       ),
       upd AS (
-        UPDATE queue_entries q SET status = 'NO_SHOW', "closedAt" = now(), "noShowAuto" = true
+        UPDATE queue_entries q
+        SET status = 'NO_SHOW', "closedAt" = now(), "noShowAuto" = true, "updatedAt" = now(), "updatedById" = NULL
         FROM queue_entries old
         WHERE q.id = old.id AND q."clinicDayId" IN (SELECT id FROM past) AND q.status IN ('WAITING', 'CALLED')
         RETURNING q.id, old.status AS "fromStatus", q."closedAt"
@@ -116,7 +117,7 @@ export const queueRepository = {
         INSERT INTO audit_logs (id, action, "entityType", "entityId", changes)
         SELECT gen_random_uuid()::text, 'UPDATE', 'QueueEntry', upd.id, jsonb_build_object(
           'status', jsonb_build_object('from', upd."fromStatus", 'to', 'NO_SHOW'),
-          'closedAt', jsonb_build_object('from', NULL, 'to', to_jsonb(upd."closedAt")),
+          'closedAt', jsonb_build_object('from', NULL, 'to', to_char(upd."closedAt" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')),
           'noShowAuto', jsonb_build_object('from', false, 'to', true))
         FROM upd
       )
