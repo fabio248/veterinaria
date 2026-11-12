@@ -28,20 +28,20 @@ test('adds an existing patient to the queue and can undo it', async ({ page }) =
 })
 
 test('warns before queueing the same pet twice', async ({ page }) => {
-  const openCopito = async () => {
+  const openToby = async () => {
     await page.goto('/llegada')
-    await page.getByRole('searchbox').fill('copito')
-    await page.getByRole('main').getByRole('link', { name: /Copito/ }).first().click()
+    await page.getByRole('searchbox').fill('toby')
+    await page.getByRole('main').getByRole('link', { name: /Toby/ }).first().click()
     await expect(page.getByRole('heading', { name: 'Agregar a la cola' })).toBeVisible()
   }
-  const warning = page.getByText('Copito ya está en la cola')
+  const warning = page.getByText('Toby ya está en la cola')
 
-  // Don't depend on another test having queued him first (fresh database, parallel workers).
-  await openCopito()
+  // Toby is only used here: other tests queue and cancel Copito in parallel.
+  await openToby()
   if (!(await warning.isVisible())) {
     await page.getByRole('button', { name: /^Agregar/ }).click()
     await expect(page).toHaveURL(/\/llegada\/turno\//)
-    await openCopito()
+    await openToby()
   }
 
   await expect(warning).toBeVisible()
