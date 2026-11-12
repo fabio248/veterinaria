@@ -6,6 +6,18 @@ Scope: Flow 1 «Registrar llegada» and Flow 2 «Cola», up to the hand-off into
 [`flows-v1.md`](./flows-v1.md) (screens, copy, UI behaviour) > the drafts. Rationale for each change:
 [`review-tech.md`](./review-tech.md).
 
+> **Update 2026-11-12 (after merging `develop`'s auth and audit):** the code follows the team's
+> `docs/auth.md` and `docs/audit.md`, which override this file where they differ:
+> - Real sessions (Better Auth) replace the auth seam and `AUTH_DEV_STUB`. Routes check permissions:
+>   search `patients:read`; arrivals and queue `queue:manage`; patient create/edit/delete
+>   `patients:write`; releasing someone else's consultation needs the admin-only `queue:supervise`
+>   (was `QUEUE_MANAGE`).
+> - Every write goes through `runAudited` with the signed-in user as actor, and all `*ById` columns are
+>   foreign keys to `users`. `QueueEvent` / `queue_events` is dropped: queue history lives in the
+>   bitácora (`audit_logs`, entity `QueueEntry`). The end-of-day sweep logs its no-shows with no actor.
+> - Nothing is hard-deleted. «Devolver a la cola» after «Iniciar atención» sets the visit to
+>   `CANCELLED`; starting again reopens the same visit (one per queue entry).
+
 **Still valid from the drafts** (not repeated here):
 - Module layering and the isomorphic / `server-only` split ([architecture §2](./architecture.md)).
 - The `route()` wrapper, the error shape and `DomainError` (arch §3).
