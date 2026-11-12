@@ -16,7 +16,7 @@ const NO_HARD_DELETE_MODELS = new Set<string>([
   'Patient',
   'ClinicDay',
   'QueueEntry',
-  'QueueEvent',
+  'Visit',
   'Appointment',
   'MedicalRecord',
   'AuditLog',
@@ -64,9 +64,9 @@ if (process.env.NODE_ENV !== 'production') {
 }
 
 /**
- * Interactive transaction typed as the plain `Prisma.TransactionClient`, so modules
- * can type their repository functions without the extension's generated types
- * (same cast as `runAudited`). Writes that must reach the bitácora use `runAudited`.
+ * Interactive transaction typed as the plain `Prisma.TransactionClient`, for reads
+ * that need one connection (e.g. `SET LOCAL` before a search). Writes use
+ * `runAudited` (src/lib/audit) so they reach the bitácora.
  */
 export function transaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
   return prisma.$transaction((tx) => fn(tx as unknown as Prisma.TransactionClient))

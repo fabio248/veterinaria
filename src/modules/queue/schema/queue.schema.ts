@@ -16,7 +16,7 @@ export const QUEUE_ACTION = {
   /** «Devolver a la cola» after a call: CALLED → WAITING, same place. */
   RETURN: 'return',
   START: 'start',
-  /** Undo a mis-tapped «Iniciar atención»: IN_CONSULTATION → WAITING, empty visit removed. */
+  /** Undo a mis-tapped «Iniciar atención»: IN_CONSULTATION → WAITING, its visit cancelled. */
   RELEASE: 'release',
   FINISH: 'finish',
   NO_SHOW: 'no-show',

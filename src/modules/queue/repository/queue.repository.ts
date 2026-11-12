@@ -3,7 +3,7 @@ import 'server-only'
 import { randomUUID } from 'node:crypto'
 
 import type { Prisma } from '@/generated/prisma/client'
-import { QueueStatus } from '@/generated/prisma/enums'
+import { QueueStatus, VisitStatus } from '@/generated/prisma/enums'
 import { prisma } from '@/lib/prisma'
 
 import { ACTIVE_STATUSES } from '../constants'
@@ -11,9 +11,15 @@ import { ACTIVE_STATUSES } from '../constants'
 type Db = Prisma.TransactionClient | typeof prisma
 
 export const ENTRY_VIEW_INCLUDE = {
-  patient: { include: { owner: true, _count: { select: { visits: true, medicalRecords: true } } } },
+  patient: {
+    include: {
+      owner: true,
+      // Cancelled visits (put back in the queue) are not history and don't block «Eliminar paciente».
+      _count: { select: { visits: { where: { status: { not: VisitStatus.CANCELLED } } }, medicalRecords: true } },
+    },
+  },
   broughtBy: true,
-  visit: { select: { id: true } },
+  visit: { select: { id: true, status: true } },
 } satisfies Prisma.QueueEntryInclude
 
 export type EntryWithRelations = Prisma.QueueEntryGetPayload<{ include: typeof ENTRY_VIEW_INCLUDE }>
@@ -68,25 +74,6 @@ export const queueRepository = {
     return db.queueEntry.findUnique({ where: { id }, include: { ...ENTRY_VIEW_INCLUDE, clinicDay: true } })
   },
 
-  create(tx: Prisma.TransactionClient, data: Prisma.QueueEntryUncheckedCreateInput) {
-    return tx.queueEntry.create({ data, include: ENTRY_VIEW_INCLUDE })
-  },
-
-  addEvent(tx: Prisma.TransactionClient, data: Prisma.QueueEventUncheckedCreateInput) {
-    return tx.queueEvent.create({ data })
-  },
-
-  /** Compare-and-swap: only moves the entry if it is still in one of `from`. Returns rows changed. */
-  async transition(
-    tx: Prisma.TransactionClient,
-    id: string,
-    from: readonly QueueStatus[],
-    data: Prisma.QueueEntryUncheckedUpdateManyInput,
-  ) {
-    const result = await tx.queueEntry.updateMany({ where: { id, status: { in: [...from] } }, data })
-    return result.count
-  },
-
   /** Today's entries in display order: emergencies first, then stored order, then turn. */
   findDayEntries(db: Db, clinicDayId: string) {
     return db.queueEntry.findMany({
@@ -109,13 +96,10 @@ export const queueRepository = {
     })
   },
 
-  setSortKey(tx: Prisma.TransactionClient, id: string, sortKey: number) {
-    return tx.queueEntry.update({ where: { id }, data: { sortKey } })
-  },
-
   /**
    * Lazy end-of-day: past days' WAITING/CALLED entries become automatic no-shows.
-   * Idempotent; a no-op after the first run of the day.
+   * Idempotent; a no-op after the first run of the day. A system action: each
+   * entry gets a bitácora row with no actor, in the same statement.
    */
   async closePastDays(tx: Prisma.TransactionClient, clinicDate: string) {
     await tx.$executeRaw`
@@ -123,8 +107,18 @@ export const queueRepository = {
         SELECT id FROM clinic_days WHERE date < ${clinicDate}::date AND "closedAt" IS NULL FOR UPDATE
       ),
       upd AS (
-        UPDATE queue_entries SET status = 'NO_SHOW', "closedAt" = now(), "noShowAuto" = true
-        WHERE "clinicDayId" IN (SELECT id FROM past) AND status IN ('WAITING', 'CALLED')
+        UPDATE queue_entries q SET status = 'NO_SHOW', "closedAt" = now(), "noShowAuto" = true
+        FROM queue_entries old
+        WHERE q.id = old.id AND q."clinicDayId" IN (SELECT id FROM past) AND q.status IN ('WAITING', 'CALLED')
+        RETURNING q.id, old.status AS "fromStatus", q."closedAt"
+      ),
+      logged AS (
+        INSERT INTO audit_logs (id, action, "entityType", "entityId", changes)
+        SELECT gen_random_uuid()::text, 'UPDATE', 'QueueEntry', upd.id, jsonb_build_object(
+          'status', jsonb_build_object('from', upd."fromStatus", 'to', 'NO_SHOW'),
+          'closedAt', jsonb_build_object('from', NULL, 'to', to_jsonb(upd."closedAt")),
+          'noShowAuto', jsonb_build_object('from', false, 'to', true))
+        FROM upd
       )
       UPDATE clinic_days SET "closedAt" = now() WHERE id IN (SELECT id FROM past)`
   },

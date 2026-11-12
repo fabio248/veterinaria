@@ -1,18 +1,25 @@
 import 'server-only'
 
 import { type Prisma } from '@/generated/prisma/client'
-import { PatientSpecies, QueueCancelReason, QueueEventType, QueueStatus } from '@/generated/prisma/enums'
+import { PatientSpecies, QueueCancelReason, QueueStatus, VisitStatus } from '@/generated/prisma/enums'
+import { auditedCreate, auditedDeactivate, auditedReactivate, auditedUpdate, runAudited } from '@/lib/audit/audited'
+import type { AuditContext, AuditTx } from '@/lib/audit/types'
 import { isUniqueViolation } from '@/lib/db-errors'
 import { DomainError, ERROR_CODE } from '@/lib/errors'
-import { prisma, transaction } from '@/lib/prisma'
+import { prisma } from '@/lib/prisma'
 import { normalizeText, tidyText } from '@/lib/text/normalize'
 import { clinicToday, clinicYear, dateOnly } from '@/lib/time/clinic-date'
+
+import { queueEntryAudit } from '@/modules/queue/repository/queue-audit'
 
 import { autoFileNumber, canonicalFileNumber, isValidFileNumber } from '../file-number'
 import { fileNumberCounterRepository, patientRepository } from '../repository/patient.repository'
 import { createPatientSchema, type CreatePatientInput } from '../schema/patient.schema'
 
 type Db = Prisma.TransactionClient | typeof prisma
+
+/** Visits that count as history: a cancelled one was only put back in the queue. */
+export const LIVE_VISIT = { status: { not: VisitStatus.CANCELLED } } satisfies Prisma.VisitWhereInput
 
 /** Guards against a pathological run of hand-typed `YYYY-n` numbers. */
 const MAX_SKIPS = 50
@@ -48,12 +55,7 @@ export async function suggestFileNumber(db: Db = prisma, now: Date = new Date())
  * hand-typed number already on file; an auto number racing a hand-typed insert
  * surfaces as a P2002 the caller retries (see `patientService.create`).
  */
-export async function createPatient(
-  tx: Prisma.TransactionClient,
-  input: CreatePatientInput,
-  actorId: string,
-  now: Date = new Date(),
-) {
+export async function createPatient(tx: AuditTx, ctx: AuditContext, input: CreatePatientInput, now: Date = new Date()) {
   const parsed = createPatientSchema.parse(input)
 
   if (parsed.species === PatientSpecies.OTHER && !parsed.speciesOther) {
@@ -73,7 +75,7 @@ export async function createPatient(
 
   const name = tidyText(parsed.name)
   try {
-    return await patientRepository.create(tx, {
+    return await auditedCreate(tx, ctx, 'Patient', {
       fileNumber,
       name,
       nameNorm: normalizeText(name),
@@ -85,7 +87,6 @@ export async function createPatient(
       birthDateEstimated: parsed.birthDate ? parsed.birthDateEstimated : false,
       weightKg: parsed.weightKg ?? null,
       ownerId: parsed.ownerId,
-      createdById: actorId,
     })
   } catch (error) {
     // A concurrent hand-typed insert of the same string won the unique index.
@@ -116,15 +117,15 @@ export const patientService = {
    * reused) and also hides the owner if they only existed for this pet. Lock order
    * matches «Iniciar atención»: patient first.
    */
-  async deleteByMistake(id: string, actorId: string, now: Date = new Date()): Promise<DeleteResult> {
-    return transaction(async (tx) => {
+  async deleteByMistake(id: string, ctx: AuditContext, now: Date = new Date()): Promise<DeleteResult> {
+    return runAudited(async (tx) => {
       const locked = await tx.$queryRaw<{ id: string; ownerId: string }[]>`
         SELECT id, "ownerId" FROM patients WHERE id = ${id} AND "deletedAt" IS NULL FOR UPDATE`
       if (locked.length === 0) throw new DomainError(ERROR_CODE.NOT_FOUND)
       const { ownerId } = locked[0]
 
       // Sequential: a transaction is one connection.
-      const visits = await tx.visit.count({ where: { patientId: id } })
+      const visits = await tx.visit.count({ where: { patientId: id, ...LIVE_VISIT } })
       const records = await tx.medicalRecord.count({ where: { patientId: id } })
       if (visits + records > 0) throw new DomainError(ERROR_CODE.PATIENT_HAS_VISITS)
 
@@ -133,38 +134,34 @@ export const patientService = {
         select: { id: true },
       })
       for (const entry of active) {
-        await tx.queueEntry.update({
-          where: { id: entry.id },
-          data: { status: QueueStatus.CANCELLED, closedAt: now, cancelReason: QueueCancelReason.PATIENT_DELETED },
+        await queueEntryAudit.update(tx, ctx, entry.id, {
+          status: QueueStatus.CANCELLED,
+          closedAt: now,
+          cancelReason: QueueCancelReason.PATIENT_DELETED,
         })
-        await tx.queueEvent.create({ data: { entryId: entry.id, type: QueueEventType.CANCELLED, actorId } })
       }
 
-      await tx.patient.update({ where: { id }, data: { deletedAt: now, deletedById: actorId } })
+      await auditedDeactivate(tx, ctx, 'Patient', id)
 
-      // Same `now` on both rows: restore uses it to know the owner went with this pet.
       const otherPets = await tx.patient.count({ where: { ownerId, deletedAt: null } })
       const broughtOthers = await tx.queueEntry.count({ where: { broughtById: ownerId, patientId: { not: id } } })
       const ownerDeleted = otherPets === 0 && broughtOthers === 0
-      if (ownerDeleted) {
-        await tx.person.update({ where: { id: ownerId }, data: { deletedAt: now, updatedById: actorId } })
-      }
+      if (ownerDeleted) await auditedDeactivate(tx, ctx, 'Person', ownerId)
       return { patientId: id, ownerDeleted }
     })
   },
 
   /** Undo of `deleteByMistake`: only by whoever deleted it, on the same clinic day. */
-  async restore(id: string, actorId: string, now: Date = new Date()) {
-    return transaction(async (tx) => {
+  async restore(id: string, ctx: AuditContext, now: Date = new Date()) {
+    return runAudited(async (tx) => {
       const patient = await tx.patient.findUnique({ where: { id }, include: { owner: true } })
       if (!patient || patient.deletedAt === null) throw new DomainError(ERROR_CODE.NOT_FOUND)
-      if (patient.deletedById !== actorId) throw new DomainError(ERROR_CODE.FORBIDDEN)
+      if (patient.deletedById !== ctx.actor.id) throw new DomainError(ERROR_CODE.FORBIDDEN)
       if (clinicToday(patient.deletedAt) !== clinicToday(now)) throw new DomainError(ERROR_CODE.NOT_TODAY)
 
-      if (patient.owner.deletedAt?.getTime() === patient.deletedAt.getTime()) {
-        await tx.person.update({ where: { id: patient.ownerId }, data: { deletedAt: null, updatedById: actorId } })
-      }
-      await tx.patient.update({ where: { id }, data: { deletedAt: null, deletedById: null, updatedById: actorId } })
+      // Owners are only ever deleted together with their last pet, and a live pet needs a live owner.
+      if (patient.owner.deletedAt !== null) await auditedReactivate(tx, ctx, 'Person', patient.ownerId)
+      await auditedReactivate(tx, ctx, 'Patient', id)
 
       const cancelled = await tx.queueEntry.findMany({
         where: {
@@ -176,25 +173,25 @@ export const patientService = {
         select: { id: true },
       })
       for (const entry of cancelled) {
-        await tx.queueEntry.update({
-          where: { id: entry.id },
-          data: { status: QueueStatus.WAITING, closedAt: null, cancelReason: null },
+        await queueEntryAudit.update(tx, ctx, entry.id, {
+          status: QueueStatus.WAITING,
+          closedAt: null,
+          cancelReason: null,
         })
-        await tx.queueEvent.create({ data: { entryId: entry.id, type: QueueEventType.RESTORED, actorId } })
       }
       return { patientId: id }
     })
   },
 
   /** Edit the expediente number later (e.g. the paper number turns up). Same rules as at registration. */
-  async changeFileNumber(id: string, value: string, actorId: string) {
+  async changeFileNumber(id: string, value: string, ctx: AuditContext) {
     const fileNumber = canonicalFileNumber(value)
     if (!isValidFileNumber(fileNumber)) throw new DomainError(ERROR_CODE.FILE_NUMBER_INVALID)
     const patient = await prisma.patient.findFirst({ where: { id, deletedAt: null } })
     if (!patient) throw new DomainError(ERROR_CODE.NOT_FOUND)
     if (patient.fileNumber === fileNumber) return { id, fileNumber }
     try {
-      await prisma.patient.update({ where: { id }, data: { fileNumber, updatedById: actorId } })
+      await runAudited((tx) => auditedUpdate(tx, ctx, 'Patient', id, { fileNumber }))
     } catch (error) {
       if (isUniqueViolation(error, 'fileNumber')) throw new DomainError(ERROR_CODE.FILE_NUMBER_TAKEN, { fileNumber })
       throw error
@@ -235,7 +232,7 @@ export const patientService = {
             include: { queueEntry: { include: { broughtBy: true } } },
           })
         : null,
-      prisma.visit.count({ where: { patientId: id } }),
+      prisma.visit.count({ where: { patientId: id, ...LIVE_VISIT } }),
       prisma.queueEntry.findFirst({
         where: {
           patientId: id,
@@ -275,8 +272,8 @@ export const patientService = {
    * Standalone create in its own transaction. In auto mode a lost race against a
    * hand-typed number is retried once; the retry skips the taken number.
    */
-  async create(input: CreatePatientInput, actorId: string) {
-    const run = () => transaction((tx) => createPatient(tx, input, actorId))
+  async create(input: CreatePatientInput, ctx: AuditContext) {
+    const run = () => runAudited((tx) => createPatient(tx, ctx, input))
     try {
       return await run()
     } catch (error) {

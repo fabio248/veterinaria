@@ -6,5 +6,5 @@ import { queueService } from '@/modules/queue/service/queue.service'
 export const PATCH = route({
   permission: 'queue:manage',
   body: updateEntrySchema,
-  handler: ({ params, body, user }) => queueService.setEmergency(params.id, body.isEmergency, user.id),
+  handler: ({ params, body, user }) => queueService.setEmergency(params.id, body.isEmergency, { actor: user }),
 })

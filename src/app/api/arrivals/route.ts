@@ -6,5 +6,5 @@ import { arrivalService } from '@/modules/arrival/service/arrival.service'
 export const POST = route({
   permission: 'queue:manage',
   body: enqueueRequestSchema,
-  handler: ({ body, user }) => arrivalService.registerArrival(body, user.id),
+  handler: ({ body, user }) => arrivalService.registerArrival(body, { actor: user }),
 })

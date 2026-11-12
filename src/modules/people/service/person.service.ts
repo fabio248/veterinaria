@@ -1,6 +1,7 @@
 import 'server-only'
 
-import type { Prisma } from '@/generated/prisma/client'
+import { auditedCreate } from '@/lib/audit/audited'
+import type { AuditContext, AuditedCreateData, AuditTx } from '@/lib/audit/types'
 import { isUniqueViolation } from '@/lib/db-errors'
 import { DomainError, ERROR_CODE } from '@/lib/errors'
 import { prisma } from '@/lib/prisma'
@@ -11,10 +12,8 @@ import { canonicalPhone, maskPhone } from '../phone'
 import { personRepository } from '../repository/person.repository'
 import { createPersonSchema, type CreatePersonInput } from '../schema/person.schema'
 
-type Db = Prisma.TransactionClient | typeof prisma
-
 /** Canonical column values for a new person; throws DomainError on invalid DUI/phone. */
-export function toPersonData(input: CreatePersonInput, actorId: string): Prisma.PersonUncheckedCreateInput {
+export function toPersonData(input: CreatePersonInput): AuditedCreateData<'Person'> {
   const parsed = createPersonSchema.parse(input)
   const firstNames = tidyText(parsed.firstNames)
   const lastNames = tidyText(parsed.lastNames)
@@ -39,7 +38,6 @@ export function toPersonData(input: CreatePersonInput, actorId: string): Prisma.
     phone,
     email: parsed.email?.toLowerCase() ?? null,
     address: parsed.address ? tidyText(parsed.address) : null,
-    createdById: actorId,
   }
 }
 
@@ -60,15 +58,16 @@ export const personService = {
    * Creates a person. A DUI already on file is a hard conflict (`DUI_TAKEN` with the
    * existing person's id) so the caller can offer «Usar a …». Phone-based soft
    * duplicates are checked by `arrivalService.registerNewPatient` before calling this.
+   * Runs inside the caller's audited transaction.
    */
-  async create(input: CreatePersonInput, actorId: string, db: Db = prisma) {
-    const data = toPersonData(input, actorId)
+  async create(tx: AuditTx, ctx: AuditContext, input: CreatePersonInput) {
+    const data = toPersonData(input)
     if (data.dui) {
-      const existing = await personRepository.findByDui(db, data.dui)
+      const existing = await personRepository.findByDui(tx, data.dui)
       if (existing) throw new DomainError(ERROR_CODE.DUI_TAKEN, { personId: existing.id })
     }
     try {
-      return await personRepository.create(db, data)
+      return await auditedCreate(tx, ctx, 'Person', data)
     } catch (error) {
       if (isUniqueViolation(error, 'dui')) throw new DomainError(ERROR_CODE.DUI_TAKEN)
       throw error

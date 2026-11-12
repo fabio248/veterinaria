@@ -8,6 +8,8 @@
  * Skips itself when the database already has patients.
  */
 import { PatientSex, PatientSpecies } from '@/generated/prisma/enums'
+import { runAudited } from '@/lib/audit/audited'
+import type { AuditContext } from '@/lib/audit/types'
 import { prisma } from '@/lib/prisma'
 import { clinicToday, clinicYear } from '@/lib/time/clinic-date'
 import { personService } from '@/modules/people/service/person.service'
@@ -136,8 +138,8 @@ const OWNERS: OwnerSeed[] = [
   },
 ]
 
-/** Creates the demo people and patients as `actorId` (the seeded admin). */
-export async function seedDemoData(actorId: string) {
+/** Creates the demo people and patients as the seeded admin, through the bitácora like any other write. */
+export async function seedDemoData(ctx: AuditContext) {
   const existing = await prisma.patient.count()
   if (existing > 0) {
     console.log(`Demo data skipped: the database already has ${existing} patients`)
@@ -149,16 +151,15 @@ export async function seedDemoData(actorId: string) {
   // Paper numbers first, so the auto allocator meets `<year>-3` already taken.
   const ownersByIndex = await Promise.all(
     OWNERS.map((owner) =>
-      personService.create(
-        {
+      runAudited((tx) =>
+        personService.create(tx, ctx, {
           firstNames: owner.firstNames,
           lastNames: owner.lastNames,
           phone: owner.phone,
           dui: owner.dui,
           email: owner.email,
           address: owner.address,
-        },
-        actorId,
+        }),
       ),
     ),
   )
@@ -181,7 +182,7 @@ export async function seedDemoData(actorId: string) {
         weightKg: pet.weightKg,
         ownerId,
       },
-      actorId,
+      ctx,
     )
   }
 

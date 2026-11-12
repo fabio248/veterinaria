@@ -11,6 +11,6 @@ export const POST = route({
   handler: async ({ body, user }) => {
     // Registering also adds to today's queue.
     if (!can(user, 'queue:manage')) throw new DomainError(ERROR_CODE.FORBIDDEN)
-    return arrivalService.registerNewPatient(body, user.id)
+    return arrivalService.registerNewPatient(body, { actor: user })
   },
 })

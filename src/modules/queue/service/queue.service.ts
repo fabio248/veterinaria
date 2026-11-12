@@ -1,7 +1,9 @@
 import 'server-only'
 
 import type { Prisma } from '@/generated/prisma/client'
-import { QueueCancelReason, QueueEventType, QueueStatus, VisitReason, VisitStatus } from '@/generated/prisma/enums'
+import { QueueCancelReason, QueueStatus, VisitReason, VisitStatus } from '@/generated/prisma/enums'
+import { auditedCreate, auditedDeactivate, auditedReactivate, auditedUpdate, runAudited } from '@/lib/audit/audited'
+import type { AuditContext, AuditTx } from '@/lib/audit/types'
 import { DomainError, ERROR_CODE } from '@/lib/errors'
 import { prisma, transaction } from '@/lib/prisma'
 import { ROUTES } from '@/lib/routes'
@@ -9,6 +11,7 @@ import { clinicToday, dateOnly } from '@/lib/time/clinic-date'
 import { maskPhone } from '@/modules/people/phone'
 
 import { ACTIVE_STATUSES, WAITING_LIST_STATUSES } from '../constants'
+import { queueEntryAudit } from '../repository/queue-audit'
 import { queueRepository, type EntryWithRelations } from '../repository/queue.repository'
 import {
   MOVE_DIRECTION,
@@ -63,7 +66,8 @@ export function toEntryView(
     startedAt: iso(entry.startedAt),
     cancelReason: entry.cancelReason,
     noShowAuto: entry.noShowAuto,
-    visitId: entry.visit?.id ?? null,
+    // A cancelled visit was put back in the queue: nothing to open until it restarts.
+    visitId: entry.visit && entry.visit.status !== VisitStatus.CANCELLED ? entry.visit.id : null,
     timesToday: options.timesToday ?? 1,
     patient: {
       id: patient.id,
@@ -91,12 +95,7 @@ export function toEntryView(
  * Adds a patient to today's queue inside the caller's transaction. Lock order:
  * (advisory key, taken by the caller) → patient → clinic day.
  */
-export async function enqueueInTransaction(
-  tx: Prisma.TransactionClient,
-  input: EnqueueInput,
-  actorId: string,
-  now: Date = new Date(),
-) {
+export async function enqueueInTransaction(tx: AuditTx, ctx: AuditContext, input: EnqueueInput, now: Date = new Date()) {
   if (!(await queueRepository.lockLivePatient(tx, input.patientId))) {
     throw new DomainError(ERROR_CODE.PATIENT_DELETED)
   }
@@ -113,7 +112,7 @@ export async function enqueueInTransaction(
   const turnNumber = day.lastTurnNumber + 1
   await queueRepository.setLastTurnNumber(tx, day.id, turnNumber)
 
-  const entry = await queueRepository.create(tx, {
+  const created = await queueEntryAudit.create(tx, ctx, {
     clinicDayId: day.id,
     patientId: input.patientId,
     broughtById: input.broughtById,
@@ -123,14 +122,13 @@ export async function enqueueInTransaction(
     reasons: withEmergencyReason(input.reasons, input.isEmergency),
     note: input.note || null,
     clientRequestId: input.clientRequestId,
-    createdById: actorId,
   })
-  await queueRepository.addEvent(tx, { entryId: entry.id, type: QueueEventType.CREATED, actorId })
-  return entry
+  return (await queueRepository.findById(tx, created.id))!
 }
 
 type ActionContext = {
-  tx: Prisma.TransactionClient
+  tx: AuditTx
+  audit: AuditContext
   entry: EntryWithRelations
   actorId: string
   now: Date
@@ -141,7 +139,6 @@ type ActionContext = {
 type ActionDefinition = {
   from: readonly QueueStatus[]
   to: QueueStatus
-  event: QueueEventType
   data: (ctx: ActionContext) => Prisma.QueueEntryUncheckedUpdateManyInput
   /** Allowed on an earlier day's entry (finishing a consultation left open overnight). */
   allowPastDay?: boolean
@@ -159,20 +156,17 @@ const ACTIONS: Record<QueueAction, ActionDefinition> = {
   [QUEUE_ACTION.CALL]: {
     from: [WAITING],
     to: CALLED,
-    event: QueueEventType.CALLED,
     data: ({ now, actorId }) => ({ calledAt: now, calledById: actorId }),
     ownerOf: (entry) => entry.calledById,
   },
   [QUEUE_ACTION.RETURN]: {
     from: [CALLED],
     to: WAITING,
-    event: QueueEventType.RETURNED,
     data: () => ({ calledAt: null, calledById: null }),
   },
   [QUEUE_ACTION.START]: {
     from: [WAITING, CALLED],
     to: IN_CONSULTATION,
-    event: QueueEventType.STARTED,
     data: ({ now, actorId }) => ({ startedAt: now, startedById: actorId }),
     ownerOf: (entry) => entry.startedById,
     // Share-lock the patient: a concurrent «registered by mistake» delete can't slip in.
@@ -181,14 +175,16 @@ const ACTIONS: Record<QueueAction, ActionDefinition> = {
         throw new DomainError(ERROR_CODE.PATIENT_DELETED)
       }
     },
-    after: async ({ tx, entry, actorId }) => {
-      await tx.visit.create({ data: { patientId: entry.patientId, queueEntryId: entry.id, createdById: actorId } })
+    // One visit per entry: starting again after «Devolver a la cola» reopens the cancelled one.
+    after: async ({ tx, audit, entry }) => {
+      const existing = await tx.visit.findUnique({ where: { queueEntryId: entry.id } })
+      if (existing) await auditedReactivate(tx, audit, 'Visit', existing.id)
+      else await auditedCreate(tx, audit, 'Visit', { patientId: entry.patientId, queueEntryId: entry.id })
     },
   },
   [QUEUE_ACTION.RELEASE]: {
     from: [IN_CONSULTATION],
     to: WAITING,
-    event: QueueEventType.RELEASED,
     data: () => ({ startedAt: null, startedById: null, calledAt: null, calledById: null }),
     // Only whoever started it (or a manager) may undo someone's consultation.
     before: async ({ entry, actorId, canManage }) => {
@@ -197,43 +193,40 @@ const ACTIONS: Record<QueueAction, ActionDefinition> = {
       }
     },
     // The visit is still the empty hand-off stub; the consultation team adds a guard once it holds notes.
-    after: async ({ tx, entry }) => {
-      await tx.visit.deleteMany({ where: { queueEntryId: entry.id } })
+    after: async ({ tx, audit, entry }) => {
+      const visit = await tx.visit.findUnique({ where: { queueEntryId: entry.id } })
+      if (visit) await auditedDeactivate(tx, audit, 'Visit', visit.id)
     },
   },
   [QUEUE_ACTION.FINISH]: {
     from: [IN_CONSULTATION],
     to: DONE,
-    event: QueueEventType.FINISHED,
     data: ({ now }) => ({ closedAt: now }),
     allowPastDay: true,
-    after: async ({ tx, entry }) => {
-      await tx.visit.updateMany({ where: { queueEntryId: entry.id }, data: { status: VisitStatus.COMPLETED } })
+    after: async ({ tx, audit, entry }) => {
+      const visit = await tx.visit.findUnique({ where: { queueEntryId: entry.id } })
+      if (visit) await auditedUpdate(tx, audit, 'Visit', visit.id, { status: VisitStatus.COMPLETED })
     },
   },
   [QUEUE_ACTION.NO_SHOW]: {
     from: [WAITING, CALLED],
     to: NO_SHOW,
-    event: QueueEventType.NO_SHOW,
     data: ({ now }) => ({ closedAt: now, noShowAuto: false }),
   },
   [QUEUE_ACTION.REINSTATE]: {
     from: [NO_SHOW],
     to: WAITING,
-    event: QueueEventType.REINSTATED,
     // sortKey and the emergency flag are untouched: it returns to its original place.
     data: () => ({ closedAt: null, noShowAuto: false, calledAt: null, calledById: null }),
   },
   [QUEUE_ACTION.CANCEL]: {
     from: [WAITING, CALLED],
     to: CANCELLED,
-    event: QueueEventType.CANCELLED,
     data: ({ now }) => ({ closedAt: now }),
   },
   [QUEUE_ACTION.RESTORE]: {
     from: [CANCELLED],
     to: WAITING,
-    event: QueueEventType.RESTORED,
     data: () => ({ closedAt: null, cancelReason: null }),
   },
 }
@@ -251,7 +244,7 @@ function resultFor(entry: EntryWithRelations, action: QueueAction): QueueActionR
 }
 
 /** Day-locked list of today's WAITING + CALLED entries in display order. */
-async function lockedWaitingList(tx: Prisma.TransactionClient, now: Date) {
+async function lockedWaitingList(tx: AuditTx, now: Date) {
   const day = await queueRepository.lockClinicDay(tx, clinicToday(now))
   const entries = await queueRepository.findDayEntries(tx, day.id)
   return entries.filter((entry) => WAITING_LIST_STATUSES.includes(entry.status))
@@ -291,6 +284,7 @@ export const queueService = {
    * Run after responses (not on every poll's critical path); reads filter by today anyway.
    */
   closePastDays(now: Date = new Date()) {
+    // System action with no actor: the sweep writes its own bitácora rows.
     return transaction((tx) => queueRepository.closePastDays(tx, clinicToday(now)))
   },
 
@@ -337,17 +331,18 @@ export const queueService = {
   async act(
     id: string,
     action: QueueAction,
-    actorId: string,
+    audit: AuditContext,
     options: { cancelReason?: QueueCancelReason; canManage?: boolean } = {},
     now: Date = new Date(),
   ): Promise<QueueActionResult> {
     const definition = ACTIONS[action]
-    return transaction(async (tx) => {
+    const actorId = audit.actor.id
+    return runAudited(async (tx) => {
       const entry = await queueRepository.findById(tx, id)
       if (!entry) throw new DomainError(ERROR_CODE.NOT_FOUND)
       if (!definition.allowPastDay && !isToday(entry, now)) throw new DomainError(ERROR_CODE.NOT_TODAY)
 
-      const ctx: ActionContext = { tx, entry, actorId, now, canManage: options.canManage ?? false }
+      const ctx: ActionContext = { tx, audit, entry, actorId, now, canManage: options.canManage ?? false }
       await definition.before?.(ctx)
       // Status changes that affect the order (restore, reinstate…) serialize on the day lock.
       if (isToday(entry, now)) await queueRepository.lockClinicDay(tx, clinicToday(now))
@@ -356,7 +351,7 @@ export const queueService = {
       if (action === QUEUE_ACTION.CANCEL) {
         data.cancelReason = options.cancelReason ?? QueueCancelReason.REGISTERED_BY_MISTAKE
       }
-      const changed = await queueRepository.transition(tx, id, definition.from, { status: definition.to, ...data })
+      const changed = await queueEntryAudit.transition(tx, audit, id, definition.from, { status: definition.to, ...data })
       if (changed === 0) {
         const current = (await queueRepository.findById(tx, id))!
         if (current.status === definition.to) {
@@ -368,7 +363,6 @@ export const queueService = {
       }
 
       await definition.after?.(ctx)
-      await queueRepository.addEvent(tx, { entryId: id, type: definition.event, actorId })
       return resultFor((await queueRepository.findById(tx, id))!, action)
     })
   },
@@ -377,8 +371,9 @@ export const queueService = {
    * «Llamar siguiente»: calls the first WAITING entry, but only if it is the one the
    * user saw. Otherwise 409 with the new head — never substitute someone silently.
    */
-  async callNext(expectedEntryId: string, actorId: string, now: Date = new Date()): Promise<QueueActionResult> {
-    return transaction(async (tx) => {
+  async callNext(expectedEntryId: string, audit: AuditContext, now: Date = new Date()): Promise<QueueActionResult> {
+    const actorId = audit.actor.id
+    return runAudited(async (tx) => {
       const list = await lockedWaitingList(tx, now)
       // A resend after a lost response: this user already called the expected entry.
       const expected = list.find((entry) => entry.id === expectedEntryId)
@@ -389,14 +384,13 @@ export const queueService = {
       if (head.id !== expectedEntryId) {
         throw new DomainError(ERROR_CODE.QUEUE_HEAD_CHANGED, { head: toEntryView(head) })
       }
-      const changed = await queueRepository.transition(tx, head.id, [WAITING], {
+      const changed = await queueEntryAudit.transition(tx, audit, head.id, [WAITING], {
         status: CALLED,
         calledAt: now,
         calledById: actorId,
       })
       // Impossible under the day lock; fail loudly rather than report a call that didn't happen.
       if (changed !== 1) throw new Error(`call-next: expected 1 row, changed ${changed}`)
-      await queueRepository.addEvent(tx, { entryId: head.id, type: QueueEventType.CALLED, actorId })
       return { entry: toEntryView((await queueRepository.findById(tx, head.id))!) }
     })
   },
@@ -409,10 +403,10 @@ export const queueService = {
     id: string,
     direction: MoveDirection,
     expectedNeighborId: string | undefined,
-    actorId: string,
+    audit: AuditContext,
     now: Date = new Date(),
   ): Promise<QueueActionResult> {
-    return transaction(async (tx) => {
+    return runAudited(async (tx) => {
       const list = await lockedWaitingList(tx, now)
       const entry = list.find((candidate) => candidate.id === id)
       if (!entry) throw new DomainError(ERROR_CODE.QUEUE_ORDER_CHANGED)
@@ -420,8 +414,7 @@ export const queueService = {
       const index = group.findIndex((candidate) => candidate.id === id)
 
       if (direction === MOVE_DIRECTION.TOP) {
-        if (index > 0) await queueRepository.setSortKey(tx, id, group[0].sortKey - 1)
-        await queueRepository.addEvent(tx, { entryId: id, type: QueueEventType.MOVED_TOP, actorId })
+        if (index > 0) await queueEntryAudit.update(tx, audit, id, { sortKey: group[0].sortKey - 1 })
       } else {
         const neighbor = group[direction === MOVE_DIRECTION.UP ? index - 1 : index + 1]
         if (!neighbor || (expectedNeighborId !== undefined && neighbor.id !== expectedNeighborId)) {
@@ -434,21 +427,16 @@ export const queueService = {
               ? [neighbor.sortKey - 1, neighbor.sortKey]
               : [neighbor.sortKey + 1, neighbor.sortKey]
             : [neighbor.sortKey, entry.sortKey]
-        await queueRepository.setSortKey(tx, id, mine)
-        await queueRepository.setSortKey(tx, neighbor.id, theirs)
-        await queueRepository.addEvent(tx, {
-          entryId: id,
-          type: direction === MOVE_DIRECTION.UP ? QueueEventType.MOVED_UP : QueueEventType.MOVED_DOWN,
-          actorId,
-        })
+        await queueEntryAudit.update(tx, audit, id, { sortKey: mine })
+        await queueEntryAudit.update(tx, audit, neighbor.id, { sortKey: theirs })
       }
       return { entry: toEntryView((await queueRepository.findById(tx, id))!) }
     })
   },
 
   /** «Marcar / Quitar emergencia». sortKey is untouched, so «Quitar» returns it to its arrival place. */
-  async setEmergency(id: string, isEmergency: boolean, actorId: string, now: Date = new Date()) {
-    return transaction(async (tx) => {
+  async setEmergency(id: string, isEmergency: boolean, audit: AuditContext, now: Date = new Date()) {
+    return runAudited(async (tx) => {
       await queueRepository.lockClinicDay(tx, clinicToday(now))
       const entry = await queueRepository.findById(tx, id)
       if (!entry) throw new DomainError(ERROR_CODE.NOT_FOUND)
@@ -457,14 +445,9 @@ export const queueService = {
         throw new DomainError(ERROR_CODE.INVALID_TRANSITION, { status: entry.status })
       }
       if (entry.isEmergency !== isEmergency) {
-        await tx.queueEntry.update({
-          where: { id },
-          data: { isEmergency, reasons: withEmergencyReason(entry.reasons, isEmergency) },
-        })
-        await queueRepository.addEvent(tx, {
-          entryId: id,
-          type: isEmergency ? QueueEventType.EMERGENCY_ON : QueueEventType.EMERGENCY_OFF,
-          actorId,
+        await queueEntryAudit.update(tx, audit, id, {
+          isEmergency,
+          reasons: withEmergencyReason(entry.reasons, isEmergency),
         })
       }
       return { entry: toEntryView((await queueRepository.findById(tx, id))!) }

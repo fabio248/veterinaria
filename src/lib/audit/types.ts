@@ -1,4 +1,4 @@
-import type { AuditAction, Prisma, User } from "@/generated/prisma/client";
+import type { AuditAction, Patient, Person, Prisma, User, Visit } from "@/generated/prisma/client";
 import type { SessionUser } from "@/lib/auth/types";
 
 export type { AuditAction };
@@ -35,6 +35,21 @@ export type AuditedModels = {
     record: User;
     create: Omit<Prisma.UserUncheckedCreateInput, AuditManagedField>;
     update: Omit<Prisma.UserUncheckedUpdateInput, AuditManagedField>;
+  };
+  Person: {
+    record: Person;
+    create: Omit<Prisma.PersonUncheckedCreateInput, AuditManagedField>;
+    update: Omit<Prisma.PersonUncheckedUpdateInput, AuditManagedField>;
+  };
+  Patient: {
+    record: Patient;
+    create: Omit<Prisma.PatientUncheckedCreateInput, AuditManagedField>;
+    update: Omit<Prisma.PatientUncheckedUpdateInput, AuditManagedField>;
+  };
+  Visit: {
+    record: Visit;
+    create: Omit<Prisma.VisitUncheckedCreateInput, AuditManagedField>;
+    update: Omit<Prisma.VisitUncheckedUpdateInput, AuditManagedField>;
   };
 };
 

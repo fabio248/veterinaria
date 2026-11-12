@@ -1,8 +1,6 @@
 // Schema for the arrival + queue flows. Spec:
 // agent-os/specs/2026-11-10-arrival-and-queue/tech-v1.md §1 (plan.md §8 trims the patient columns:
 // clinical extras such as color or temperament belong to the dynamic expediente).
-//
-// Audit `*ById` columns are plain strings until the auth workstream adds the User model.
 
 generator client {
   provider = "prisma-client"
@@ -97,6 +95,18 @@ model User {
   accounts  Account[]
   auditLogs AuditLog[]
 
+  peopleCreated       Person[]     @relation("PersonCreatedBy")
+  peopleUpdated       Person[]     @relation("PersonUpdatedBy")
+  patientsCreated     Patient[]    @relation("PatientCreatedBy")
+  patientsUpdated     Patient[]    @relation("PatientUpdatedBy")
+  patientsDeleted     Patient[]    @relation("PatientDeletedBy")
+  queueEntriesCreated QueueEntry[] @relation("QueueEntryCreatedBy")
+  queueEntriesUpdated QueueEntry[] @relation("QueueEntryUpdatedBy")
+  queueEntriesCalled  QueueEntry[] @relation("QueueEntryCalledBy")
+  queueEntriesStarted QueueEntry[] @relation("QueueEntryStartedBy")
+  visitsCreated       Visit[]      @relation("VisitCreatedBy")
+  visitsUpdated       Visit[]      @relation("VisitUpdatedBy")
+
   @@index([roleId])
   @@map("users")
 }
@@ -178,7 +188,9 @@ model Person {
   updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
   deletedAt   DateTime? @db.Timestamptz(3)
   createdById String
+  createdBy   User      @relation("PersonCreatedBy", fields: [createdById], references: [id])
   updatedById String?
+  updatedBy   User?     @relation("PersonUpdatedBy", fields: [updatedById], references: [id])
 
   ownedPatients  Patient[]    @relation("PatientOwner")
   broughtEntries QueueEntry[] @relation("QueueEntryBroughtBy")
@@ -224,8 +236,12 @@ model Patient {
   updatedAt          DateTime       @updatedAt @db.Timestamptz(3)
   deletedAt          DateTime?      @db.Timestamptz(3)
   createdById        String
+  createdBy          User           @relation("PatientCreatedBy", fields: [createdById], references: [id])
   updatedById        String?
+  updatedBy          User?          @relation("PatientUpdatedBy", fields: [updatedById], references: [id])
+  /// Who used «Eliminar paciente»; only they may undo it (same day).
   deletedById        String?
+  deletedBy          User?          @relation("PatientDeletedBy", fields: [deletedById], references: [id])
 
   queueEntries   QueueEntry[]
   visits         Visit[]
@@ -305,8 +321,10 @@ model QueueEntry {
   arrivedAt       DateTime           @default(now()) @db.Timestamptz(3)
   calledAt        DateTime?          @db.Timestamptz(3)
   calledById      String?
+  calledBy        User?              @relation("QueueEntryCalledBy", fields: [calledById], references: [id])
   startedAt       DateTime?          @db.Timestamptz(3)
   startedById     String?
+  startedBy       User?              @relation("QueueEntryStartedBy", fields: [startedById], references: [id])
   /// DONE / NO_SHOW / CANCELLED time.
   closedAt        DateTime?          @db.Timestamptz(3)
   noShowAuto      Boolean            @default(false)
@@ -314,9 +332,11 @@ model QueueEntry {
   /// Idempotency key: one per user intent, reused on every retry.
   clientRequestId String?            @unique
   createdById     String
+  createdBy       User               @relation("QueueEntryCreatedBy", fields: [createdById], references: [id])
+  updatedById     String?
+  updatedBy       User?              @relation("QueueEntryUpdatedBy", fields: [updatedById], references: [id])
   updatedAt       DateTime           @updatedAt @db.Timestamptz(3)
   visit           Visit?
-  events          QueueEvent[]
 
   @@unique([clinicDayId, turnNumber])
   @@index([clinicDayId, status])
@@ -325,51 +345,18 @@ model QueueEntry {
   @@map("queue_entries")
 }
 
-enum QueueEventType {
-  CREATED
-  CALLED
-  /// «Devolver a la cola» after a call (CALLED → WAITING).
-  RETURNED
-  STARTED
-  /// A started consultation put back in the queue (IN_CONSULTATION → WAITING).
-  RELEASED
-  FINISHED
-  NO_SHOW
-  REINSTATED
-  CANCELLED
-  RESTORED
-  MOVED_UP
-  MOVED_DOWN
-  MOVED_TOP
-  EMERGENCY_ON
-  EMERGENCY_OFF
-  EDITED
-}
-
-/// Append-only queue history shown in the UI («Subida por Ana R., 9:40»). One insert per mutation.
-model QueueEvent {
-  id      String         @id @default(uuid())
-  entryId String
-  entry   QueueEntry     @relation(fields: [entryId], references: [id], onDelete: Cascade)
-  type    QueueEventType
-  /// null = system (end-of-day sweep).
-  actorId String?
-  at      DateTime       @default(now()) @db.Timestamptz(3)
-
-  @@index([entryId, at])
-  @@map("queue_events")
-}
-
 /// Lifecycle of a consultation. The consultation workstream may add states (agree with them).
 enum VisitStatus {
   /// Created by «Iniciar atención».
   IN_PROGRESS
   /// Set by «Marcar como atendido».
   COMPLETED
+  /// Put back in the queue before it was finished; «Iniciar atención» reopens it.
+  CANCELLED
 }
 
 /// Minimal hand-off target; the consultation workstream adds the clinical fields.
-/// Hard-deleted when an empty visit is released back to the queue.
+/// One per queue entry, never deleted: releasing it back to the queue cancels it.
 model Visit {
   id           String      @id @default(uuid())
   status       VisitStatus @default(IN_PROGRESS)
@@ -378,7 +365,11 @@ model Visit {
   queueEntryId String      @unique
   queueEntry   QueueEntry  @relation(fields: [queueEntryId], references: [id], onDelete: Restrict)
   createdAt    DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime    @updatedAt @db.Timestamptz(3)
   createdById  String
+  createdBy    User        @relation("VisitCreatedBy", fields: [createdById], references: [id])
+  updatedById  String?
+  updatedBy    User?       @relation("VisitUpdatedBy", fields: [updatedById], references: [id])
 
   @@index([patientId, createdAt(sort: Desc)])
   @@map("visits")

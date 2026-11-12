@@ -2,9 +2,10 @@ import 'server-only'
 
 import type { Prisma } from '@/generated/prisma/client'
 import { PatientSpecies } from '@/generated/prisma/enums'
+import { runAudited } from '@/lib/audit/audited'
+import type { AuditContext, AuditTx } from '@/lib/audit/types'
 import { isUniqueViolation } from '@/lib/db-errors'
 import { DomainError, ERROR_CODE } from '@/lib/errors'
-import { transaction } from '@/lib/prisma'
 import { normalizeText } from '@/lib/text/normalize'
 import { clinicToday } from '@/lib/time/clinic-date'
 import { AGE_UNIT, estimateBirthDate } from '@/modules/patients/age'
@@ -106,10 +107,10 @@ async function patientCandidates(
 }
 
 async function resolveBroughtBy(
-  tx: Prisma.TransactionClient,
+  tx: AuditTx,
+  ctx: AuditContext,
   broughtBy: BroughtByInput,
   ownerId: string,
-  actorId: string,
 ): Promise<string> {
   if (!broughtBy) return ownerId
   if ('personId' in broughtBy) {
@@ -117,7 +118,7 @@ async function resolveBroughtBy(
     if (!person) throw new DomainError(ERROR_CODE.NOT_FOUND, { field: 'broughtBy' })
     return person.id
   }
-  const person = await personService.create(broughtBy.newPerson, actorId, tx)
+  const person = await personService.create(tx, ctx, broughtBy.newPerson)
   return person.id
 }
 
@@ -149,9 +150,9 @@ async function replayIfProcessed(tx: Prisma.TransactionClient, clientRequestId: 
 
 export const arrivalService = {
   /** «Agregar a la cola» for a patient already on file. */
-  async registerArrival(raw: EnqueueRequest, actorId: string, now: Date = new Date()): Promise<ArrivalResult> {
+  async registerArrival(raw: EnqueueRequest, ctx: AuditContext, now: Date = new Date()): Promise<ArrivalResult> {
     const input = enqueueRequestSchema.parse(raw)
-    return transaction(async (tx) => {
+    return runAudited(async (tx) => {
       const replay = await replayIfProcessed(tx, input.clientRequestId, input.patientId)
       if (replay) return { entry: toEntryView(replay), replayed: true }
 
@@ -160,16 +161,16 @@ export const arrivalService = {
 
       const entry = await enqueueInTransaction(
         tx,
+        ctx,
         {
           patientId: patient.id,
-          broughtById: await resolveBroughtBy(tx, input.broughtBy, patient.ownerId, actorId),
+          broughtById: await resolveBroughtBy(tx, ctx, input.broughtBy, patient.ownerId),
           clientRequestId: input.clientRequestId,
           reasons: input.reasons,
           note: input.note,
           isEmergency: input.isEmergency,
           allowDuplicate: input.allowDuplicate,
         },
-        actorId,
         now,
       )
       return { entry: toEntryView(entry), replayed: false }
@@ -181,10 +182,10 @@ export const arrivalService = {
    * entry in one transaction. An auto file number that loses a race against a hand-typed
    * one is retried once; the retry skips the taken number.
    */
-  async registerNewPatient(raw: RegisterNewRequest, actorId: string, now: Date = new Date()): Promise<ArrivalResult> {
+  async registerNewPatient(raw: RegisterNewRequest, ctx: AuditContext, now: Date = new Date()): Promise<ArrivalResult> {
     const input = registerNewRequestSchema.parse(raw)
     const run = () =>
-      transaction(async (tx) => {
+      runAudited(async (tx) => {
         const replay = await replayIfProcessed(tx, input.clientRequestId)
         if (replay) return { entry: toEntryView(replay, { isNewPatient: true }), replayed: true }
 
@@ -217,29 +218,29 @@ export const arrivalService = {
           if (!owner) throw new DomainError(ERROR_CODE.NOT_FOUND, { field: 'owner' })
           ownerId = owner.id
         } else {
-          ownerId = (await personService.create(input.owner.newPerson, actorId, tx)).id
+          ownerId = (await personService.create(tx, ctx, input.owner.newPerson)).id
         }
 
         const { birth, ...patientFields } = input.patient
         const patient = await createPatient(
           tx,
+          ctx,
           { ...patientFields, ...toBirthDate(birth, clinicToday(now)), ownerId },
-          actorId,
           now,
         )
 
         const entry = await enqueueInTransaction(
           tx,
+          ctx,
           {
             patientId: patient.id,
-            broughtById: await resolveBroughtBy(tx, input.broughtBy, ownerId, actorId),
+            broughtById: await resolveBroughtBy(tx, ctx, input.broughtBy, ownerId),
             clientRequestId: input.clientRequestId,
             reasons: input.reasons,
             note: input.note,
             isEmergency: input.isEmergency,
             allowDuplicate: true,
           },
-          actorId,
           now,
         )
         return { entry: toEntryView(entry, { isNewPatient: true }), replayed: false }

@@ -6,5 +6,5 @@ import { queueService } from '@/modules/queue/service/queue.service'
 export const POST = route({
   permission: 'queue:manage',
   body: moveEntrySchema,
-  handler: ({ params, body, user }) => queueService.move(params.id, body.direction, body.expectedNeighborId, user.id),
+  handler: ({ params, body, user }) => queueService.move(params.id, body.direction, body.expectedNeighborId, { actor: user }),
 })

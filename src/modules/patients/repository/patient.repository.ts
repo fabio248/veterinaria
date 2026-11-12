@@ -5,11 +5,8 @@ import { prisma } from '@/lib/prisma'
 
 type Db = Prisma.TransactionClient | typeof prisma
 
+/** Reads only: patient writes go through the audited helpers (src/lib/audit). */
 export const patientRepository = {
-  create(db: Db, data: Prisma.PatientUncheckedCreateInput) {
-    return db.patient.create({ data })
-  },
-
   /** Includes soft-deleted patients: their numbers are retired, never reused. */
   async fileNumberExists(db: Db, canonical: string): Promise<boolean> {
     const found = await db.patient.findUnique({ where: { fileNumber: canonical }, select: { id: true } })

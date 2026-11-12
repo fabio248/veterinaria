@@ -9,5 +9,5 @@ const bodySchema = z.object({ fileNumber: z.string().max(40) })
 export const PATCH = route({
   permission: 'patients:write',
   body: bodySchema,
-  handler: ({ params, body, user }) => patientService.changeFileNumber(params.id, body.fileNumber, user.id),
+  handler: ({ params, body, user }) => patientService.changeFileNumber(params.id, body.fileNumber, { actor: user }),
 })

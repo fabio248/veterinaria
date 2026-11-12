@@ -11,7 +11,7 @@ export const POST = route({
   permission: 'queue:manage',
   body: queueActionBodySchema,
   handler: ({ params, body, user }) =>
-    queueService.act(params.id, queueActionSchema.parse(params.action), user.id, {
+    queueService.act(params.id, queueActionSchema.parse(params.action), { actor: user }, {
       cancelReason: body.reason,
       canManage: can(user, 'queue:supervise'),
     }),

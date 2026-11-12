@@ -27,8 +27,8 @@ type ModelDelegate = {
 type ModelConfig = {
   delegate: (tx: Prisma.TransactionClient) => ModelDelegate;
   /** Fields written to deactivate / reactivate (we never hard-delete). */
-  deactivated: () => Record<string, unknown>;
-  reactivated: () => Record<string, unknown>;
+  deactivated: (ctx: AuditContext) => Record<string, unknown>;
+  reactivated: (ctx: AuditContext) => Record<string, unknown>;
 };
 
 const MODEL_CONFIG: Record<AuditedModel, ModelConfig> = {
@@ -36,6 +36,23 @@ const MODEL_CONFIG: Record<AuditedModel, ModelConfig> = {
     delegate: (tx) => tx.user as unknown as ModelDelegate,
     deactivated: () => ({ active: false }),
     reactivated: () => ({ active: true }),
+  },
+  Person: {
+    delegate: (tx) => tx.person as unknown as ModelDelegate,
+    deactivated: () => ({ deletedAt: new Date() }),
+    reactivated: () => ({ deletedAt: null }),
+  },
+  Patient: {
+    delegate: (tx) => tx.patient as unknown as ModelDelegate,
+    // deletedById: only whoever deleted a patient may undo it.
+    deactivated: (ctx) => ({ deletedAt: new Date(), deletedById: ctx.actor.id }),
+    reactivated: () => ({ deletedAt: null, deletedById: null }),
+  },
+  Visit: {
+    delegate: (tx) => tx.visit as unknown as ModelDelegate,
+    // A visit put back in the queue is cancelled; «Iniciar atención» reopens the same row.
+    deactivated: () => ({ status: "CANCELLED" }),
+    reactivated: () => ({ status: "IN_PROGRESS" }),
   },
 };
 
@@ -128,7 +145,7 @@ async function setActive<M extends AuditedModel>(
   const after = await delegate.update({
     where: { id },
     data: {
-      ...(action === "DEACTIVATE" ? config.deactivated() : config.reactivated()),
+      ...(action === "DEACTIVATE" ? config.deactivated(ctx) : config.reactivated(ctx)),
       updatedById: ctx.actor.id,
     },
   });

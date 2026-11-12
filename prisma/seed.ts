@@ -10,7 +10,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { hashPassword } from "better-auth/crypto";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { PERMISSIONS, PERMISSION_KEYS, ROLE_DEFAULTS, ROLE_KEYS } from "../src/lib/auth/permissions";
-import type { RoleKey } from "../src/lib/auth/types";
+import { sessionUserSelect, type RoleKey } from "../src/lib/auth/types";
 import { seedDemoData } from "./seed-demo";
 
 const prisma = new PrismaClient({
@@ -116,12 +116,13 @@ async function seedDevUsers() {
 async function seedDemo() {
   if (process.env.NODE_ENV === "production") return;
   const email = process.env.SEED_ADMIN_EMAIL?.trim().toLowerCase();
-  const admin = email ? await prisma.user.findUnique({ where: { email } }) : null;
+  const admin = email ? await prisma.user.findUnique({ where: { email }, select: sessionUserSelect }) : null;
   if (!admin) {
     console.log("Skipping demo data: no dev admin user (set SEED_ADMIN_EMAIL)");
     return;
   }
-  await seedDemoData(admin.id);
+  // The audit only reads the actor's id; a script has no request, so no ip / user agent.
+  await seedDemoData({ actor: { ...admin, permissions: [] }, ip: null, userAgent: null });
 }
 
 async function main() {
