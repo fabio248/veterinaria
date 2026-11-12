@@ -154,6 +154,8 @@ export const patientService = {
   /** Undo of `deleteByMistake`: only by whoever deleted it, on the same clinic day. */
   async restore(id: string, ctx: AuditContext, now: Date = new Date()) {
     return runAudited(async (tx) => {
+      // Same lock as deleteByMistake: a double submit restores (and logs) once.
+      await tx.$executeRaw`SELECT 1 FROM patients WHERE id = ${id} FOR UPDATE`
       const patient = await tx.patient.findUnique({ where: { id }, include: { owner: true } })
       if (!patient || patient.deletedAt === null) throw new DomainError(ERROR_CODE.NOT_FOUND)
       if (patient.deletedById !== ctx.actor.id) throw new DomainError(ERROR_CODE.FORBIDDEN)
@@ -228,7 +230,8 @@ export const patientService = {
     const [visit, visitCount, openEntry] = await Promise.all([
       visitId
         ? prisma.visit.findFirst({
-            where: { id: visitId, patientId: id },
+            // A cancelled visit (put back in the queue) is not being attended.
+            where: { id: visitId, patientId: id, ...LIVE_VISIT },
             include: { queueEntry: { include: { broughtBy: true } } },
           })
         : null,
