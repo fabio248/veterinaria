@@ -10,6 +10,149 @@ datasource db {
   provider = "postgresql"
 }
 
+// ---------------------------------------------------------------------------
+// Conventions for domain tables
+// ---------------------------------------------------------------------------
+// Every domain table has:
+//   - createdAt / updatedAt timestamps
+//   - createdById / updatedById (FK -> User) set by the audited write helpers
+//   - `active Boolean` or `deletedAt DateTime?` instead of hard deletes.
+//     Nothing is ever hard-deleted; records are deactivated.
+// ---------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------
+// Access control (RBAC)
+// ---------------------------------------------------------------------------
+// The permission catalog lives in code (src/lib/auth/permissions.ts) and is
+// synced into these tables by prisma/seed.ts. Guards check permissions, never
+// role keys, so new roles can be added as data only.
+
+model Role {
+  id          String   @id @default(uuid())
+  /// Stable identifier used in code and seed, e.g. "admin".
+  key         String   @unique
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  permissions RolePermission[]
+  users       User[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id          String   @id @default(uuid())
+  /// Stable identifier used in code, e.g. "users:manage".
+  key         String   @unique
+  description String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  roles RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permissionId String
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@index([permissionId])
+  @@map("role_permissions")
+}
+
+/// Staff account. Shaped to be shared with the auth library's `user` model
+/// (Better Auth stores credentials in its own `account` table, so no password
+/// column lives here).
+model User {
+  id            String   @id @default(uuid())
+  name          String
+  email         String   @unique
+  emailVerified Boolean  @default(false)
+  image         String?
+  /// Deactivated users cannot log in and their sessions are revoked.
+  active        Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  roleId String
+  role   Role   @relation(fields: [roleId], references: [id])
+
+  createdById  String?
+  createdBy    User?   @relation("UserCreatedBy", fields: [createdById], references: [id])
+  updatedById  String?
+  updatedBy    User?   @relation("UserUpdatedBy", fields: [updatedById], references: [id])
+  usersCreated User[]  @relation("UserCreatedBy")
+  usersUpdated User[]  @relation("UserUpdatedBy")
+
+  sessions  Session[]
+  accounts  Account[]
+  auditLogs AuditLog[]
+
+  @@index([roleId])
+  @@map("users")
+}
+
+// ---------------------------------------------------------------------------
+// Authentication (Better Auth core tables, see src/lib/auth/auth.ts)
+// ---------------------------------------------------------------------------
+
+model Session {
+  id        String   @id @default(uuid())
+  token     String   @unique
+  expiresAt DateTime
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+/// Login methods for a user. Email + password logins use
+/// providerId = "credential" and store the password hash in `password`.
+model Account {
+  id                    String    @id @default(uuid())
+  accountId             String
+  providerId            String
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("accounts")
+}
+
+model Verification {
+  id         String   @id @default(uuid())
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verifications")
+}
+
 model Owner {
   id        String   @id @default(uuid())
   fullName  String
@@ -105,4 +248,43 @@ model MedicalRecord {
 
   @@index([patientId])
   @@map("medical_records")
+}
+
+// ---------------------------------------------------------------------------
+// Audit log (bitácora)
+// ---------------------------------------------------------------------------
+// Append-only: a trigger (see the add_audit_log migration) rejects UPDATE,
+// DELETE and TRUNCATE. Write rows only through src/lib/audit.
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  DEACTIVATE
+  REACTIVATE
+  ROLE_CHANGE
+  PASSWORD_RESET
+  LOGIN
+  LOGIN_FAILED
+}
+
+model AuditLog {
+  id         String      @id @default(uuid())
+  action     AuditAction
+  /// Prisma model name of the changed record, e.g. "User".
+  entityType String
+  entityId   String
+  /// { field: { from, to } }. Never contains secrets.
+  changes    Json        @default("{}")
+  ip         String?
+  userAgent  String?
+  createdAt  DateTime    @default(now())
+
+  /// Null for system actions and failed logins.
+  actorId String?
+  actor   User?   @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([entityType, entityId])
+  @@index([actorId])
+  @@index([createdAt])
+  @@map("audit_logs")
 }
