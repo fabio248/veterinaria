@@ -41,20 +41,32 @@ export const queueEntryAudit = {
   },
 
   async update(tx: AuditTx, ctx: AuditContext, id: string, data: UpdateData) {
+    // Row lock first, so the logged `before` is what this write replaces.
+    await tx.$executeRaw`SELECT 1 FROM queue_entries WHERE id = ${id} FOR UPDATE`
     const before = await tx.queueEntry.findUniqueOrThrow({ where: { id } })
     const after = await tx.queueEntry.update({ where: { id }, data: { ...data, updatedById: ctx.actor.id } })
     await logChange(tx, ctx, before, after)
     return after
   },
 
-  /** Compare-and-swap: only moves the entry if it is still in one of `from`. Returns rows changed. */
-  async transition(tx: AuditTx, ctx: AuditContext, id: string, from: readonly QueueStatus[], data: UpdateData) {
+  /**
+   * Compare-and-swap: only moves the entry if it is still in one of `from` (and matches
+   * `guard`, checked on the locked row). Returns rows changed.
+   */
+  async transition(
+    tx: AuditTx,
+    ctx: AuditContext,
+    id: string,
+    from: readonly QueueStatus[],
+    data: UpdateData,
+    guard: Prisma.QueueEntryWhereInput = {},
+  ) {
     // Row lock first, so `before` is what the swap actually replaces.
     await tx.$executeRaw`SELECT 1 FROM queue_entries WHERE id = ${id} FOR UPDATE`
     const before = await tx.queueEntry.findUnique({ where: { id } })
     if (!before) return 0
     const result = await tx.queueEntry.updateMany({
-      where: { id, status: { in: [...from] } },
+      where: { ...guard, id, status: { in: [...from] } },
       data: { ...data, updatedById: ctx.actor.id },
     })
     if (result.count === 1) {

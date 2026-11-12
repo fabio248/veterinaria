@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto'
 
-import { expect, test, type APIRequestContext } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Browser } from '@playwright/test'
+
+import 'dotenv/config'
 
 // These tests write to the local database. Each one creates its own arrival through
 // the API and acts on that entry only, so parallel runs don't fight over the queue head.
@@ -107,4 +109,31 @@ test('puts a started consultation back in the queue and reopens the same visit',
   const restarted = await act('start')
   expect(restarted.visitId).toBe(started.visitId)
   expect(await act('finish')).toMatchObject({ status: 'DONE', visitId: started.visitId })
+})
+
+/** A second session, as the seeded vet (no `queue:supervise`). */
+async function signInAsVet(browser: Browser) {
+  const context = await browser.newContext({ storageState: { cookies: [], origins: [] } })
+  const page = await context.newPage()
+  await page.goto('/iniciar-sesion')
+  await page.getByLabel('Correo electrónico').fill(process.env.SEED_VET_EMAIL!)
+  await page.getByLabel('Contraseña').fill(process.env.SEED_VET_PASSWORD!)
+  await page.getByRole('button', { name: 'Iniciar sesión' }).click()
+  await expect(page).toHaveURL(/\/llegada$/)
+  return context
+}
+
+test('only the starter or a supervisor puts a consultation back in the queue', async ({ browser, request }) => {
+  const entry = await arrive(request, 'simba')
+  const started = await request.post(`/api/queue/entries/${entry.id}/start`, { data: {} })
+  expect(started.ok()).toBe(true)
+
+  const vet = await signInAsVet(browser)
+  const denied = await vet.request.post(`/api/queue/entries/${entry.id}/release`, { data: {} })
+  expect(denied.status()).toBe(403)
+  await vet.close()
+
+  // The admin started it (and may supervise anyway).
+  const released = await request.post(`/api/queue/entries/${entry.id}/release`, { data: {} })
+  expect(released.ok()).toBe(true)
 })

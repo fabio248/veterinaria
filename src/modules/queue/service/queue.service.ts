@@ -132,7 +132,7 @@ type ActionContext = {
   entry: EntryWithRelations
   actorId: string
   now: Date
-  /** QUEUE_MANAGE: may act on consultations other users started. */
+  /** queue:supervise: may put back consultations other users started. */
   canManage: boolean
 }
 
@@ -140,6 +140,8 @@ type ActionDefinition = {
   from: readonly QueueStatus[]
   to: QueueStatus
   data: (ctx: ActionContext) => Prisma.QueueEntryUncheckedUpdateManyInput
+  /** Extra condition the swap checks on the locked row; failing it is FORBIDDEN. */
+  guard?: (ctx: ActionContext) => Prisma.QueueEntryWhereInput
   /** Allowed on an earlier day's entry (finishing a consultation left open overnight). */
   allowPastDay?: boolean
   /**
@@ -186,12 +188,9 @@ const ACTIONS: Record<QueueAction, ActionDefinition> = {
     from: [IN_CONSULTATION],
     to: WAITING,
     data: () => ({ startedAt: null, startedById: null, calledAt: null, calledById: null }),
-    // Only whoever started it (or a manager) may undo someone's consultation.
-    before: async ({ entry, actorId, canManage }) => {
-      if (entry.status === IN_CONSULTATION && entry.startedById !== actorId && !canManage) {
-        throw new DomainError(ERROR_CODE.FORBIDDEN)
-      }
-    },
+    // Only whoever started it (or a supervisor) may undo someone's consultation. Checked in
+    // the swap itself, so a stale screen can't release a consultation restarted by someone else.
+    guard: ({ actorId, canManage }) => (canManage ? {} : { startedById: actorId }),
     // The visit is still the empty hand-off stub; the consultation team adds a guard once it holds notes.
     after: async ({ tx, audit, entry }) => {
       const visit = await tx.visit.findUnique({ where: { queueEntryId: entry.id } })
@@ -351,9 +350,17 @@ export const queueService = {
       if (action === QUEUE_ACTION.CANCEL) {
         data.cancelReason = options.cancelReason ?? QueueCancelReason.REGISTERED_BY_MISTAKE
       }
-      const changed = await queueEntryAudit.transition(tx, audit, id, definition.from, { status: definition.to, ...data })
+      const changed = await queueEntryAudit.transition(
+        tx,
+        audit,
+        id,
+        definition.from,
+        { status: definition.to, ...data },
+        definition.guard?.(ctx),
+      )
       if (changed === 0) {
         const current = (await queueRepository.findById(tx, id))!
+        if (definition.from.includes(current.status)) throw new DomainError(ERROR_CODE.FORBIDDEN)
         if (current.status === definition.to) {
           const owner = definition.ownerOf?.(current)
           if (owner === undefined || owner === actorId) return resultFor(current, action)
