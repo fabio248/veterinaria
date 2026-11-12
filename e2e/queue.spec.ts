@@ -88,3 +88,23 @@ test('shows the phone detail as a modal dialog', async ({ page, request, isMobil
   await page.keyboard.press('Escape')
   await expect(page.locator('header[data-shell-chrome]')).toHaveJSProperty('inert', false)
 })
+
+test('puts a started consultation back in the queue and reopens the same visit', async ({ request }) => {
+  const entry = await arrive(request, 'rocky')
+  const act = async (action: string) => {
+    const response = await request.post(`/api/queue/entries/${entry.id}/${action}`, { data: {} })
+    expect(response.ok()).toBe(true)
+    return ((await response.json()) as { entry: { status: string; visitId: string | null } }).entry
+  }
+
+  const started = await act('start')
+  expect(started.visitId).not.toBeNull()
+
+  // «Devolver a la cola»: the visit is cancelled, never deleted, and not offered to open.
+  const released = await act('release')
+  expect(released).toMatchObject({ status: 'WAITING', visitId: null })
+
+  const restarted = await act('start')
+  expect(restarted.visitId).toBe(started.visitId)
+  expect(await act('finish')).toMatchObject({ status: 'DONE', visitId: started.visitId })
+})
