@@ -30,8 +30,11 @@ export type QueueAction = (typeof QUEUE_ACTION)[keyof typeof QUEUE_ACTION]
 export const queueActionSchema = z.enum(QUEUE_ACTION)
 
 export const queueActionBodySchema = z.object({
-  /** Only for `cancel`. */
-  reason: z.enum(QueueCancelReason).optional(),
+  /** Only for `cancel`. PATIENT_DELETED is set by «Eliminar paciente» only. */
+  reason: z
+    .enum(QueueCancelReason)
+    .exclude([QueueCancelReason.PATIENT_DELETED])
+    .optional(),
 })
 
 export const MOVE_DIRECTION = {
