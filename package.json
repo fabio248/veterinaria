@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
+    "test:clinical-db": "vitest run --config vitest.clinical.config.mts",
     "typecheck": "tsc --noEmit",
     "test:watch": "vitest",
     "postinstall": "prisma generate",
