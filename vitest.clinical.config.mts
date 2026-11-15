@@ -28,7 +28,9 @@ export default defineConfig({
     env: clinicalEnv,
     setupFiles: ["./src/test/clinical-db.setup.ts"],
     include: ["src/**/*.clinical-db.ts"],
-    // One database, one file at a time.
+    // One database: one file at a time, and the tests of a file one after another
+    // (each test runs in its own rolled-back transaction; see src/test/prisma-test-transaction.ts).
     fileParallelism: false,
+    sequence: { concurrent: false },
   },
 });
