@@ -271,6 +271,7 @@ export const closeConsultationSchema = z.strictObject(draftChangesShape, {
 });
 
 export const consultationIdSchema = uuid("La consulta");
+export const patientIdSchema = uuid("El paciente");
 
 export type CreateConsultationDraftInput = z.infer<typeof createConsultationDraftSchema>;
 export type UpdateConsultationDraftInput = z.infer<typeof updateConsultationDraftSchema>;

@@ -1,0 +1,128 @@
+// Read-only consultation detail. Text blocks, not form controls.
+
+.meta {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px 16px;
+  padding: 16px;
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+
+  @media (min-width: 640px) {
+    grid-template-columns: max-content 1fr;
+  }
+
+  dt {
+    font-weight: 600;
+    color: var(--content-primary);
+  }
+
+  dd {
+    margin: 0;
+    color: var(--content-primary);
+  }
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+
+  @media (min-width: 640px) {
+    padding: 24px;
+  }
+
+  h2 {
+    font-size: 1.125rem;
+    color: var(--content-primary);
+  }
+}
+
+.blocks {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0;
+
+  dt {
+    font-weight: 600;
+    color: var(--content-primary);
+  }
+
+  dd {
+    margin: 4px 0 0;
+    color: var(--content-primary);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+}
+
+.vitals {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr));
+  gap: 12px 16px;
+  margin: 0;
+
+  div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  dt {
+    font-size: 0.875rem;
+    color: var(--content-secondary);
+  }
+
+  dd {
+    margin: 0;
+    font-size: 1.125rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--content-primary);
+  }
+}
+
+.systems {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+
+  @media (min-width: 880px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  li {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+}
+
+.systemName {
+  font-weight: 600;
+  color: var(--content-primary);
+}
+
+.systemStatus {
+  color: var(--content-primary);
+}
+
+.systemNotes {
+  color: var(--content-primary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.empty {
+  color: var(--content-secondary);
+}

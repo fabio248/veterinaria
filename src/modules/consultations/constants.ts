@@ -12,6 +12,14 @@ export const CONSULTATION_PERMISSIONS = {
   write: "consultations:write",
 } as const satisfies Record<string, PermissionKey>;
 
+/**
+ * The patient header of the clinical screens (name, species, active state) is
+ * general patient data, not clinical content, so it is read with the patients
+ * module's permission. Clinical content always requires
+ * CONSULTATION_PERMISSIONS.read on top of this.
+ */
+export const PATIENT_HEADER_PERMISSION = "patients:read" as const satisfies PermissionKey;
+
 /** History page size. `max` is a technical cap, not a clinical rule. */
 export const CONSULTATION_PAGE_SIZE = { default: 20, max: 50 } as const;
 

@@ -1,0 +1,221 @@
+import { describe, expect, it } from "vitest";
+import { normalizeVitalSigns } from "../input/normalize-vitals";
+import { closeConsultationSchema, createConsultationDraftSchema, updateConsultationDraftSchema } from "../schema/consultation.schema";
+import { PHYSICAL_EXAM_SYSTEMS } from "./clinical-catalog";
+import {
+  baselineAfterSave,
+  baselineFromDetail,
+  buildCloseInput,
+  buildCreateInput,
+  buildPhysicalExam,
+  buildUpdateInput,
+  emptyBaseline,
+  emptyFormValues,
+  formChanges,
+  hasPendingChanges,
+  type ConsultationFormValues,
+} from "./form-model";
+import { consultationDetail, FIXTURE_CONSULTATION, FIXTURE_PATIENT } from "./test-fixtures";
+
+function edit(values: ConsultationFormValues, change: (draft: ConsultationFormValues) => void): ConsultationFormValues {
+  const copy = structuredClone(values);
+  change(copy);
+  return copy;
+}
+
+describe("catalog", () => {
+  it("has the 11 agreed systems with keys valid for the schema", () => {
+    expect(PHYSICAL_EXAM_SYSTEMS.map((s) => s.key)).toEqual([
+      "piel_y_anexos",
+      "ojos",
+      "oidos",
+      "cavidad_oral_y_dientes",
+      "linfonodos",
+      "cardiovascular",
+      "respiratorio",
+      "digestivo_abdomen",
+      "urogenital",
+      "musculoesqueletico",
+      "nervioso",
+    ]);
+    const exam = Object.fromEntries(PHYSICAL_EXAM_SYSTEMS.map((s) => [s.key, { status: "normal" }]));
+    expect(updateConsultationDraftSchema.safeParse({ id: FIXTURE_CONSULTATION, expectedVersion: 1, physicalExam: exam }).success).toBe(true);
+  });
+});
+
+describe("baselineFromDetail", () => {
+  it("loads text, vital signs as text and exam entries; null becomes empty text / sin registrar", () => {
+    const { values } = baselineFromDetail(
+      consultationDetail({ physicalExam: { ojos: { status: "abnormal", notes: "Secreción" }, oidos: { status: "normal" } } }),
+    );
+    expect(values.text).toEqual({ chiefComplaint: "Cojera", subjective: "Desde ayer", objective: "", diagnosis: "", plan: "" });
+    expect(values.vitals).toEqual({ weightKg: "4.2", temperatureC: "38.5", heartRateBpm: "120", respiratoryRateRpm: "", capillaryRefillSec: "" });
+    expect(values.exam.ojos).toEqual({ status: "abnormal", notes: "Secreción" });
+    expect(values.exam.oidos).toEqual({ status: "normal", notes: "" });
+    expect(values.exam.nervioso).toEqual({ status: null, notes: "" });
+  });
+
+  it("starts with no pending changes", () => {
+    const baseline = baselineFromDetail(consultationDetail({ physicalExam: { ojos: { status: "normal" } } }));
+    expect(formChanges(baseline.values, baseline)).toEqual({});
+    expect(hasPendingChanges(baseline.values, baseline)).toBe(false);
+  });
+});
+
+describe("formChanges: absent vs null", () => {
+  const baseline = baselineFromDetail(consultationDetail());
+
+  it("sends only what changed; untouched fields are absent", () => {
+    const values = edit(baseline.values, (v) => {
+      v.text.plan = "Control en 7 días";
+    });
+    expect(formChanges(values, baseline)).toEqual({ plan: "Control en 7 días" });
+  });
+
+  it("sends null for an emptied field (clear) and never for an untouched empty one", () => {
+    const values = edit(baseline.values, (v) => {
+      v.text.subjective = "";
+      v.vitals.weightKg = "  ";
+    });
+    expect(formChanges(values, baseline)).toEqual({ subjective: null, weightKg: null });
+    expect(formChanges(values, baseline)).not.toHaveProperty("objective");
+  });
+
+  it("keeps vital signs as typed (comma, dot, incomplete) for the server to read", () => {
+    const values = edit(baseline.values, (v) => {
+      v.vitals.weightKg = "4,25";
+      v.vitals.temperatureC = "39.1";
+      v.vitals.respiratoryRateRpm = ",";
+    });
+    expect(formChanges(values, baseline)).toEqual({ weightKg: "4,25", temperatureC: "39.1", respiratoryRateRpm: "," });
+  });
+
+  it("treats typing back the stored value as no change", () => {
+    const values = edit(baseline.values, (v) => {
+      v.text.plan = "x";
+    });
+    const back = edit(values, (v) => {
+      v.text.plan = "";
+    });
+    expect(formChanges(back, baseline)).toEqual({});
+  });
+});
+
+describe("physical exam payload", () => {
+  it("is null when nothing is recorded, and absent from changes when unchanged", () => {
+    expect(buildPhysicalExam(emptyFormValues(), emptyBaseline())).toBeNull();
+    expect(formChanges(emptyFormValues(), emptyBaseline())).not.toHaveProperty("physicalExam");
+  });
+
+  it("sends { status } and { status, notes } entries; sin registrar leaves the system out", () => {
+    const values = edit(emptyFormValues(), (v) => {
+      v.exam.ojos = { status: "normal", notes: "" };
+      v.exam.oidos = { status: "abnormal", notes: "  Otitis externa  " };
+      v.exam.nervioso = { status: "not_evaluated", notes: "Paciente agresivo" };
+      v.exam.cardiovascular = { status: null, notes: "texto olvidado" };
+    });
+    expect(formChanges(values, emptyBaseline()).physicalExam).toEqual({
+      ojos: { status: "normal" },
+      oidos: { status: "abnormal", notes: "Otitis externa" },
+      nervioso: { status: "not_evaluated", notes: "Paciente agresivo" },
+    });
+  });
+
+  it("keeps observations in the form when switching to Normal, but doesn't send them", () => {
+    const baseline = baselineFromDetail(consultationDetail({ physicalExam: { oidos: { status: "abnormal", notes: "Otitis" } } }));
+    const values = edit(baseline.values, (v) => {
+      v.exam.oidos.status = "normal";
+    });
+    expect(values.exam.oidos.notes).toBe("Otitis");
+    expect(formChanges(values, baseline).physicalExam).toEqual({ oidos: { status: "normal" } });
+
+    const back = edit(values, (v) => {
+      v.exam.oidos.status = "abnormal";
+    });
+    expect(formChanges(back, baseline)).toEqual({});
+  });
+
+  it("drops the whole system when it goes back to sin registrar (clearing the exam if it was the last one)", () => {
+    const baseline = baselineFromDetail(consultationDetail({ physicalExam: { ojos: { status: "normal" } } }));
+    const values = edit(baseline.values, (v) => {
+      v.exam.ojos.status = null;
+    });
+    expect(formChanges(values, baseline)).toEqual({ physicalExam: null });
+  });
+
+  it("resends untouched stored entries verbatim, including observations under Normal and unknown systems", () => {
+    const stored = {
+      ojos: { status: "normal", notes: "Guardada por otra vía" },
+      sistema_antiguo: { status: "abnormal", notes: "Fuera del catálogo" },
+      oidos: { status: "abnormal", notes: "Otitis" },
+    };
+    const baseline = baselineFromDetail(consultationDetail({ physicalExam: stored }));
+    const values = edit(baseline.values, (v) => {
+      v.exam.cardiovascular = { status: "normal", notes: "" };
+    });
+    expect(formChanges(values, baseline).physicalExam).toEqual({ ...stored, cardiovascular: { status: "normal" } });
+  });
+});
+
+describe("action payloads", () => {
+  it("create: the patient plus the filled fields only, accepted by the schema", () => {
+    const values = edit(emptyFormValues(), (v) => {
+      v.text.chiefComplaint = "Vómito";
+      v.vitals.weightKg = "4,2";
+    });
+    const input = buildCreateInput(FIXTURE_PATIENT, values);
+    expect(input).toEqual({ patientId: FIXTURE_PATIENT, chiefComplaint: "Vómito", weightKg: "4,2" });
+    expect(createConsultationDraftSchema.parse(normalizeVitalSigns(input))).toMatchObject({ weightKg: 4.2 });
+  });
+
+  it("create with an empty form is just the patient (an empty draft)", () => {
+    expect(buildCreateInput(FIXTURE_PATIENT, emptyFormValues())).toEqual({ patientId: FIXTURE_PATIENT });
+  });
+
+  it("update: id, expectedVersion and the changes; never identity or bookkeeping fields", () => {
+    const baseline = baselineFromDetail(consultationDetail());
+    const values = edit(baseline.values, (v) => {
+      v.text.diagnosis = "Gastritis";
+      v.text.subjective = "";
+    });
+    const input = buildUpdateInput(FIXTURE_CONSULTATION, 3, values, baseline);
+    expect(input).toEqual({ id: FIXTURE_CONSULTATION, expectedVersion: 3, diagnosis: "Gastritis", subjective: null });
+    for (const key of ["patientId", "veterinarianId", "createdById", "updatedById", "status", "closedAt", "attendedAt", "extraData", "version"]) {
+      expect(input).not.toHaveProperty(key);
+    }
+    expect(updateConsultationDraftSchema.safeParse(normalizeVitalSigns(input)).success).toBe(true);
+  });
+
+  it("close: same shape as update and may carry no changes", () => {
+    const baseline = baselineFromDetail(consultationDetail());
+    expect(buildCloseInput(FIXTURE_CONSULTATION, 3, baseline.values, baseline)).toEqual({ id: FIXTURE_CONSULTATION, expectedVersion: 3 });
+    expect(closeConsultationSchema.safeParse(buildCloseInput(FIXTURE_CONSULTATION, 3, baseline.values, baseline)).success).toBe(true);
+  });
+
+  it("an incomplete vital sign reaches the schema as text and gets its message (nothing is cleared)", () => {
+    const values = edit(emptyFormValues(), (v) => {
+      v.vitals.temperatureC = ".";
+    });
+    const result = createConsultationDraftSchema.safeParse(normalizeVitalSigns(buildCreateInput(FIXTURE_PATIENT, values)));
+    expect(result.success).toBe(false);
+    expect(values.vitals.temperatureC).toBe(".");
+  });
+});
+
+describe("baselineAfterSave", () => {
+  it("makes the submitted values the new baseline, so later edits are the only pending changes", () => {
+    const baseline = baselineFromDetail(consultationDetail());
+    const submitted = edit(baseline.values, (v) => {
+      v.text.plan = "Plan A";
+      v.exam.ojos = { status: "abnormal", notes: "Secreción" };
+    });
+    const saved = baselineAfterSave(submitted, baseline);
+    expect(formChanges(submitted, saved)).toEqual({});
+    expect(saved.storedExam).toEqual({ ojos: { status: "abnormal", notes: "Secreción" } });
+
+    const later = edit(submitted, (v) => {
+      v.text.plan = "Plan B";
+    });
+    expect(formChanges(later, saved)).toEqual({ plan: "Plan B" });
+  });
+});

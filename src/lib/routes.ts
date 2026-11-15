@@ -22,6 +22,19 @@ export const ROUTES = {
     user: (id: string) => `/administracion/usuarios/${id}`,
     auditLog: '/administracion/bitacora',
   },
+  /**
+   * Clinical screens (consultations module). Everything lives under
+   * /consultas, never /pacientes (patients module), so dynamic segments can't
+   * clash: at /consultas/ the static `paciente` sits next to the only dynamic
+   * segment ([consultationId], a UUID). Ids are encoded so a value can't add
+   * path segments.
+   */
+  clinical: {
+    history: (patientId: string) => `/consultas/paciente/${encodeURIComponent(patientId)}`,
+    newDraft: (patientId: string) => `/consultas/paciente/${encodeURIComponent(patientId)}/nueva`,
+    detail: (consultationId: string) => `/consultas/${encodeURIComponent(consultationId)}`,
+    edit: (consultationId: string) => `/consultas/${encodeURIComponent(consultationId)}/editar`,
+  },
   api: {
     auth: '/api/auth',
   },
