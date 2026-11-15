@@ -84,7 +84,7 @@ async function seed(tx: Tx): Promise<Fixtures> {
   const patient = (deletedAt: Date | null) =>
     tx.patient.create({ data: { name: "Paciente", species: PatientSpecies.CAT, ownerId: owner.id, deletedAt }, select: { id: true } });
   const [active, deactivated] = [await patient(null), await patient(new Date())];
-  const permissions: PermissionKey[] = ["consultations:write", "patients:read"];
+  const permissions: PermissionKey[] = ["consultations:read", "consultations:write"];
   return {
     writer: sessionUser(vet.id, vet.name, permissions),
     editor: sessionUser(other.id, other.name, permissions),
@@ -412,6 +412,127 @@ describe("closeConsultation (veterinaria_test)", () => {
       const v3 = await updateConsultationDraft(f.writer, { id: c.id, expectedVersion: 2, weightKg: 4 });
       const v4 = await closeConsultation(f.writer, { id: c.id, expectedVersion: 3 });
       expect([c.version, v2.version, v3.version, v4.version]).toEqual([1, 2, 3, 4]);
+    });
+  });
+});
+
+describe("traceability: collaborative editing between veterinarians (veterinaria_test)", () => {
+  it("A creates, B edits, B saves without changes, B closes: responsible stays A, every step is attributed", async () => {
+    await inRollback(async (tx, f) => {
+      const vetA = f.writer;
+      const vetB = f.editor;
+
+      // A creates the draft.
+      const c = await createConsultationDraft(vetA, { patientId: f.activePatient, chiefComplaint: complete.chiefComplaint });
+      expect(await rawRow(tx, c.id)).toMatchObject({ veterinarianId: vetA.id, createdById: vetA.id, updatedById: vetA.id });
+
+      // B edits A's draft (allowed: any holder of consultations:write).
+      const edited = await updateConsultationDraft(vetB, {
+        id: c.id,
+        expectedVersion: 1,
+        subjective: `Anamnesis ${SECRET}`,
+        temperatureC: 39.7,
+      });
+      expect(edited).toMatchObject({ version: 2, veterinarian: { id: vetA.id } });
+      expect(await rawRow(tx, c.id)).toMatchObject({ veterinarianId: vetA.id, createdById: vetA.id, updatedById: vetB.id });
+
+      // B saves the same values again: no write, no audit row, nothing attributed.
+      const unchanged = await updateConsultationDraft(vetB, { id: c.id, expectedVersion: 2, temperatureC: 39.7 });
+      expect(unchanged.version).toBe(2);
+
+      // B closes it, saving the last changes in the same operation.
+      const closed = await closeConsultation(vetB, {
+        id: c.id,
+        expectedVersion: 2,
+        diagnosis: complete.diagnosis,
+        plan: complete.plan,
+      });
+      expect(closed).toMatchObject({ status: ConsultationStatus.CLOSED, version: 3, veterinarian: { id: vetA.id } });
+      expect(await rawRow(tx, c.id)).toMatchObject({ veterinarianId: vetA.id, createdById: vetA.id, updatedById: vetB.id });
+
+      // Audit trail: CREATE by A, UPDATE by B, close (UPDATE DRAFT -> CLOSED) by B. Nothing for the no-op save.
+      const rows = await auditRows(tx, c.id);
+      expect(rows.map((r) => [r.action, r.actorId])).toEqual([
+        ["CREATE", vetA.id],
+        ["UPDATE", vetB.id],
+        ["UPDATE", vetB.id],
+      ]);
+      expect(rows[1].changes).toEqual({
+        subjective: { from: null, to: REDACTED },
+        temperatureC: { from: null, to: REDACTED },
+      });
+      expect(rows[2].changes).toEqual({
+        status: { from: ConsultationStatus.DRAFT, to: ConsultationStatus.CLOSED },
+        closedAt: { from: null, to: closed.closedAt!.toISOString() },
+        diagnosis: { from: null, to: REDACTED },
+        plan: { from: null, to: REDACTED },
+      });
+      for (const row of rows) expect(row.createdAt).toBeInstanceOf(Date);
+
+      // No clinical values, no patient / veterinarian ids, no identity bookkeeping in the bitácora.
+      const serialized = JSON.stringify(rows.map((r) => r.changes));
+      for (const leaked of [SECRET, "39.7", f.activePatient, vetA.id, vetB.id]) expect(serialized).not.toContain(leaked);
+      const changesOf = (i: number) => rows[i].changes as Record<string, { from: unknown; to: unknown }>;
+      // CREATE lists who / which patient only as redacted values (PR 1 design); updates never touch them.
+      expect(changesOf(0).veterinarianId).toEqual({ from: null, to: REDACTED });
+      expect(changesOf(0).patientId).toEqual({ from: null, to: REDACTED });
+      for (const i of [1, 2]) {
+        expect(changesOf(i)).not.toHaveProperty("veterinarianId");
+        expect(changesOf(i)).not.toHaveProperty("patientId");
+      }
+      // Bookkeeping is never copied: the actor is the row's actorId.
+      for (const field of ["createdById", "updatedById", "createdAt"]) {
+        expect(rows.every((r) => !(field in (r.changes as object)))).toBe(true);
+      }
+    });
+  });
+
+  it.each(["veterinarianId", "createdById", "updatedById", "patientId"])(
+    "rejects %s sent by the client on update and close, leaving the row and the bitácora untouched",
+    async (field) => {
+      await inRollback(async (tx, f) => {
+        const c = await createConsultationDraft(f.writer, { patientId: f.activePatient, ...complete });
+        const spoof = { [field]: f.editor.id };
+        await expect(
+          updateConsultationDraft(f.editor, { id: c.id, expectedVersion: 1, plan: "Otro", ...spoof }),
+        ).rejects.toMatchObject({ code: "INVALID_INPUT" });
+        await expect(closeConsultation(f.editor, { id: c.id, expectedVersion: 1, ...spoof })).rejects.toMatchObject({
+          code: "INVALID_INPUT",
+        });
+        expect(await rawRow(tx, c.id)).toMatchObject({
+          veterinarianId: f.writer.id,
+          createdById: f.writer.id,
+          updatedById: f.writer.id,
+        });
+        expect((await tx.consultation.findUniqueOrThrow({ where: { id: c.id } })).version).toBe(1);
+        expect(await auditRows(tx, c.id)).toHaveLength(1);
+      });
+    },
+  );
+});
+
+describe("bitácora is append-only for the application (veterinaria_test)", () => {
+  it("rejects updating an audit row through Prisma", async () => {
+    await inRollback(async (tx, f) => {
+      const c = await createConsultationDraft(f.writer, { patientId: f.activePatient });
+      const [row] = await auditRows(tx, c.id);
+      // The failing statement aborts only this savepoint; the test transaction stays usable.
+      await expect(
+        runAudited((inner) => inner.auditLog.update({ where: { id: row.id }, data: { actorId: f.editor.id } })),
+      ).rejects.toThrow(/append-only/);
+      expect((await auditRows(tx, c.id))[0].actorId).toBe(f.writer.id);
+    });
+  });
+
+  it("rejects deleting audit rows (Prisma client guard and database trigger)", async () => {
+    await inRollback(async (tx, f) => {
+      const c = await createConsultationDraft(f.writer, { patientId: f.activePatient });
+      const [row] = await auditRows(tx, c.id);
+      await expect(runAudited((inner) => inner.auditLog.deleteMany({ where: { id: row.id } }))).rejects.toThrow(/never hard-deleted/);
+      await expect(runAudited((inner) => inner.$executeRaw`DELETE FROM "audit_logs" WHERE "id" = ${row.id}`)).rejects.toThrow(
+        /append-only/,
+      );
+      expect(await auditRows(tx, c.id)).toHaveLength(1);
     });
   });
 });

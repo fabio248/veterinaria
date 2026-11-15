@@ -3,7 +3,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { ConsultationStatus } from "@/generated/prisma/enums";
 import { auditedCreate, auditedUpdate, runAudited } from "@/lib/audit/audited";
 import { diff } from "@/lib/audit/diff";
-import type { AuditTx } from "@/lib/audit/types";
+import type { AuditedUpdateData, AuditTx } from "@/lib/audit/types";
 import { can, ForbiddenError } from "@/lib/auth/authorize";
 import type { PermissionKey, SessionUser } from "@/lib/auth/types";
 import { CLINICAL_DATA_VERSION, CONSULTATION_PERMISSIONS, CONSULTATION_PREVIEW_LENGTH } from "../constants";
@@ -72,7 +72,7 @@ function toSummary({ chiefComplaint, diagnosis, ...rest }: ConsultationSummarySo
 /**
  * An active consultation with its clinical fields and responsible
  * veterinarian. Missing and deactivated consultations are both NOT_FOUND.
- * Permission: CONSULTATION_PERMISSIONS.read (temporarily patients:read).
+ * Permission: CONSULTATION_PERMISSIONS.read.
  */
 export async function getConsultationById(actor: SessionUser, id: unknown): Promise<ConsultationDetail> {
   authorize(actor, CONSULTATION_PERMISSIONS.read);
@@ -87,7 +87,7 @@ export async function getConsultationById(actor: SessionUser, id: unknown): Prom
  * A patient's active consultations (DRAFT and CLOSED, optionally filtered by
  * status), newest first by attendedAt then id, keyset-paginated. Deactivated
  * patients' history is readable; a missing patient is PATIENT_NOT_FOUND.
- * Permission: CONSULTATION_PERMISSIONS.read (temporarily patients:read).
+ * Permission: CONSULTATION_PERMISSIONS.read.
  */
 export async function listPatientConsultations(actor: SessionUser, input: unknown): Promise<ConsultationPage> {
   authorize(actor, CONSULTATION_PERMISSIONS.read);
@@ -128,6 +128,42 @@ async function runConsultationWrite<T>(fn: (tx: AuditTx) => Promise<T>): Promise
   } catch (error) {
     throw fromAuditError(error);
   }
+}
+
+/**
+ * Identity of a consultation: set once on create, never changed afterwards
+ * (also enforced by the database trigger consultations_guard_update).
+ * Collaborative editing changes updatedById (the actor), never these.
+ */
+const CONSULTATION_IDENTITY_FIELDS = ["veterinarianId", "patientId", "createdById", "createdAt"] as const;
+type ConsultationIdentityField = (typeof CONSULTATION_IDENTITY_FIELDS)[number];
+
+/**
+ * What a consultation update may write: the audited update data without the
+ * identity fields. `?: never` makes any value that carries one of them a type
+ * error, even through a spread or a variable (Omit alone would accept it).
+ */
+type ConsultationUpdateData = Omit<AuditedUpdateData<"Consultation">, ConsultationIdentityField> & {
+  [Field in ConsultationIdentityField]?: never;
+};
+
+/**
+ * The only path for consultation updates. Rejects identity fields at runtime
+ * too (defense in depth for untyped callers), then delegates to auditedUpdate,
+ * which records the actor in updatedById and in the audit row.
+ */
+function updateConsultationRow(
+  tx: AuditTx,
+  actor: SessionUser,
+  id: string,
+  data: ConsultationUpdateData,
+  expectedVersion: number,
+) {
+  const identity = CONSULTATION_IDENTITY_FIELDS.filter((field) => Object.hasOwn(data, field));
+  if (identity.length > 0) {
+    throw new Error(`Consultation identity fields can't be updated: ${identity.join(", ")}.`);
+  }
+  return auditedUpdate(tx, { actor }, "Consultation", id, data, { expectedVersion });
 }
 
 /** Validated changes as Prisma data: a cleared JSON section is SQL NULL (DbNull), never JSON null. */
@@ -218,7 +254,7 @@ export async function updateConsultationDraft(actor: SessionUser, input: unknown
     await lockEditableDraft(tx, id, expectedVersion);
     const effective = effectiveChanges(await consultationRepository.findEditableFields(tx, id), changes);
     if (Object.keys(effective).length > 0) {
-      await auditedUpdate(tx, { actor }, "Consultation", id, toWriteData(effective), { expectedVersion });
+      await updateConsultationRow(tx, actor, id, toWriteData(effective), expectedVersion);
     }
     return consultationRepository.findDetailInTx(tx, id);
   });
@@ -252,13 +288,12 @@ export async function closeConsultation(actor: SessionUser, input: unknown): Pro
     assertClosable({ chiefComplaint: locked.chiefComplaint, diagnosis: locked.diagnosis, plan: locked.plan }, changes);
     const effective = effectiveChanges(await consultationRepository.findEditableFields(tx, id), changes);
 
-    await auditedUpdate(
+    await updateConsultationRow(
       tx,
-      { actor },
-      "Consultation",
+      actor,
       id,
       { ...toWriteData(effective), status: ConsultationStatus.CLOSED, closedAt: new Date() },
-      { expectedVersion },
+      expectedVersion,
     );
     return consultationRepository.findDetailInTx(tx, id);
   });

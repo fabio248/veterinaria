@@ -3,8 +3,9 @@
  * Checks authorization order, error translation, cursor handling and DTOs.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { PermissionKey, SessionUser } from "@/lib/auth/types";
-import { CONSULTATION_PREVIEW_LENGTH } from "../constants";
+import { ROLE_DEFAULTS, ROLE_KEYS } from "@/lib/auth/permissions";
+import type { PermissionKey, RoleKey, SessionUser } from "@/lib/auth/types";
+import { CONSULTATION_PERMISSIONS, CONSULTATION_PREVIEW_LENGTH } from "../constants";
 import { ConsultationPatientNotFoundError, ConsultationValidationError } from "../errors";
 import { decodeConsultationCursor, encodeConsultationCursor } from "../schema/consultation.schema";
 import type { ConsultationSummarySource } from "../types";
@@ -57,7 +58,7 @@ function actorWith(...permissions: PermissionKey[]): SessionUser {
   };
 }
 
-const reader = actorWith("patients:read");
+const reader = actorWith("consultations:read");
 
 function summaryRow(overrides: Partial<ConsultationSummarySource> = {}): ConsultationSummarySource {
   return {
@@ -129,11 +130,16 @@ describe("authorization (checked before any database access)", () => {
     ["no permissions", actorWith()],
     ["write-only", actorWith("consultations:write")],
     ["unrelated permissions", actorWith("users:manage", "audit:read", "patients:write")],
+    ["patients:read only", actorWith("patients:read")],
+    ["general patient permissions only", actorWith("patients:read", "patients:write", "queue:manage")],
   ])("denies reads to an actor with %s", async (_label, actor) => {
-    await expect(getConsultationById(actor, CONSULTATION)).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(getConsultationById(actor, CONSULTATION)).rejects.toMatchObject({
+      name: "ForbiddenError",
+      permission: "consultations:read",
+    });
     await expect(listPatientConsultations(actor, { patientId: PATIENT })).rejects.toMatchObject({
       name: "ForbiddenError",
-      permission: "patients:read",
+      permission: "consultations:read",
     });
     expect(repository.findActiveDetail).not.toHaveBeenCalled();
     expect(repository.findPatientState).not.toHaveBeenCalled();
@@ -145,8 +151,44 @@ describe("authorization (checked before any database access)", () => {
   });
 
   it("ignores the role key: permissions decide", async () => {
-    const adminWithoutRead = { ...actorWith(), role: { key: "admin", name: "Administración" } };
+    const adminWithoutRead = { ...actorWith("patients:read"), role: { key: "admin", name: "Administración" } };
     await expect(getConsultationById(adminWithoutRead, CONSULTATION)).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
+  it("the module checks consultations:read and consultations:write", () => {
+    expect(CONSULTATION_PERMISSIONS).toEqual({ read: "consultations:read", write: "consultations:write" });
+  });
+});
+
+describe("clinical permissions of the default roles", () => {
+  /** An actor with exactly the permissions a seeded role gets. */
+  function actorForRole(key: RoleKey): SessionUser {
+    return { ...actorWith(...ROLE_DEFAULTS[key].permissions), role: { key, name: ROLE_DEFAULTS[key].name } };
+  }
+
+  it("grants consultations:read and consultations:write to admin and medico_veterinario", () => {
+    for (const key of ["admin", "medico_veterinario"] as const) {
+      expect(ROLE_DEFAULTS[key].permissions).toEqual(expect.arrayContaining(["consultations:read", "consultations:write"]));
+    }
+  });
+
+  it("only grants consultations:read to roles that also write consultations (clinical roles)", () => {
+    for (const key of ROLE_KEYS) {
+      const permissions = ROLE_DEFAULTS[key].permissions;
+      if (permissions.includes("consultations:read")) expect(permissions).toContain("consultations:write");
+    }
+  });
+
+  it.each(["admin", "medico_veterinario"] as const)("%s can read history and detail", async (key) => {
+    const actor = actorForRole(key);
+    const detail = { id: CONSULTATION, status: "DRAFT" };
+    repository.findActiveDetail.mockResolvedValue(detail);
+    repository.listActiveForPatient.mockResolvedValue([summaryRow()]);
+
+    await expect(getConsultationById(actor, CONSULTATION)).resolves.toBe(detail);
+    await expect(listPatientConsultations(actor, { patientId: PATIENT })).resolves.toMatchObject({
+      entries: [{ id: CONSULTATION }],
+    });
   });
 });
 
@@ -264,7 +306,7 @@ describe("listPatientConsultations", () => {
 });
 
 describe("write authorization (checked before validation, transaction or database)", () => {
-  const reads = actorWith("patients:read", "patients:write");
+  const reads = actorWith("consultations:read", "patients:read", "patients:write");
   it.each([
     ["create", () => createConsultationDraft(reads, { patientId: PATIENT })],
     ["update", () => updateConsultationDraft(reads, { id: CONSULTATION, expectedVersion: 1, plan: "x" })],
@@ -288,6 +330,81 @@ describe("write authorization (checked before validation, transaction or databas
       closeConsultation(writer, { id: CONSULTATION, closedAt: "2020-01-01T00:00:00Z", expectedVersion: 3 }),
     ).rejects.toBeInstanceOf(ConsultationValidationError);
     expect(audit.runAudited).not.toHaveBeenCalled();
+  });
+});
+
+describe("identity can't be supplied by the client", () => {
+  const OTHER_USER = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+  const IDENTITY_FIELDS = ["veterinarianId", "createdById", "updatedById", "patientId"] as const;
+
+  it.each(IDENTITY_FIELDS)("rejects %s on create, update and close, before any transaction", async (field) => {
+    const spoof = { [field]: OTHER_USER };
+    if (field !== "patientId") {
+      await expect(createConsultationDraft(writer, { patientId: PATIENT, ...spoof })).rejects.toMatchObject({
+        code: "INVALID_INPUT",
+      });
+    }
+    await expect(
+      updateConsultationDraft(writer, { id: CONSULTATION, expectedVersion: 3, plan: "x", ...spoof }),
+    ).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    await expect(closeConsultation(writer, { id: CONSULTATION, expectedVersion: 3, ...spoof })).rejects.toMatchObject({
+      code: "INVALID_INPUT",
+    });
+    expect(audit.runAudited).not.toHaveBeenCalled();
+    expect(audit.auditedCreate).not.toHaveBeenCalled();
+    expect(audit.auditedUpdate).not.toHaveBeenCalled();
+  });
+
+  it("names the rejected field without echoing the submitted value", async () => {
+    const error = await updateConsultationDraft(writer, {
+      id: CONSULTATION,
+      expectedVersion: 3,
+      plan: "x",
+      veterinarianId: OTHER_USER,
+    }).catch((e: unknown) => e);
+    expect(JSON.stringify(error)).not.toContain(OTHER_USER);
+    expect((error as ConsultationValidationError).formErrors.join(" ")).toContain("veterinarianId");
+  });
+});
+
+describe("collaborative editing: the session actor is recorded, the identity never written", () => {
+  const vetB = { ...actorWith("consultations:read", "consultations:write"), id: "user-b", name: "Dr. B" };
+  const complete = { chiefComplaint: "Vómito", diagnosis: "Gastritis (provisional)", plan: "Dieta blanda" };
+
+  function writtenData() {
+    expect(audit.auditedUpdate).toHaveBeenCalledTimes(1);
+    const [, ctx, model, id, data] = audit.auditedUpdate.mock.calls[0];
+    expect(ctx).toEqual({ actor: vetB });
+    expect(model).toBe("Consultation");
+    expect(id).toBe(CONSULTATION);
+    return data as Record<string, unknown>;
+  }
+
+  it("another vet's update is written as that vet, without identity fields", async () => {
+    await updateConsultationDraft(vetB, { id: CONSULTATION, expectedVersion: 3, plan: "Control en 7 días" });
+    const data = writtenData();
+    expect(data).toEqual({ plan: "Control en 7 días" });
+    for (const field of ["veterinarianId", "patientId", "createdById", "createdAt", "updatedById"]) {
+      expect(data).not.toHaveProperty(field);
+    }
+  });
+
+  it("another vet's close is written as that vet, without identity fields", async () => {
+    repository.lockForWrite.mockResolvedValueOnce(lockedRow(complete));
+    await closeConsultation(vetB, { id: CONSULTATION, expectedVersion: 3 });
+    const data = writtenData();
+    expect(data).toMatchObject({ status: "CLOSED" });
+    for (const field of ["veterinarianId", "patientId", "createdById", "createdAt", "updatedById"]) {
+      expect(data).not.toHaveProperty(field);
+    }
+  });
+
+  it("is not restricted to the responsible veterinarian", async () => {
+    // The locked row belongs to someone else; nothing in the service compares owners.
+    repository.lockForWrite.mockResolvedValueOnce({ ...lockedRow(), veterinarianId: "user-a" });
+    await expect(
+      updateConsultationDraft(vetB, { id: CONSULTATION, expectedVersion: 3, plan: "x" }),
+    ).resolves.toBe(DETAIL);
   });
 });
 

@@ -530,6 +530,110 @@ describe("Consultation: version invariant (database)", () => {
   });
 });
 
+/**
+ * Requires migration 20261115200000_consultations_identity_immutable.
+ * Raw SQL bumps the version by one, so only the identity rule can fail.
+ */
+describe("Consultation: identity is immutable (database)", () => {
+  const IMMUTABLE = /identity of consultation .* is immutable/;
+
+  /** A second user and patient, to point the identity columns somewhere valid. */
+  async function others(tx: AuditTx) {
+    const tag = randomUUID();
+    const role = await tx.role.create({ data: { key: `test-${tag}`, name: "Rol de prueba" } });
+    const owner = await tx.owner.create({
+      data: { fullName: "Otro propietario", email: `owner-${tag}@test.invalid`, phone: "0000-0000" },
+    });
+    const user = await tx.user.create({ data: { name: "Dr. Otro", email: `other-${tag}@test.invalid`, roleId: role.id } });
+    const patient = await tx.patient.create({ data: { name: "Otro paciente", species: PatientSpecies.CAT, ownerId: owner.id } });
+    return { userId: user.id, patientId: patient.id };
+  }
+
+  it("rejects changing the responsible veterinarian of a DRAFT", async () => {
+    const error = await txError(async (tx, f) => {
+      const c = await createDraft(tx, f);
+      const o = await others(tx);
+      await tx.$executeRaw`
+        UPDATE "consultations" SET "veterinarianId" = ${o.userId}, "version" = "version" + 1 WHERE "id" = ${c.id}`;
+    });
+    expect(describeError(error)).toMatch(IMMUTABLE);
+  });
+
+  it("rejects moving a DRAFT to another patient", async () => {
+    const error = await txError(async (tx, f) => {
+      const c = await createDraft(tx, f);
+      const o = await others(tx);
+      await tx.$executeRaw`
+        UPDATE "consultations" SET "patientId" = ${o.patientId}, "version" = "version" + 1 WHERE "id" = ${c.id}`;
+    });
+    expect(describeError(error)).toMatch(IMMUTABLE);
+  });
+
+  it("rejects changing the creator of a DRAFT", async () => {
+    const error = await txError(async (tx, f) => {
+      const c = await createDraft(tx, f);
+      const o = await others(tx);
+      await tx.$executeRaw`
+        UPDATE "consultations" SET "createdById" = ${o.userId}, "version" = "version" + 1 WHERE "id" = ${c.id}`;
+    });
+    expect(describeError(error)).toMatch(IMMUTABLE);
+  });
+
+  it("rejects back-dating the creation of a DRAFT", async () => {
+    const error = await txError(async (tx, f) => {
+      const c = await createDraft(tx, f);
+      await tx.$executeRaw`
+        UPDATE "consultations" SET "createdAt" = '2000-01-01T00:00:00Z', "version" = "version" + 1 WHERE "id" = ${c.id}`;
+    });
+    expect(describeError(error)).toMatch(IMMUTABLE);
+  });
+
+  it("rejects an identity change through the audited helper too (no service in between)", async () => {
+    const error = await txError(async (tx, f) => {
+      const c = await createDraft(tx, f);
+      const o = await others(tx);
+      // Bypasses the service's narrowed types on purpose: the database is the last line.
+      await auditedUpdate(tx, f.ctx, "Consultation", c.id, { veterinarianId: o.userId }, { expectedVersion: 1 });
+    });
+    expect(describeError(error)).toMatch(IMMUTABLE);
+  });
+
+  it("still allows another user to edit and close a DRAFT, keeping the identity", async () => {
+    await inRollback(async (tx, f) => {
+      const c = await createDraft(tx, f);
+      const o = await others(tx);
+      const otherActor: SessionUser = { ...f.actor, id: o.userId, name: "Dr. Otro" };
+      await auditedUpdate(tx, { actor: otherActor }, "Consultation", c.id, { plan: "Control" }, { expectedVersion: 1 });
+      await close(tx, { ...f, actor: otherActor, ctx: { actor: otherActor } }, c.id, 2);
+
+      const row = await tx.consultation.findUniqueOrThrow({
+        where: { id: c.id },
+        select: { status: true, veterinarianId: true, patientId: true, createdById: true, updatedById: true, createdAt: true },
+      });
+      expect(row).toEqual({
+        status: ConsultationStatus.CLOSED,
+        veterinarianId: f.actor.id,
+        patientId: f.patientId,
+        createdById: f.actor.id,
+        updatedById: o.userId,
+        createdAt: c.createdAt,
+      });
+    });
+  });
+
+  it("keeps the closed-consultation rules: identity changes on a CLOSED row are still rejected", async () => {
+    const error = await txError(async (tx, f) => {
+      const c = await createDraft(tx, f);
+      await close(tx, f, c.id, 1);
+      const o = await others(tx);
+      await tx.$executeRaw`
+        UPDATE "consultations" SET "veterinarianId" = ${o.userId}, "deletedAt" = now(), "version" = "version" + 1
+        WHERE "id" = ${c.id}`;
+    });
+    expect(describeError(error)).toMatch(IMMUTABLE);
+  });
+});
+
 describe("Consultation: JSON sections", () => {
   it("accepts objects and rejects other JSON types", async () => {
     await inRollback(async (tx, f) => {

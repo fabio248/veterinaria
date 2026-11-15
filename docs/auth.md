@@ -115,6 +115,9 @@ import { Can } from "@/components/Can/Can";
 | `patients:write` | ✓ | ✓ |
 | `queue:manage` | ✓ | ✓ |
 | `queue:supervise` | ✓ | |
+| `consultations:read` | ✓ | ✓ |
 | `consultations:write` | ✓ | ✓ |
 
 Owners (`/api/owners`) are part of the patient record, so they use `patients:read` / `patients:write`.
+
+Clinical records are separate: `consultations:read` ("Ver consultas e historial clínico") is required to read consultations and a patient's clinical history, including SOAP notes, diagnosis and plan. `patients:read` only covers the patient and owner data (identification, contact, intake) and **does not** authorize reading SOAP information. It is granted initially to admins and veterinarians only; non-clinical roles such as recepción must not get it. The consultation module checks it through `CONSULTATION_PERMISSIONS` in `src/modules/consultations/constants.ts`.

@@ -84,7 +84,7 @@ async function seed(tx: Tx): Promise<Fixtures> {
     tx.patient.create({ data: { name, species: PatientSpecies.DOG, ownerId: owner.id, deletedAt }, select: { id: true } });
   const [active, other, deactivated] = [await patient("Activo"), await patient("Otro"), await patient("Desactivado", new Date())];
   return {
-    reader: sessionUser(vet.id, vet.name, ["patients:read"]),
+    reader: sessionUser(vet.id, vet.name, ["consultations:read"]),
     vet: { id: vet.id, name: vet.name },
     activePatient: active.id,
     otherPatient: other.id,
@@ -270,6 +270,21 @@ describe("listPatientConsultations (veterinaria_test)", () => {
     await withRollback(async (_tx, f) => {
       const noRead = sessionUser(f.vet.id, f.vet.name, ["consultations:write", "patients:write"]);
       await expect(listPatientConsultations(noRead, { patientId: f.activePatient })).rejects.toBeInstanceOf(ForbiddenError);
+    });
+  });
+
+  it("denies an actor with patients:read but without consultations:read (history and detail)", async () => {
+    await withRollback(async (tx, f) => {
+      const id = await addConsultation(tx, f, { patientId: f.activePatient, attendedAt: day("2026-02-01") });
+      const patientsOnly = sessionUser(f.vet.id, f.vet.name, ["patients:read", "patients:write"]);
+      await expect(listPatientConsultations(patientsOnly, { patientId: f.activePatient })).rejects.toMatchObject({
+        name: "ForbiddenError",
+        permission: "consultations:read",
+      });
+      await expect(getConsultationById(patientsOnly, id)).rejects.toMatchObject({
+        name: "ForbiddenError",
+        permission: "consultations:read",
+      });
     });
   });
 

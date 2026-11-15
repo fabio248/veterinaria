@@ -1,16 +1,14 @@
 import type { PermissionKey } from "@/lib/auth/types";
 
 /**
- * Permissions checked by the consultation services.
+ * Permissions checked by the consultation services. Always reference these,
+ * never the permission strings.
  *
- * `read` is TEMPORARILY `patients:read` ("Ver pacientes y sus expedientes"):
- * whoever holds it can read full consultations, including SOAP notes,
- * diagnosis and plan. Review with Fabio (owner of the permission catalog)
- * before granting `patients:read` to non-clinical roles such as recepción;
- * a dedicated `consultations:read` would then be needed. Change it only here.
+ * `read` gives access to full consultations, including SOAP notes, diagnosis
+ * and plan. `patients:read` alone does not authorize it.
  */
 export const CONSULTATION_PERMISSIONS = {
-  read: "patients:read",
+  read: "consultations:read",
   write: "consultations:write",
 } as const satisfies Record<string, PermissionKey>;
 
