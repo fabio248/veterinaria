@@ -21,6 +21,7 @@ vi.mock("@/modules/consultations/actions/consultation.actions", () => ({
   createConsultationDraftAction: vi.fn(),
   updateConsultationDraftAction: vi.fn(),
   getConsultationForEditAction: vi.fn(),
+  closeConsultationAction: vi.fn(),
 }));
 
 const { default: PatientHistoryPage } = await import("@/app/(app)/consultas/paciente/[patientId]/page");

@@ -9,11 +9,13 @@ import type { ConsultationActionResult, ConsultationReadResult, ConsultationWrit
 import type { ConsultationDetail } from "../../types";
 import { consultationDetail, FIXTURE_CONSULTATION, FIXTURE_PATIENT } from "../../ui/test-fixtures";
 
-const actions = vi.hoisted(() => ({ update: vi.fn(), read: vi.fn() }));
+const actions = vi.hoisted(() => ({ update: vi.fn(), read: vi.fn(), close: vi.fn() }));
 vi.mock("../../actions/consultation.actions", () => ({
   updateConsultationDraftAction: actions.update,
   getConsultationForEditAction: actions.read,
+  closeConsultationAction: actions.close,
 }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 /** next/link as an anchor that, like the real one, navigates only when onClick didn't cancel. */
 const navigation = vi.hoisted(() => ({ visited: [] as string[] }));

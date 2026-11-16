@@ -2,7 +2,12 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { consultationDetail, FIXTURE_PATIENT } from "../../ui/test-fixtures";
 
-vi.mock("../../actions/consultation.actions", () => ({ updateConsultationDraftAction: vi.fn(), getConsultationForEditAction: vi.fn() }));
+vi.mock("../../actions/consultation.actions", () => ({
+  updateConsultationDraftAction: vi.fn(),
+  getConsultationForEditAction: vi.fn(),
+  closeConsultationAction: vi.fn(),
+}));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 const { EditConsultationView } = await import("./EditConsultationView");
 
