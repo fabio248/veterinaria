@@ -12,8 +12,13 @@ import styles from "./consultation-form.module.scss";
 export type PhysicalExamSectionProps = {
   idPrefix: string;
   values: Record<PhysicalExamSystemKey, ExamEntryValue>;
-  /** Baseline entries, to recognize observations saved earlier under the current state. */
-  baseline: Record<PhysicalExamSystemKey, ExamEntryValue>;
+  /**
+   * The physical exam as persisted (form.baseline.storedExam): what was loaded
+   * from the server or sent in the last confirmed save. The only source for
+   * calling an observation "guardada". Not baseline.values, which also keeps
+   * text retained locally and left out of the payload.
+   */
+  storedExam: Record<string, unknown> | null;
   errors: ConsultationFieldErrors;
   onStatusChange: (system: PhysicalExamSystemKey, status: PhysicalExamStatus | null) => void;
   onNotesChange: (system: PhysicalExamSystemKey, notes: string) => void;
@@ -24,13 +29,26 @@ export const RETAINED_NOTES_NOTICE =
 export const SAVED_NOTES_HINT = "Observación guardada anteriormente con este estado. Se conserva mientras no cambies el estado.";
 
 /**
+ * The persisted observation of `key` under `status`, or null. Same entry shape
+ * the form model reads ({ status, notes? }); no extra normalization.
+ */
+function persistedNotes(storedExam: Record<string, unknown> | null, key: string, status: PhysicalExamStatus | null): string | null {
+  const stored = storedExam?.[key];
+  if (status === null || stored === null || typeof stored !== "object" || Array.isArray(stored)) return null;
+  const entry = stored as { status?: unknown; notes?: unknown };
+  if (entry.status !== status || typeof entry.notes !== "string" || entry.notes.trim() === "") return null;
+  return entry.notes;
+}
+
+/**
  * The 11 body systems, each a three-state selector plus "sin registrar".
  * Observations are editable for "Anormal" and "No evaluado". Switching to a
  * state without observations keeps the text in the form (and says so) but
- * doesn't send it; observations stored earlier under the current state stay
- * visible and are resent untouched.
+ * doesn't send it. An observation is shown as saved only when the persisted
+ * exam has it under the current state with the same text (e.g. a legacy
+ * observation stored under Normal); it stays visible and is resent untouched.
  */
-export function PhysicalExamSection({ idPrefix, values, baseline, errors, onStatusChange, onNotesChange }: PhysicalExamSectionProps) {
+export function PhysicalExamSection({ idPrefix, values, storedExam, errors, onStatusChange, onNotesChange }: PhysicalExamSectionProps) {
   const titleId = `${idPrefix}-exam-title`;
   const errorId = `${idPrefix}-exam-error`;
   return (
@@ -45,11 +63,11 @@ export function PhysicalExamSection({ idPrefix, values, baseline, errors, onStat
       <div className={styles.systems}>
         {PHYSICAL_EXAM_SYSTEMS.map(({ key, label }) => {
           const entry = values[key];
-          const saved = baseline[key];
-          const unchanged = entry.status === saved.status && entry.notes === saved.notes;
           const hasNotes = entry.notes.trim() !== "";
           const editable = statusAdmitsNotes(entry.status);
-          const savedUnderThisState = !editable && unchanged && hasNotes && entry.status !== null;
+          // Saved = persisted under this same state with this same text. Anything else with text is only local.
+          const persisted = editable ? null : persistedNotes(storedExam, key, entry.status);
+          const savedUnderThisState = persisted !== null && entry.notes === persisted;
           const retained = !editable && !savedUnderThisState && hasNotes;
           const systemId = `${idPrefix}-exam-${key}`;
 
@@ -75,7 +93,7 @@ export function PhysicalExamSection({ idPrefix, values, baseline, errors, onStat
                   // Read-only: editing it would change the entry and stop it being resent as stored.
                   <div className={styles.notice}>
                     <p>
-                      <strong>Observación guardada:</strong> {entry.notes}
+                      <strong>Observación guardada:</strong> {persisted}
                     </p>
                     <p>{SAVED_NOTES_HINT}</p>
                   </div>

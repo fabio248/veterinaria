@@ -425,3 +425,18 @@ describe("uncertain close", () => {
     expect(screen.getByRole("button", { name: "Comprobar estado actual" })).toBeInTheDocument();
   });
 });
+
+describe("AUD-02: closing with an observation retained only locally", () => {
+  it("T7: the close payload excludes it and the closed form doesn't present it as saved", async () => {
+    renderForm(); // complete draft, no physical exam stored
+    const ears = () => screen.getByRole("group", { name: "Oídos" });
+    await userEvent.click(within(ears()).getByRole("radio", { name: "Anormal" }));
+    await userEvent.type(textbox("Hallazgos — Oídos"), "Otitis externa");
+    await userEvent.click(within(ears()).getByRole("radio", { name: "Normal" }));
+    await closeAndConfirm();
+
+    expect(actions.close).toHaveBeenCalledWith({ id: FIXTURE_CONSULTATION, expectedVersion: 3, physicalExam: { oidos: { status: "normal" } } });
+    expect(textbox("P — Plan")).toBeDisabled(); // closed: read-only
+    expect(within(ears()).queryByText("Observación guardada:")).not.toBeInTheDocument();
+  });
+});

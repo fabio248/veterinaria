@@ -309,3 +309,100 @@ describe("read-only and busy", () => {
     expect(document.querySelector("form")).toHaveAttribute("aria-busy", "true");
   });
 });
+
+/**
+ * AUD-02: «Observación guardada» must reflect what is persisted (baseline.storedExam),
+ * never text that is only retained locally and was left out of the payload.
+ */
+describe("AUD-02: persisted vs locally retained exam observations", () => {
+  const SAVED_LABEL = "Observación guardada:";
+  const RETAINED = /Tus observaciones se conservan en el formulario, pero no se guardarán/;
+  const group = (name: string) => screen.getByRole("group", { name });
+
+  /** Anormal → type → Normal on a system, leaving the text retained locally. */
+  async function retainOn(system: string, notes: string) {
+    const g = group(system);
+    await userEvent.click(within(g).getByRole("radio", { name: "Anormal" }));
+    await userEvent.type(textbox(`Hallazgos — ${system}`), notes);
+    await userEvent.click(within(g).getByRole("radio", { name: "Normal" }));
+  }
+
+  /** Prepares an update, checks its exam payload, and applies a confirmed save. */
+  function saveExpectingExam(expectedExam: unknown, version = 4) {
+    const prepared = harness.form.prepare("update")!;
+    expect(prepared.input.physicalExam).toEqual(expectedExam);
+    act(() => harness.form.applyResult(prepared, ok(version)));
+  }
+
+  it("T1: a new observation retained under Normal is not shown as saved after a successful save", async () => {
+    render(<Harness options={editOptions({ physicalExam: null })} />);
+    await retainOn("Oídos", "Otitis externa");
+    saveExpectingExam({ oidos: { status: "normal" } }); // excluded from the payload
+
+    const ears = group("Oídos");
+    expect(within(ears).queryByText(SAVED_LABEL)).not.toBeInTheDocument();
+    expect(within(ears).getByText(RETAINED)).toBeInTheDocument(); // still identified as local, not persisted
+  });
+
+  it("T2: an observation persisted under Anormal stops counting as saved once Normal is saved", async () => {
+    render(<Harness options={editOptions({ physicalExam: { oidos: { status: "abnormal", notes: "Otitis" } } })} />);
+    await userEvent.click(within(group("Oídos")).getByRole("radio", { name: "Normal" }));
+    saveExpectingExam({ oidos: { status: "normal" } }); // the stored observation is removed
+
+    const ears = group("Oídos");
+    expect(within(ears).queryByText(SAVED_LABEL)).not.toBeInTheDocument();
+    expect(within(ears).getByText(RETAINED)).toBeInTheDocument(); // the text may stay in memory
+  });
+
+  it("T3: after that save, going back to Anormal brings the local text back and sends it", async () => {
+    render(<Harness options={editOptions({ physicalExam: { oidos: { status: "abnormal", notes: "Otitis" } } })} />);
+    await userEvent.click(within(group("Oídos")).getByRole("radio", { name: "Normal" }));
+    saveExpectingExam({ oidos: { status: "normal" } });
+
+    await userEvent.click(within(group("Oídos")).getByRole("radio", { name: "Anormal" }));
+    expect(textbox("Hallazgos — Oídos")).toHaveValue("Otitis");
+    expect(harness.form.prepare("update")?.input.physicalExam).toEqual({ oidos: { status: "abnormal", notes: "Otitis" } });
+  });
+
+  it("T4: an observation really stored under Normal stays identified as saved, also after saving another field", async () => {
+    render(<Harness options={editOptions({ physicalExam: { ojos: { status: "normal", notes: "Guardada antes" } } })} />);
+    const eyes = () => group("Ojos");
+    expect(within(eyes()).getByText(SAVED_LABEL)).toBeInTheDocument();
+    expect(within(eyes()).getByText("Guardada antes")).toBeInTheDocument();
+
+    await userEvent.type(textbox("P — Plan"), "Control");
+    const prepared = harness.form.prepare("update")!;
+    expect(prepared.input).not.toHaveProperty("physicalExam"); // untouched: not resent
+    act(() => harness.form.applyResult(prepared, ok(4)));
+
+    expect(within(eyes()).getByText(SAVED_LABEL)).toBeInTheDocument();
+    expect(within(eyes()).queryByText(RETAINED)).not.toBeInTheDocument();
+  });
+
+  it("T5: reloading the persisted version (no observation) shows no saved label and no discarded text", async () => {
+    render(<Harness options={editOptions({ physicalExam: null })} />);
+    await retainOn("Oídos", "Otitis externa");
+    saveExpectingExam({ oidos: { status: "normal" } });
+
+    act(() => harness.form.loadDetail(consultationDetail({ version: 4, physicalExam: { oidos: { status: "normal" } } })));
+    const ears = group("Oídos");
+    expect(within(ears).queryByText(SAVED_LABEL)).not.toBeInTheDocument();
+    expect(within(ears).queryByText(RETAINED)).not.toBeInTheDocument();
+    expect(screen.queryByText("Otitis externa")).not.toBeInTheDocument();
+    await userEvent.click(within(ears).getByRole("radio", { name: "Anormal" }));
+    expect(textbox("Hallazgos — Oídos")).toHaveValue(""); // discarded text doesn't come back
+  });
+
+  it("T6: a save without effective changes (same version) with retained text shows no saved label", async () => {
+    render(<Harness options={editOptions({ physicalExam: { oidos: { status: "normal" } } })} />);
+    await retainOn("Oídos", "Otitis externa"); // exam back to what is stored: not an effective change
+    await userEvent.type(textbox("P — Plan"), " ");
+    const prepared = harness.form.prepare("update")!;
+    expect(prepared.input).not.toHaveProperty("physicalExam");
+    act(() => harness.form.applyResult(prepared, ok(3))); // server wrote nothing: same version
+
+    const ears = group("Oídos");
+    expect(within(ears).queryByText(SAVED_LABEL)).not.toBeInTheDocument();
+    expect(within(ears).getByText(RETAINED)).toBeInTheDocument();
+  });
+});

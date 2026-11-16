@@ -70,7 +70,7 @@ export function ConsultationForm({
         <PhysicalExamSection
           idPrefix={idPrefix}
           values={form.values.exam}
-          baseline={form.baseline.values.exam}
+          storedExam={form.baseline.storedExam}
           errors={form.fieldErrors}
           onStatusChange={form.setExamStatus}
           onNotesChange={form.setExamNotes}

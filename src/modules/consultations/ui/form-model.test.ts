@@ -203,6 +203,16 @@ describe("action payloads", () => {
 });
 
 describe("baselineAfterSave", () => {
+  it("T8 (AUD-02): keeps values and storedExam apart: retained text stays in values, never in storedExam", () => {
+    const baseline = baselineFromDetail(consultationDetail({ physicalExam: { oidos: { status: "abnormal", notes: "Otitis" } } }));
+    const submitted = edit(baseline.values, (v) => {
+      v.exam.oidos.status = "normal"; // text retained locally
+    });
+    const saved = baselineAfterSave(submitted, baseline);
+    expect(saved.values.exam.oidos).toEqual({ status: "normal", notes: "Otitis" });
+    expect(saved.storedExam).toEqual({ oidos: { status: "normal" } });
+  });
+
   it("makes the submitted values the new baseline, so later edits are the only pending changes", () => {
     const baseline = baselineFromDetail(consultationDetail());
     const submitted = edit(baseline.values, (v) => {
