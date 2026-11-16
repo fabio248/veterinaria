@@ -2,7 +2,7 @@
  * The creation flow: the real form, hook and payload model; the server action
  * and the router are mocked.
  */
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ConsultationActionResult, ConsultationWriteReceipt } from "../../actions/action-result";
@@ -193,6 +193,23 @@ describe("creating", () => {
     }
   });
 
+  it("G-4: one SOAP field, a decimal weight and one exam system with status and findings: exactly those, in one call", async () => {
+    render(<NewConsultationForm patientId={PATIENT} />);
+    await userEvent.type(textbox("P — Plan"), "Dieta blanda 3 días");
+    await userEvent.type(textbox("Peso"), "4,5");
+    await userEvent.click(within(screen.getByRole("group", { name: "Oídos" })).getByRole("radio", { name: "Anormal" }));
+    await userEvent.type(textbox("Hallazgos — Oídos"), "Otitis externa");
+    await userEvent.click(saveButton());
+
+    expect(action.create).toHaveBeenCalledTimes(1);
+    expect(action.create.mock.calls[0][0]).toStrictEqual({
+      patientId: PATIENT,
+      plan: "Dieta blanda 3 días",
+      weightKg: "4,5",
+      physicalExam: { oidos: { status: "abnormal", notes: "Otitis externa" } },
+    });
+  });
+
   it("navigates to the new consultation's detail with the server's id", async () => {
     render(<NewConsultationForm patientId={PATIENT} />);
     await userEvent.click(saveButton());
@@ -334,10 +351,54 @@ describe("failures", () => {
   ] as const)("%s: shows the message, blocks saving and offers the history", async (code, message) => {
     action.create.mockResolvedValueOnce({ ok: false, code, message });
     render(<NewConsultationForm patientId={PATIENT} />);
+    await userEvent.type(textbox("Motivo de consulta"), "Vómito");
     await userEvent.click(saveButton());
     expect(screen.getByRole("alert")).toHaveTextContent(message);
     expect(saveButton()).toBeDisabled();
     expect(screen.getByRole("link", { name: "Ir al historial del paciente" })).toHaveAttribute("href", `/consultas/paciente/${PATIENT}`);
+    expect(textbox("Motivo de consulta")).toHaveValue("Vómito");
+
+    act(() => saveButton().closest("form")!.requestSubmit());
+    expect(action.create).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["NOT_FOUND", { ok: false, code: "NOT_FOUND", message: "La consulta no existe." }],
+    ["DEACTIVATED", { ok: false, code: "DEACTIVATED", message: "La consulta está desactivada y no se puede modificar." }],
+    ["CLOSED", { ok: false, code: "CLOSED", message: "La consulta está cerrada y es de solo lectura." }],
+    [
+      "STALE_VERSION",
+      {
+        ok: false,
+        code: "STALE_VERSION",
+        message: "Otra persona guardó cambios en esta consulta. Recarga para ver la versión actual antes de continuar.",
+        expectedVersion: 0,
+        currentVersion: 1,
+      },
+    ],
+  ] as const)("G-1: %s can't come from a create: blocked (never a dead enabled button), data kept, no second write", async (_code, failure) => {
+    action.create.mockResolvedValueOnce(failure as Result);
+    render(<NewConsultationForm patientId={PATIENT} />);
+    await userEvent.type(textbox("Motivo de consulta"), "Vómito");
+    await userEvent.click(saveButton());
+
+    // A creation-specific message instead of the domain text about editing an existing consultation.
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("No se pudo crear el borrador");
+    expect(alert).toHaveTextContent("El servidor rechazó la creación");
+    expect(screen.queryByText(failure.message, { exact: false })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Borrador creado/)).not.toBeInTheDocument();
+
+    expect(saveButton()).toBeDisabled();
+    expect(saveButton()).toHaveTextContent("Guardar borrador");
+    expect(textbox("Motivo de consulta")).toHaveValue("Vómito");
+    expect(screen.getByRole("link", { name: "Ir al historial del paciente" })).toHaveAttribute("href", `/consultas/paciente/${PATIENT}`);
+    expect(router.push).not.toHaveBeenCalled();
+
+    await userEvent.click(saveButton());
+    act(() => saveButton().closest("form")!.requestSubmit());
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(action.create).toHaveBeenCalledTimes(1);
   });
 
   it("uncertain result (no response): says it can't confirm, never claims failure, never retries, keeps the data", async () => {
@@ -379,6 +440,56 @@ describe("unsaved changes warning", () => {
     await userEvent.type(textbox("Motivo de consulta"), "Vómito");
     await userEvent.click(saveButton());
     expect(unloadIsBlocked()).toBe(true);
+  });
+
+  it("G-3: warns while an empty form is being saved, and stops once the creation is confirmed", async () => {
+    const pending = deferred<Result>();
+    action.create.mockReturnValue(pending.promise);
+    render(<NewConsultationForm patientId={PATIENT} />);
+    expect(unloadIsBlocked()).toBe(false);
+
+    await userEvent.click(saveButton());
+    expect(unloadIsBlocked()).toBe(true);
+
+    await act(async () => pending.resolve(created()));
+    expect(unloadIsBlocked()).toBe(false);
+  });
+
+  it("G-3: warns while a filled form is being saved, and stops once the creation is confirmed", async () => {
+    const pending = deferred<Result>();
+    action.create.mockReturnValue(pending.promise);
+    render(<NewConsultationForm patientId={PATIENT} />);
+    await userEvent.type(textbox("Motivo de consulta"), "Vómito");
+
+    await userEvent.click(saveButton());
+    expect(unloadIsBlocked()).toBe(true);
+
+    await act(async () => pending.resolve(created(false)));
+    expect(unloadIsBlocked()).toBe(false);
+  });
+
+  it("G-3: an empty form stops warning once a validation rejection brings it back to idle", async () => {
+    const pending = deferred<Result>();
+    action.create.mockReturnValue(pending.promise);
+    render(<NewConsultationForm patientId={PATIENT} />);
+    await userEvent.click(saveButton());
+    expect(unloadIsBlocked()).toBe(true);
+
+    await act(async () => pending.resolve({ ok: false, code: "INVALID_INPUT", message: "Revisa los campos marcados.", fieldErrors: {}, formErrors: [] }));
+    expect(saveButton()).toBeEnabled();
+    expect(unloadIsBlocked()).toBe(false);
+  });
+
+  it("G-3: removes the listener when the form unmounts while a save is pending", async () => {
+    const pending = deferred<Result>();
+    action.create.mockReturnValue(pending.promise);
+    const { unmount } = render(<NewConsultationForm patientId={PATIENT} />);
+    await userEvent.click(saveButton());
+    expect(unloadIsBlocked()).toBe(true);
+
+    unmount();
+    expect(unloadIsBlocked()).toBe(false);
+    await act(async () => pending.resolve(created()));
   });
 
   it("removes the listener when the form unmounts", async () => {

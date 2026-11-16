@@ -17,12 +17,28 @@ import styles from "./new-consultation.module.scss";
  * submitting -> one request in flight; nothing else can start
  * created    -> confirmed by the server; never submitted again
  * uncertain  -> it may or may not have been created (no response, or UNEXPECTED: see below)
- * blocked    -> the server said creating is impossible here (no permission, patient missing/inactive)
+ * blocked    -> the server rejected the creation and trying again from here can't succeed: no
+ *               permission, patient missing/inactive, or a code a create can't produce
+ *
+ * Only INVALID_INPUT (a confirmed rejection of the values) goes back to idle.
  */
 type Phase = "idle" | "submitting" | "created" | "uncertain" | "blocked";
 
-/** Failures after which trying again from this screen can't succeed. */
+/** Expected rejections of a create; their domain messages already fit this screen. */
 const BLOCKING_CODES: ReadonlySet<ConsultationActionErrorCode> = new Set(["FORBIDDEN", "PATIENT_NOT_FOUND", "PATIENT_INACTIVE"]);
+
+/**
+ * Shown for a rejection a create can't produce (NOT_FOUND, DEACTIVATED, CLOSED,
+ * STALE_VERSION): their domain messages talk about editing an existing
+ * consultation, which isn't an option here. It is a confirmed rejection, so it
+ * never claims the draft was created.
+ */
+export const INCOMPATIBLE_STATUS = {
+  tone: "error",
+  title: "No se pudo crear el borrador",
+  message:
+    "El servidor rechazó la creación con una respuesta inesperada para una consulta nueva. Tus datos siguen en el formulario. Revisa el historial del paciente antes de intentarlo de nuevo desde una pantalla nueva.",
+} as const;
 
 export const UNCERTAIN_STATUS = {
   tone: "warning",
@@ -63,7 +79,8 @@ export function NewConsultationForm({ patientId, intro }: NewConsultationFormPro
   const [phase, setPhase] = useState<Phase>("idle");
   const inFlight = useRef(false);
 
-  useUnsavedChangesWarning(form.dirty && phase !== "created");
+  // While a create is pending, leaving would hide whether it happened: warn even with an empty form.
+  useUnsavedChangesWarning((form.dirty || phase === "submitting") && phase !== "created");
 
   function markUncertain() {
     // The guard stays closed: never retried automatically, nor from this form instance.
@@ -105,12 +122,14 @@ export function NewConsultationForm({ patientId, intro }: NewConsultationFormPro
       markUncertain();
       return;
     }
-    if (BLOCKING_CODES.has(result.code)) {
-      setPhase("blocked");
+    if (result.code === "INVALID_INPUT") {
+      inFlight.current = false; // the user may fix the fields and save again
+      setPhase("idle");
       return;
     }
-    inFlight.current = false; // validation: the user may fix the fields and save again
-    setPhase("idle");
+    // Every other confirmed rejection: the guard stays closed and the values stay in the form.
+    setPhase("blocked");
+    if (!BLOCKING_CODES.has(result.code)) form.showStatus(INCOMPATIBLE_STATUS);
   }
 
   /** The question to ask before leaving through one of this screen's links, or null to leave freely. */
