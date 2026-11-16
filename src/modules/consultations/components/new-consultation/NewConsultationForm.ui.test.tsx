@@ -1,0 +1,390 @@
+/**
+ * The creation flow: the real form, hook and payload model; the server action
+ * and the router are mocked.
+ */
+import { act, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { ConsultationActionResult, ConsultationWriteReceipt } from "../../actions/action-result";
+
+const router = vi.hoisted(() => ({ push: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
+
+const action = vi.hoisted(() => ({ create: vi.fn() }));
+vi.mock("../../actions/consultation.actions", () => ({ createConsultationDraftAction: action.create }));
+
+/**
+ * next/link as a plain anchor that, like the real one (link.js: onClick, then
+ * `if (e.defaultPrevented) return`), navigates only when onClick didn't cancel.
+ * Navigations are recorded instead of letting jsdom follow the href.
+ */
+const navigation = vi.hoisted(() => ({ visited: [] as string[] }));
+vi.mock("next/link", () => ({
+  default: ({ href, onClick, children, ...rest }: React.ComponentProps<"a"> & { href: string }) => (
+    <a
+      href={href}
+      {...rest}
+      onClick={(event) => {
+        onClick?.(event);
+        if (!event.defaultPrevented) navigation.visited.push(href);
+        event.preventDefault();
+      }}
+    >
+      {children}
+    </a>
+  ),
+}));
+
+const { NewConsultationForm } = await import("./NewConsultationForm");
+
+const PATIENT = "3f1c2b9e-8a4d-4f6b-9c2e-1a2b3c4d5e6f";
+const CREATED = "9b2d7e10-5c3a-4e8f-a1b2-c3d4e5f60718";
+
+type Result = ConsultationActionResult<ConsultationWriteReceipt>;
+
+function created(viewRefreshed = true): Result {
+  return { ok: true, viewRefreshed, data: { id: CREATED, patientId: PATIENT, status: "DRAFT", version: 1, savedAt: "2026-11-15T16:42:00.000Z" } };
+}
+
+/** A promise the test resolves or rejects when it wants. */
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+const saveButton = () => screen.getByRole("button", { name: /Guardar borrador|Guardando…|Borrador creado/ });
+const textbox = (name: string) => screen.getByRole("textbox", { name });
+
+/** Dispatches beforeunload and reports whether the page asked to confirm. */
+function unloadIsBlocked(): boolean {
+  const event = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(event);
+  return event.defaultPrevented;
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.restoreAllMocks();
+  navigation.visited = [];
+  action.create.mockResolvedValue(created());
+});
+
+const HISTORY = `/consultas/paciente/${PATIENT}`;
+const cancelLink = () => screen.getByRole("link", { name: "Cancelar" });
+const backLink = () => screen.getByRole("link", { name: "← Historial clínico" });
+
+describe("leaving through this screen's links", () => {
+  it.each([
+    ["Cancelar", cancelLink],
+    ["← Historial clínico", backLink],
+  ])("%s without changes: leaves without asking", async (_label, link) => {
+    const confirm = vi.spyOn(window, "confirm");
+    render(<NewConsultationForm patientId={PATIENT} />);
+    await userEvent.click(link());
+    expect(confirm).not.toHaveBeenCalled();
+    expect(navigation.visited).toEqual([HISTORY]);
+  });
+
+  it.each([
+    ["Cancelar", cancelLink],
+    ["← Historial clínico", backLink],
+  ])("%s with changes, rejected: stays and keeps the form", async (_label, link) => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    render(<NewConsultationForm patientId={PATIENT} />);
+    await userEvent.type(textbox("Motivo de consulta"), "Vómito");
+    await userEvent.click(link());
+    expect(confirm).toHaveBeenCalledWith("Tienes cambios sin guardar. ¿Salir y descartarlos?");
+    expect(navigation.visited).toEqual([]);
+    expect(textbox("Motivo de consulta")).toHaveValue("Vómito");
+  });
+
+  it.each([
+    ["Cancelar", cancelLink],
+    ["← Historial clínico", backLink],
+  ])("%s with changes, accepted: leaves", async (_label, link) => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    render(<NewConsultationForm patientId={PATIENT} />);
+    await userEvent.type(textbox("Motivo de consulta"), "Vómito");
+    await userEvent.click(link());
+    expect(navigation.visited).toEqual([HISTORY]);
+  });
+
+  it("while saving, asks before leaving even with an empty form", async () => {
+    const pending = deferred<Result>();
+    action.create.mockReturnValue(pending.promise);
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    render(<NewConsultationForm patientId={PATIENT} />);
+    await userEvent.click(saveButton());
+    await userEvent.click(cancelLink());
+    expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/^Se está guardando el borrador/));
+    expect(navigation.visited).toEqual([]);
+    await act(async () => pending.resolve(created()));
+  });
+
+  it("after an uncertain result, the history stays reachable but asks before discarding the data", async () => {
+    action.create.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+    render(<NewConsultationForm patientId={PATIENT} />);
+    await userEvent.type(textbox("Motivo de consulta"), "Vómito");
+    await userEvent.click(saveButton());
+
+    const historyLink = screen.getByRole("link", { name: "Ir al historial del paciente" });
+    await userEvent.click(historyLink);
+    expect(confirm).toHaveBeenLastCalledWith(expect.stringMatching(/no se han confirmado y se descartarán/));
+    expect(navigation.visited).toEqual([]);
+    expect(textbox("Motivo de consulta")).toHaveValue("Vómito");
+
+    await userEvent.click(historyLink);
+    expect(navigation.visited).toEqual([HISTORY]);
+  });
+
+  it("after a confirmed creation, leaves without asking", async () => {
+    const confirm = vi.spyOn(window, "confirm");
+    render(<NewConsultationForm patientId={PATIENT} />);
+    await userEvent.type(textbox("Motivo de consulta"), "Vómito");
+    await userEvent.click(saveButton());
+    await userEvent.click(screen.getByRole("link", { name: "Volver al historial" }));
+    expect(confirm).not.toHaveBeenCalled();
+    expect(navigation.visited).toEqual([HISTORY]);
+  });
+});
+
+describe("rendering", () => {
+  it("renders the shared form, the save button and a way back", () => {
+    render(<NewConsultationForm patientId={PATIENT} />);
+    expect(screen.getByRole("region", { name: "Motivo y notas SOAP" })).toBeInTheDocument();
+    expect(saveButton()).toHaveTextContent("Guardar borrador");
+    expect(saveButton()).toBeEnabled();
+    expect(screen.getByRole("link", { name: "Cancelar" })).toHaveAttribute("href", `/consultas/paciente/${PATIENT}`);
+  });
+
+  it("never autosaves: typing in many fields calls nothing", async () => {
+    render(<NewConsultationForm patientId={PATIENT} />);
+    await userEvent.type(textbox("Motivo de consulta"), "Vómito");
+    await userEvent.type(textbox("P — Plan"), "Dieta");
+    await userEvent.type(textbox("Peso"), "4,2");
+    await userEvent.tab();
+    expect(action.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("creating", () => {
+  it("creates an empty draft (nothing is required to save)", async () => {
+    render(<NewConsultationForm patientId={PATIENT} />);
+    await userEvent.click(saveButton());
+    expect(action.create).toHaveBeenCalledWith({ patientId: PATIENT });
+  });
+
+  it("creates a partial draft with only the filled fields, decimals as typed for the server to normalize", async () => {
+    render(<NewConsultationForm patientId={PATIENT} />);
+    await userEvent.type(textbox("Motivo de consulta"), "Vómito");
+    await userEvent.type(textbox("Peso"), "4,2");
+    await userEvent.click(saveButton());
+    expect(action.create).toHaveBeenCalledTimes(1);
+    const [input] = action.create.mock.calls[0];
+    expect(input).toEqual({ patientId: PATIENT, chiefComplaint: "Vómito", weightKg: "4,2" });
+    for (const key of ["veterinarianId", "createdById", "updatedById", "status", "closedAt", "attendedAt", "version", "id"]) {
+      expect(input).not.toHaveProperty(key);
+    }
+  });
+
+  it("navigates to the new consultation's detail with the server's id", async () => {
+    render(<NewConsultationForm patientId={PATIENT} />);
+    await userEvent.click(saveButton());
+    expect(router.push).toHaveBeenCalledWith(`/consultas/${CREATED}`);
+    expect(screen.getByRole("status")).toHaveTextContent("Borrador creado a las");
+    expect(saveButton()).toHaveTextContent("Borrador creado");
+    expect(saveButton()).toBeDisabled();
+  });
+
+  it("treats viewRefreshed: false as a confirmed creation", async () => {
+    action.create.mockResolvedValue(created(false));
+    render(<NewConsultationForm patientId={PATIENT} />);
+    await userEvent.click(saveButton());
+    expect(router.push).toHaveBeenCalledWith(`/consultas/${CREATED}`);
+    expect(screen.getByRole("status")).toHaveTextContent("Los cambios están guardados");
+    expect(saveButton()).toBeDisabled();
+  });
+
+  it("never creates again after a confirmed creation, even if navigation fails", async () => {
+    router.push.mockImplementationOnce(() => {
+      throw new Error("navigation failed");
+    });
+    render(<NewConsultationForm patientId={PATIENT} />);
+    await userEvent.click(saveButton());
+    expect(screen.getByRole("link", { name: "Ver la consulta creada" })).toHaveAttribute("href", `/consultas/${CREATED}`);
+
+    act(() => saveButton().closest("form")!.requestSubmit());
+    expect(action.create).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("double submission", () => {
+  it("a double click sends one request; while pending the button and fields are disabled and saving is shown", async () => {
+    const pending = deferred<Result>();
+    action.create.mockReturnValue(pending.promise);
+    render(<NewConsultationForm patientId={PATIENT} />);
+    await userEvent.type(textbox("Motivo de consulta"), "Vómito");
+
+    await userEvent.dblClick(saveButton());
+    expect(action.create).toHaveBeenCalledTimes(1);
+    expect(saveButton()).toHaveTextContent("Guardando…");
+    expect(saveButton()).toBeDisabled();
+    expect(saveButton()).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByRole("status")).toHaveTextContent("Guardando…");
+    expect(textbox("Motivo de consulta")).toBeDisabled();
+
+    // Enter can't start another creation either.
+    act(() => saveButton().closest("form")!.requestSubmit());
+    expect(action.create).toHaveBeenCalledTimes(1);
+
+    await act(async () => pending.resolve(created()));
+    expect(action.create).toHaveBeenCalledTimes(1);
+  });
+
+  it("two submissions in the same tick still send one request (synchronous guard)", async () => {
+    const pending = deferred<Result>();
+    action.create.mockReturnValue(pending.promise);
+    render(<NewConsultationForm patientId={PATIENT} />);
+    const formElement = saveButton().closest("form")!;
+    act(() => {
+      formElement.requestSubmit();
+      formElement.requestSubmit();
+    });
+    expect(action.create).toHaveBeenCalledTimes(1);
+    await act(async () => pending.resolve(created()));
+  });
+});
+
+describe("failures", () => {
+  it("validation: keeps every value, shows the field message and allows saving again", async () => {
+    action.create.mockResolvedValueOnce({
+      ok: false,
+      code: "INVALID_INPUT",
+      message: "Revisa los campos marcados.",
+      fieldErrors: { weightKg: ["El peso debe ser un número."] },
+      formErrors: [],
+    });
+    render(<NewConsultationForm patientId={PATIENT} />);
+    await userEvent.type(textbox("Motivo de consulta"), "Vómito");
+    await userEvent.type(textbox("Peso"), ",");
+    await userEvent.click(saveButton());
+
+    expect(textbox("Motivo de consulta")).toHaveValue("Vómito");
+    expect(textbox("Peso")).toHaveValue(",");
+    expect(textbox("Peso")).toHaveAccessibleDescription(/El peso debe ser un número\./);
+    expect(screen.getByRole("alert")).toHaveTextContent("Revisa los campos marcados.");
+    expect(router.push).not.toHaveBeenCalled();
+
+    expect(saveButton()).toBeEnabled();
+    await userEvent.clear(textbox("Peso"));
+    await userEvent.type(textbox("Peso"), "4.2");
+    await userEvent.click(saveButton());
+    expect(action.create).toHaveBeenCalledTimes(2);
+  });
+
+  it("UNEXPECTED is treated as uncertain (a COMMIT may have succeeded): data kept, blocked, no second write", async () => {
+    action.create.mockResolvedValueOnce({ ok: false, code: "UNEXPECTED", message: "No se pudo completar la operación. Intenta de nuevo." });
+    render(<NewConsultationForm patientId={PATIENT} />);
+    await userEvent.type(textbox("Motivo de consulta"), "Vómito");
+    await userEvent.type(textbox("P — Plan"), "Dieta");
+    await userEvent.click(saveButton());
+
+    // Never "try again": the uncertain message replaces the generic one.
+    const status = screen.getByRole("status");
+    expect(status).toHaveTextContent("No se pudo confirmar el resultado");
+    expect(status).toHaveTextContent("no sabemos si la consulta se creó");
+    expect(screen.queryByText(/Intenta de nuevo/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    expect(textbox("Motivo de consulta")).toHaveValue("Vómito");
+    expect(textbox("P — Plan")).toHaveValue("Dieta");
+    expect(saveButton()).toBeDisabled();
+    expect(screen.getByRole("link", { name: "Ir al historial del paciente" })).toHaveAttribute("href", `/consultas/paciente/${PATIENT}`);
+
+    await userEvent.click(saveButton());
+    act(() => saveButton().closest("form")!.requestSubmit());
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(action.create).toHaveBeenCalledTimes(1);
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it("validation stays retryable (it is a confirmed rejection before any write)", async () => {
+    action.create.mockResolvedValueOnce({
+      ok: false,
+      code: "INVALID_INPUT",
+      message: "Revisa los campos marcados.",
+      fieldErrors: { plan: ["El plan admite como máximo 50,000 caracteres."] },
+      formErrors: [],
+    });
+    render(<NewConsultationForm patientId={PATIENT} />);
+    await userEvent.click(saveButton());
+    expect(saveButton()).toBeEnabled();
+  });
+
+  it.each([
+    ["FORBIDDEN", "No tienes permiso para realizar esta acción con consultas."],
+    ["PATIENT_NOT_FOUND", "El paciente no existe."],
+    ["PATIENT_INACTIVE", "El paciente está desactivado; no se pueden registrar consultas nuevas."],
+  ] as const)("%s: shows the message, blocks saving and offers the history", async (code, message) => {
+    action.create.mockResolvedValueOnce({ ok: false, code, message });
+    render(<NewConsultationForm patientId={PATIENT} />);
+    await userEvent.click(saveButton());
+    expect(screen.getByRole("alert")).toHaveTextContent(message);
+    expect(saveButton()).toBeDisabled();
+    expect(screen.getByRole("link", { name: "Ir al historial del paciente" })).toHaveAttribute("href", `/consultas/paciente/${PATIENT}`);
+  });
+
+  it("uncertain result (no response): says it can't confirm, never claims failure, never retries, keeps the data", async () => {
+    action.create.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    render(<NewConsultationForm patientId={PATIENT} />);
+    await userEvent.type(textbox("Motivo de consulta"), "Vómito");
+    await userEvent.click(saveButton());
+
+    const status = screen.getByRole("status");
+    expect(status).toHaveTextContent("No se pudo confirmar el resultado");
+    expect(status).toHaveTextContent("no sabemos si la consulta se creó");
+    expect(status).not.toHaveTextContent(/falló|error/i);
+    expect(screen.getByRole("link", { name: "Ir al historial del paciente" })).toHaveAttribute("href", `/consultas/paciente/${PATIENT}`);
+    expect(textbox("Motivo de consulta")).toHaveValue("Vómito");
+    expect(saveButton()).toBeDisabled();
+    expect(router.push).not.toHaveBeenCalled();
+
+    act(() => saveButton().closest("form")!.requestSubmit());
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(action.create).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("unsaved changes warning", () => {
+  it("warns only with unsaved changes, and stops once the creation is confirmed", async () => {
+    render(<NewConsultationForm patientId={PATIENT} />);
+    expect(unloadIsBlocked()).toBe(false);
+
+    await userEvent.type(textbox("Motivo de consulta"), "Vómito");
+    expect(unloadIsBlocked()).toBe(true);
+
+    await userEvent.click(saveButton());
+    expect(unloadIsBlocked()).toBe(false);
+  });
+
+  it("keeps warning after an uncertain result (the data may be lost)", async () => {
+    action.create.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    render(<NewConsultationForm patientId={PATIENT} />);
+    await userEvent.type(textbox("Motivo de consulta"), "Vómito");
+    await userEvent.click(saveButton());
+    expect(unloadIsBlocked()).toBe(true);
+  });
+
+  it("removes the listener when the form unmounts", async () => {
+    const { unmount } = render(<NewConsultationForm patientId={PATIENT} />);
+    await userEvent.type(textbox("Motivo de consulta"), "Vómito");
+    unmount();
+    expect(unloadIsBlocked()).toBe(false);
+  });
+});

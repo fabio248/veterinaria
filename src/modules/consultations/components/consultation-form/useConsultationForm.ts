@@ -113,6 +113,14 @@ export function useConsultationForm(options: UseConsultationFormOptions) {
     setStatus(SAVING_STATUS);
   }
 
+  /**
+   * Shows a screen-specific message in the form's single status region (e.g.
+   * an uncertain result after a network failure). Values are never changed.
+   */
+  function showStatus(message: FormStatusMessage) {
+    setStatus(message);
+  }
+
   /** Applies an action result. Values are never changed here. */
   function applyResult(prepared: PreparedSave, result: ConsultationActionResult<ConsultationWriteReceipt>) {
     setStatus(statusFromResult(prepared.kind, result));
@@ -160,6 +168,7 @@ export function useConsultationForm(options: UseConsultationFormOptions) {
     setExamNotes,
     prepare,
     markSaving,
+    showStatus,
     applyResult,
     loadDetail,
   };

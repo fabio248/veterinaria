@@ -10,12 +10,16 @@ vi.mock("server-only", () => ({}));
 const auth = vi.hoisted(() => ({ requirePagePermission: vi.fn() }));
 vi.mock("@/lib/auth/authorize", () => ({ requirePagePermission: auth.requirePagePermission }));
 
-const loaders = vi.hoisted(() => ({ loadPatientHistory: vi.fn(), loadConsultationDetail: vi.fn() }));
+const loaders = vi.hoisted(() => ({ loadPatientHistory: vi.fn(), loadConsultationDetail: vi.fn(), loadNewConsultation: vi.fn() }));
 vi.mock("@/modules/consultations/loaders/history.loader", () => ({ loadPatientHistory: loaders.loadPatientHistory }));
 vi.mock("@/modules/consultations/loaders/detail.loader", () => ({ loadConsultationDetail: loaders.loadConsultationDetail }));
+vi.mock("@/modules/consultations/loaders/new-consultation.loader", () => ({ loadNewConsultation: loaders.loadNewConsultation }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("@/modules/consultations/actions/consultation.actions", () => ({ createConsultationDraftAction: vi.fn() }));
 
 const { default: PatientHistoryPage } = await import("@/app/(app)/consultas/paciente/[patientId]/page");
 const { default: ConsultationDetailPage } = await import("@/app/(app)/consultas/[consultationId]/page");
+const { default: NewConsultationPage } = await import("@/app/(app)/consultas/paciente/[patientId]/nueva/page");
 
 const PATIENT = "3f1c2b9e-8a4d-4f6b-9c2e-1a2b3c4d5e6f";
 const CONSULTATION = "9b2d7e10-5c3a-4e8f-a1b2-c3d4e5f60718";
@@ -28,6 +32,29 @@ beforeEach(() => {
   auth.requirePagePermission.mockResolvedValue(user);
   loaders.loadPatientHistory.mockResolvedValue({ kind: "patient-not-found" });
   loaders.loadConsultationDetail.mockResolvedValue({ kind: "not-found" });
+  loaders.loadNewConsultation.mockResolvedValue({ kind: "patient-not-found" });
+});
+
+describe("new consultation page", () => {
+  it("checks consultations:write on the server before loading the patient", async () => {
+    render(await NewConsultationPage({ params: Promise.resolve({ patientId: PATIENT }) }));
+    expect(auth.requirePagePermission).toHaveBeenCalledWith("consultations:write");
+    expect(loaders.loadNewConsultation).toHaveBeenCalledWith(user, PATIENT);
+    expect(auth.requirePagePermission.mock.invocationCallOrder[0]).toBeLessThan(loaders.loadNewConsultation.mock.invocationCallOrder[0]);
+    expect(screen.getByRole("alert")).toHaveTextContent("Paciente no encontrado");
+  });
+
+  it("loads nothing when the permission check redirects", async () => {
+    auth.requirePagePermission.mockRejectedValue(new RedirectSignal("NEXT_REDIRECT"));
+    await expect(NewConsultationPage({ params: Promise.resolve({ patientId: PATIENT }) })).rejects.toBeInstanceOf(RedirectSignal);
+    expect(loaders.loadNewConsultation).not.toHaveBeenCalled();
+  });
+
+  it("gives the form the patient id from the server header", async () => {
+    loaders.loadNewConsultation.mockResolvedValue({ kind: "ok", patient: { id: PATIENT, name: "Luna", species: "CAT", breed: null, active: true } });
+    render(await NewConsultationPage({ params: Promise.resolve({ patientId: PATIENT }) }));
+    expect(screen.getByRole("button", { name: "Guardar borrador" })).toBeInTheDocument();
+  });
 });
 
 describe("history page", () => {
