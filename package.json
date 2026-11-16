@@ -9,6 +9,7 @@
     "lint": "eslint",
     "test": "vitest run",
     "test:clinical-db": "vitest run --config vitest.clinical.config.mts",
+    "test:db": "vitest run --config vitest.db.config.mts",
     "test:ui": "vitest run --config vitest.ui.config.mts",
     "typecheck": "tsc --noEmit",
     "test:watch": "vitest",
