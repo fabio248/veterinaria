@@ -69,6 +69,9 @@ export type ConsultationActionSuccess<Data> = { ok: true; data: Data; viewRefres
 
 export type ConsultationActionResult<Data> = ConsultationActionSuccess<Data> | ConsultationActionFailure;
 
+/** Result of a read action (no write, so nothing to refresh). */
+export type ConsultationReadResult<Data> = { ok: true; data: Data } | ConsultationActionFailure;
+
 /**
  * What a successful write returns: enough to continue editing (new version)
  * or navigate, and nothing clinical. Pages re-read the record on the server.

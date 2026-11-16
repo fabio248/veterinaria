@@ -1,7 +1,8 @@
 import "server-only";
-import { ForbiddenError } from "@/lib/auth/authorize";
+import { can, ForbiddenError } from "@/lib/auth/authorize";
 import type { SessionUser } from "@/lib/auth/types";
 import { describeUnexpectedError } from "../actions/action-result";
+import { CONSULTATION_PERMISSIONS } from "../constants";
 import { ConsultationNotFoundError, ConsultationValidationError, isConsultationError } from "../errors";
 import { getConsultationById } from "../service/consultation.service";
 import { getPatientClinicalHeader, type PatientClinicalHeader } from "../service/patient-header.service";
@@ -13,6 +14,8 @@ export type DetailLoadResult =
       consultation: ConsultationDetail;
       /** Null when the header can't be shown (e.g. no patients:read); the detail still renders. */
       patient: PatientClinicalHeader | null;
+      /** A DRAFT and a user with consultations:write: offer the edit screen (cosmetic; the page and action re-check). */
+      canEdit: boolean;
     }
   | { kind: "forbidden" }
   /**
@@ -47,5 +50,6 @@ export async function loadConsultationDetail(user: SessionUser, consultationId: 
       console.error("[consultations] unexpected error loading patient header", describeUnexpectedError(error));
     }
   }
-  return { kind: "ok", consultation, patient };
+  const canEdit = consultation.status === "DRAFT" && can(user, CONSULTATION_PERMISSIONS.write);
+  return { kind: "ok", consultation, patient, canEdit };
 }

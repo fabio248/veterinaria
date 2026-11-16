@@ -51,7 +51,7 @@ vi.mock("@/lib/audit/audited", () => ({
 
 const { Prisma } = await import("@/generated/prisma/client");
 const { ForbiddenError } = await import("@/lib/auth/authorize");
-const { closeConsultationAction, createConsultationDraftAction, updateConsultationDraftAction } = await import(
+const { closeConsultationAction, createConsultationDraftAction, getConsultationForEditAction, updateConsultationDraftAction } = await import(
   "./consultation.actions"
 );
 const { UNEXPECTED_ERROR_MESSAGE } = await import("./action-result");
@@ -338,5 +338,36 @@ describe("unexpected errors", () => {
     await updateConsultationDraftAction({ id: CONSULTATION, expectedVersion: 1, plan: "x" });
     await createConsultationDraftAction({ patientId: "no-uuid" });
     expect(consoleError).not.toHaveBeenCalled();
+  });
+});
+
+describe("getConsultationForEditAction (read for an explicit reload)", () => {
+  it("checks consultations:read on the session and returns the current detail", async () => {
+    const current = detail({ version: 5, plan: "Plan guardado por otra persona" });
+    repository.findActiveDetail.mockResolvedValue(current);
+    await expect(getConsultationForEditAction(CONSULTATION)).resolves.toEqual({ ok: true, data: current });
+    expect(auth.requirePermission).toHaveBeenCalledWith("consultations:read");
+    expect(audit.runAudited).not.toHaveBeenCalled(); // never writes
+  });
+
+  it("returns FORBIDDEN, NOT_FOUND (also deactivated) and INVALID_INPUT as safe failures", async () => {
+    auth.requirePermission.mockRejectedValueOnce(new ForbiddenError("consultations:read"));
+    await expect(getConsultationForEditAction(CONSULTATION)).resolves.toMatchObject({ ok: false, code: "FORBIDDEN" });
+    repository.findActiveDetail.mockResolvedValue(null);
+    await expect(getConsultationForEditAction(CONSULTATION)).resolves.toMatchObject({ ok: false, code: "NOT_FOUND" });
+    await expect(getConsultationForEditAction("no-uuid")).resolves.toMatchObject({ ok: false, code: "INVALID_INPUT" });
+  });
+
+  it("rethrows the login redirect", async () => {
+    auth.requirePermission.mockRejectedValueOnce(new next.RedirectSignal("NEXT_REDIRECT"));
+    await expect(getConsultationForEditAction(CONSULTATION)).rejects.toBeInstanceOf(next.RedirectSignal);
+  });
+
+  it("returns a generic failure for unexpected errors and logs only class name / Prisma code", async () => {
+    repository.findActiveDetail.mockRejectedValue(new Prisma.PrismaClientKnownRequestError(`SELECT ${SECRET}`, { code: "P1001", clientVersion: "7" }));
+    const result = await getConsultationForEditAction(CONSULTATION);
+    expect(result).toEqual({ ok: false, code: "UNEXPECTED", message: UNEXPECTED_ERROR_MESSAGE });
+    expect(consoleError).toHaveBeenCalledWith("[consultations] unexpected error", { operation: "read", name: "PrismaClientKnownRequestError", code: "P1001" });
+    expect(JSON.stringify([result, consoleError.mock.calls])).not.toContain(SECRET);
   });
 });

@@ -14,6 +14,13 @@ export type ConsultationFormProps = {
   idPrefix?: string;
   /** True while an action runs: controls are disabled to prevent duplicate submissions. */
   busy?: boolean;
+  /**
+   * Disables every control without marking the form busy, for a lasting state
+   * where nothing more can be saved (e.g. the draft was closed elsewhere). The
+   * local values stay visible. Not aria-busy: some screen readers stop reading
+   * the content of an element marked busy.
+   */
+  disabled?: boolean;
   /** Called on submit (Enter in a single-line field, or a submit button in `actions`). */
   onSubmit?: () => void;
   /** Buttons (Guardar, Revisar y cerrar…), provided by the screen. */
@@ -27,11 +34,19 @@ export type ConsultationFormProps = {
  * one form-level status region and a pending-changes indicator. It renders
  * the state of useConsultationForm and calls no server code.
  *
- * Read-only (closed consultation) and busy states disable every control
- * through one native `<fieldset disabled>`.
+ * Read-only (closed consultation), busy and disabled states disable every
+ * control through one native `<fieldset disabled>`.
  */
-export function ConsultationForm({ form, idPrefix = "consulta", busy = false, onSubmit, actions, statusActions }: ConsultationFormProps) {
-  const disabled = form.readOnly || busy;
+export function ConsultationForm({
+  form,
+  idPrefix = "consulta",
+  busy = false,
+  disabled: disabledByScreen = false,
+  onSubmit,
+  actions,
+  statusActions,
+}: ConsultationFormProps) {
+  const disabled = form.readOnly || busy || disabledByScreen;
   return (
     <form
       className={styles.form}

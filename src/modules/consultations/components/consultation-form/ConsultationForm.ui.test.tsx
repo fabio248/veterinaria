@@ -10,7 +10,7 @@ import { useConsultationForm, type ConsultationFormState, type UseConsultationFo
 /** The latest hook state, published after each commit, to drive prepare / applyResult like a screen would. */
 const harness = { form: undefined as unknown as ConsultationFormState };
 
-function Harness({ options, busy, onSubmit }: { options: UseConsultationFormOptions; busy?: boolean; onSubmit?: () => void }) {
+function Harness({ options, busy, disabled, onSubmit }: { options: UseConsultationFormOptions; busy?: boolean; disabled?: boolean; onSubmit?: () => void }) {
   const state = useConsultationForm(options);
   useLayoutEffect(() => {
     harness.form = state;
@@ -20,6 +20,7 @@ function Harness({ options, busy, onSubmit }: { options: UseConsultationFormOpti
       form={state}
       idPrefix="t"
       busy={busy}
+      disabled={disabled}
       onSubmit={onSubmit}
       statusActions={state.conflictVersion !== null ? <button type="button">Cargar versión actual</button> : null}
       actions={
@@ -289,6 +290,16 @@ describe("read-only and busy", () => {
     act(() => harness.form.applyResult(prepared, ok(4, "CLOSED")));
     expect(harness.form.readOnly).toBe(true);
     expect(textbox("P — Plan")).toBeDisabled();
+  });
+
+  it("disabled locks every control, keeps the values visible and does not mark the form busy", async () => {
+    const onSubmit = vi.fn();
+    render(<Harness options={editOptions()} disabled onSubmit={onSubmit} />);
+    expect(textbox("Motivo de consulta")).toBeDisabled();
+    expect(textbox("Motivo de consulta")).toHaveValue("Cojera");
+    expect(document.querySelector("form")).not.toHaveAttribute("aria-busy");
+    act(() => document.querySelector("form")!.requestSubmit());
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 
   it("busy disables the controls (no duplicate submissions while saving)", () => {

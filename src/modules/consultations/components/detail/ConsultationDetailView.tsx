@@ -52,11 +52,11 @@ export function ConsultationDetailView({ result }: { result: DetailLoadResult })
         </main>
       );
     case "ok":
-      return <DetailContent consultation={result.consultation} patient={result.patient} />;
+      return <DetailContent consultation={result.consultation} patient={result.patient} canEdit={result.canEdit} />;
   }
 }
 
-function DetailContent({ consultation, patient }: Omit<Extract<DetailLoadResult, { kind: "ok" }>, "kind">) {
+function DetailContent({ consultation, patient, canEdit }: Omit<Extract<DetailLoadResult, { kind: "ok" }>, "kind">) {
   const closed = consultation.status === "CLOSED";
   return (
     <main className={clinical.page}>
@@ -97,6 +97,12 @@ function DetailContent({ consultation, patient }: Omit<Extract<DetailLoadResult,
           ? "Consulta cerrada: solo lectura. No se puede modificar ni reabrir."
           : "Borrador: la consulta aún no está cerrada y puede completarse."}
       </p>
+
+      {canEdit && (
+        <Link href={ROUTES.clinical.edit(consultation.id)} className={clinical.primaryLink}>
+          Editar borrador
+        </Link>
+      )}
 
       <SoapBlock consultation={consultation} />
       <VitalsBlock consultation={consultation} />

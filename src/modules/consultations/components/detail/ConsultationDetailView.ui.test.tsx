@@ -28,10 +28,23 @@ const closed = consultationDetail({
   veterinarian: { id: "vet-a", name: "Dra. A" },
 });
 
-const ok = (overrides = {}, withPatient: typeof patient | null = patient): DetailLoadResult => ({
+const ok = (overrides = {}, withPatient: typeof patient | null = patient, canEdit = false): DetailLoadResult => ({
   kind: "ok",
   consultation: { ...closed, ...overrides },
   patient: withPatient,
+  canEdit,
+});
+
+describe("edit link", () => {
+  it("offers editing a draft when allowed", () => {
+    render(<ConsultationDetailView result={ok({ status: "DRAFT", closedAt: null }, patient, true)} />);
+    expect(screen.getByRole("link", { name: "Editar borrador" })).toHaveAttribute("href", `/consultas/${FIXTURE_CONSULTATION}/editar`);
+  });
+
+  it("offers nothing without permission (canEdit false)", () => {
+    render(<ConsultationDetailView result={ok({ status: "DRAFT", closedAt: null }, patient, false)} />);
+    expect(screen.queryByRole("link", { name: "Editar borrador" })).not.toBeInTheDocument();
+  });
 });
 
 const renderView = (result: DetailLoadResult) => render(<ConsultationDetailView result={result} />);

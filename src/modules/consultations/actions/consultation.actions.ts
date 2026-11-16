@@ -25,13 +25,14 @@ import { requirePermission } from "@/lib/auth/authorize";
 import { CONSULTATION_PERMISSIONS } from "../constants";
 import { normalizeVitalSigns } from "../input/normalize-vitals";
 import { CONSULTATION_ROUTES } from "../routes";
-import { closeConsultation, createConsultationDraft, updateConsultationDraft } from "../service/consultation.service";
+import { closeConsultation, createConsultationDraft, getConsultationById, updateConsultationDraft } from "../service/consultation.service";
 import type { ConsultationDetail } from "../types";
 import {
   describeUnexpectedError,
   toActionFailure,
   unexpectedFailure,
   type ConsultationActionResult,
+  type ConsultationReadResult,
   type ConsultationWriteReceipt,
 } from "./action-result";
 
@@ -102,6 +103,25 @@ export async function createConsultationDraftAction(input: unknown): Promise<Con
  */
 export async function updateConsultationDraftAction(input: unknown): Promise<ConsultationActionResult<ConsultationWriteReceipt>> {
   return runWrite("update", input, updateConsultationDraft);
+}
+
+/**
+ * The current stored version of a consultation, for the explicit "Cargar
+ * versión actual" after a conflict on the edit screen. Read-only: checks
+ * consultations:read on the session (and the service re-checks it). Returns
+ * the same detail the page itself renders for an authorized user.
+ */
+export async function getConsultationForEditAction(id: unknown): Promise<ConsultationReadResult<ConsultationDetail>> {
+  try {
+    const actor = await requirePermission(CONSULTATION_PERMISSIONS.read);
+    return { ok: true, data: await getConsultationById(actor, id) };
+  } catch (error) {
+    unstable_rethrow(error);
+    const failure = toActionFailure(error);
+    if (failure) return failure;
+    console.error("[consultations] unexpected error", { operation: "read", ...describeUnexpectedError(error) });
+    return unexpectedFailure();
+  }
 }
 
 /**

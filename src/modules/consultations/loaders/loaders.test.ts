@@ -108,6 +108,14 @@ describe("loadConsultationDetail", () => {
     expect(result).toMatchObject({ kind: "ok", patient: header });
   });
 
+  it("offers editing only a DRAFT to a user with consultations:write", async () => {
+    services.getConsultationById.mockResolvedValue({ id: CONSULTATION, patientId: PATIENT, status: "DRAFT" });
+    await expect(loadConsultationDetail(vet, CONSULTATION)).resolves.toMatchObject({ canEdit: true });
+    await expect(loadConsultationDetail(reader, CONSULTATION)).resolves.toMatchObject({ canEdit: false });
+    services.getConsultationById.mockResolvedValue({ id: CONSULTATION, patientId: PATIENT, status: "CLOSED" });
+    await expect(loadConsultationDetail(vet, CONSULTATION)).resolves.toMatchObject({ canEdit: false });
+  });
+
   it.each([
     ["forbidden", new ForbiddenError("consultations:read")],
     ["not-found", new errors.ConsultationNotFoundError(CONSULTATION)],
