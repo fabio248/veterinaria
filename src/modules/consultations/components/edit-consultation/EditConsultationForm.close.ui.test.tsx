@@ -6,7 +6,7 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { ConsultationActionResult, ConsultationWriteReceipt } from "../../actions/action-result";
+import type { ConsultationActionResult, ConsultationReadResult, ConsultationWriteReceipt } from "../../actions/action-result";
 import type { ConsultationDetail } from "../../types";
 import { consultationDetail, FIXTURE_CONSULTATION, FIXTURE_PATIENT } from "../../ui/test-fixtures";
 
@@ -438,5 +438,135 @@ describe("AUD-02: closing with an observation retained only locally", () => {
     expect(actions.close).toHaveBeenCalledWith({ id: FIXTURE_CONSULTATION, expectedVersion: 3, physicalExam: { oidos: { status: "normal" } } });
     expect(textbox("P — Plan")).toBeDisabled(); // closed: read-only
     expect(within(ears()).queryByText("Observación guardada:")).not.toBeInTheDocument();
+  });
+});
+
+describe("double confirmation", () => {
+  it("two clicks on «Sí, cerrar consulta» in the same tick send one close (synchronous guard)", async () => {
+    const pending = deferred<Result>();
+    actions.close.mockReturnValueOnce(pending.promise);
+    renderForm();
+    await userEvent.click(closeButton());
+    const confirmButton = within(dialog()).getByRole("button", { name: "Sí, cerrar consulta" });
+    act(() => {
+      fireEvent.click(confirmButton);
+      fireEvent.click(confirmButton);
+    });
+    expect(actions.close).toHaveBeenCalledTimes(1);
+    await act(async () => pending.resolve(closed()));
+    expect(actions.close).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("F-1: unload warning during a close, even with a clean form", () => {
+  const noResponse = () => actions.close.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+  const checkButton = () => screen.getByRole("button", { name: /Comprobar estado actual|Comprobar de nuevo|Comprobando…/ });
+
+  it("closing as stored: warns while pending, not after the close is confirmed", async () => {
+    const pending = deferred<Result>();
+    actions.close.mockReturnValueOnce(pending.promise);
+    renderForm();
+    expect(unloadIsBlocked()).toBe(false);
+    await closeAndConfirm();
+    expect(screen.getByRole("status")).toHaveTextContent("Cerrando la consulta…");
+    expect(unloadIsBlocked()).toBe(true);
+    await act(async () => pending.resolve(closed()));
+    expect(screen.getByRole("status")).toHaveTextContent("Consulta cerrada");
+    expect(unloadIsBlocked()).toBe(false);
+  });
+
+  it("keeps warning while the close is unconfirmed (uncertain, checking, still a DRAFT), not once it's found CLOSED", async () => {
+    noResponse();
+    renderForm();
+    await closeAndConfirm();
+    expect(screen.getByRole("status")).toHaveTextContent("No se pudo confirmar el cierre");
+    expect(unloadIsBlocked()).toBe(true); // close-uncertain
+
+    const firstCheck = deferred<ConsultationReadResult<ConsultationDetail>>();
+    actions.read.mockReturnValueOnce(firstCheck.promise);
+    await userEvent.click(checkButton());
+    expect(checkButton()).toHaveTextContent("Comprobando…");
+    expect(unloadIsBlocked()).toBe(true); // checking
+    await act(async () => firstCheck.resolve({ ok: true, data: complete }));
+    expect(screen.getByRole("status")).toHaveTextContent("La consulta todavía aparece en borrador");
+    expect(unloadIsBlocked()).toBe(true); // draft-unconfirmed: the close may still be processing
+
+    actions.read.mockResolvedValueOnce({ ok: true, data: consultationDetail({ ...complete, version: 4, status: "CLOSED", closedAt: new Date() }) });
+    await userEvent.click(checkButton());
+    expect(screen.getByRole("status")).toHaveTextContent("La consulta aparece cerrada");
+    expect(unloadIsBlocked()).toBe(false); // settled, nothing local to lose
+  });
+
+  it("a check that finds another version is a neutral conflict; a clean reload warns while pending and stops after", async () => {
+    noResponse();
+    renderForm();
+    await closeAndConfirm();
+    actions.read.mockResolvedValueOnce({ ok: true, data: consultationDetail({ ...complete, version: 5 }) });
+    await userEvent.click(checkButton());
+
+    const status = screen.getByRole("status");
+    expect(status).toHaveTextContent("Hay cambios más recientes");
+    expect(status).toHaveTextContent("el cierre no se aplicó sobre tu versión");
+    expect(screen.queryByText(/Otra persona/)).not.toBeInTheDocument();
+    expect(unloadIsBlocked()).toBe(false); // clean form, nothing pending
+
+    const confirm = vi.spyOn(window, "confirm");
+    const reload = deferred<ConsultationReadResult<ConsultationDetail>>();
+    actions.read.mockReturnValueOnce(reload.promise);
+    await userEvent.click(screen.getByRole("button", { name: "Cargar versión actual" }));
+    expect(confirm).not.toHaveBeenCalled(); // nothing local to discard
+    expect(unloadIsBlocked()).toBe(true); // reloading
+    await act(async () => reload.resolve({ ok: true, data: consultationDetail({ ...complete, version: 5 }) }));
+    expect(unloadIsBlocked()).toBe(false);
+    expect(closeButton()).toBeEnabled();
+  });
+
+  it("removes the listener when the form unmounts while closing", async () => {
+    const pending = deferred<Result>();
+    actions.close.mockReturnValueOnce(pending.promise);
+    const { unmount } = renderForm();
+    await closeAndConfirm();
+    expect(unloadIsBlocked()).toBe(true);
+    unmount();
+    expect(unloadIsBlocked()).toBe(false);
+    await act(async () => pending.resolve(closed()));
+  });
+
+  it("removes the listener when the form unmounts while the close is uncertain", async () => {
+    noResponse();
+    const { unmount } = renderForm();
+    await closeAndConfirm();
+    expect(unloadIsBlocked()).toBe(true);
+    unmount();
+    expect(unloadIsBlocked()).toBe(false);
+  });
+});
+
+describe("F-2: a close conflict after an uncertain save stays neutral", () => {
+  it("UNEXPECTED save, then a rejected retry, then a close answered STALE_VERSION: no attribution, values kept", async () => {
+    renderForm();
+    await userEvent.type(textbox("P — Plan"), " y control");
+    actions.update.mockResolvedValueOnce({ ok: false, code: "UNEXPECTED", message: "No se pudo completar la operación." });
+    await userEvent.click(saveButton());
+    expect(screen.getByRole("status")).toHaveTextContent("No se pudo confirmar el guardado");
+
+    // A confirmed rejection before any write: back to idle, but the earlier save is still unsettled.
+    actions.update.mockResolvedValueOnce({ ok: false, code: "INVALID_INPUT", message: "Revisa los campos marcados.", fieldErrors: {}, formErrors: [] });
+    await userEvent.click(saveButton());
+
+    actions.close.mockResolvedValueOnce({
+      ok: false,
+      code: "STALE_VERSION",
+      message: "Otra persona guardó cambios en esta consulta. Recarga para ver la versión actual antes de continuar.",
+      expectedVersion: 3,
+      currentVersion: 4,
+    });
+    await closeAndConfirm();
+    expect(actions.close).toHaveBeenCalledWith({ id: FIXTURE_CONSULTATION, expectedVersion: 3, plan: "Reposo y control" });
+    const status = screen.getByRole("status");
+    expect(status).toHaveTextContent("Puede que tu guardado anterior sí se haya aplicado");
+    expect(screen.queryByText(/Otra persona/)).not.toBeInTheDocument();
+    expect(textbox("P — Plan")).toHaveValue("Reposo y control");
+    expect(closeButton()).toBeDisabled();
   });
 });

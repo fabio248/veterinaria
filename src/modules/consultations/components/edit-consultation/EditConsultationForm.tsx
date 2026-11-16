@@ -24,7 +24,7 @@ import { CloseConsultationDialog, type MissingClosingField } from "./CloseConsul
  * closing         -> a close in flight
  * reloading       -> loading the current version after the user chose to discard local changes
  * checking        -> reading the current state after an uncertain close (no discard)
- * uncertain       -> a save got no response; a manual retry is safe (expectedVersion)
+ * uncertain       -> a save got no response or UNEXPECTED (it may have applied); a manual retry is safe (expectedVersion)
  * close-uncertain -> a close may or may not have applied; blocked until the state is checked
  * draft-unconfirmed -> a check still found the DRAFT at our version; the close may still be processing.
  *                   Writable like idle (expectedVersion protects a retry) and a new check is offered.
@@ -54,7 +54,31 @@ export const EDIT_UNCERTAIN_STATUS = {
   tone: "warning",
   title: "No se pudo confirmar el guardado",
   message:
-    "Hubo un problema de comunicación y no sabemos si tus cambios se guardaron. Puedes volver a guardar: si el guardado anterior sí se aplicó, el sistema lo detectará como un conflicto y no sobrescribirá nada. Tus datos siguen en el formulario.",
+    "Hubo un problema y no sabemos si tus cambios se guardaron. Puedes volver a guardar: si el guardado anterior sí se aplicó, el sistema lo detectará como un conflicto y no sobrescribirá nada. Tus datos siguen en el formulario.",
+} as const;
+
+/**
+ * A version conflict after a save whose result was uncertain: the newer
+ * version may be this user's own earlier save, so it is never attributed to
+ * someone else (the domain's STALE_VERSION text says "otra persona").
+ */
+export const UNCERTAIN_CONFLICT_STATUS = {
+  tone: "warning",
+  title: "Hay cambios más recientes",
+  message:
+    "La consulta ya no está en la versión que editabas. Puede que tu guardado anterior sí se haya aplicado o que se haya guardado desde otra sesión. Tus cambios siguen en el formulario y no se sobrescribió nada. Carga la versión actual para comprobarlo; esto descartará los cambios de este formulario, así que cópialos si los necesitas.",
+} as const;
+
+/**
+ * After an uncertain close, the check found the draft at another version: the
+ * close didn't apply to this version (a close is irreversible, so it would be
+ * CLOSED), but who saved the newer version is unknown.
+ */
+export const CHECK_CONFLICT_STATUS = {
+  tone: "warning",
+  title: "Hay cambios más recientes",
+  message:
+    "La consulta sigue en borrador, pero con una versión guardada más reciente que la de este formulario, así que el cierre no se aplicó sobre tu versión. Tus cambios siguen en el formulario y no se sobrescribió nada. Carga la versión actual para continuar; esto descartará los cambios de este formulario, así que cópialos si los necesitas.",
 } as const;
 
 export const CLOSE_UNCERTAIN_STATUS = {
@@ -121,6 +145,8 @@ export function EditConsultationForm({ detail, intro }: EditConsultationFormProp
   const lastClose = useRef<PreparedSave | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const restoreFocusAfterCancel = useRef(false);
+  /** A save's result was uncertain and no later save, close or reload settled it: conflicts stay neutral. */
+  const saveUncertain = useRef(false);
 
   // After the dialog is cancelled (Cancelar or Escape) and unmounted, return focus to «Cerrar consulta»
   // if it still exists and is enabled. Not after confirming.
@@ -137,7 +163,21 @@ export function EditConsultationForm({ detail, intro }: EditConsultationFormProp
   }
   const conflict = form.conflictVersion !== null;
 
-  useUnsavedChangesWarning(form.dirty && phase !== "closed");
+  const inProgress = phase === "submitting" || phase === "closing" || phase === "reloading" || phase === "checking";
+  /** A close whose outcome isn't confirmed either way: no response / UNEXPECTED, or a check still found the DRAFT. */
+  const closeUnconfirmed = phase === "close-uncertain" || phase === "draft-unconfirmed";
+
+  // Warn on reload / close of the tab with unsaved changes, while an operation is pending or while a
+  // close is unconfirmed, even with a clean form; never after a confirmed close. The listener follows the
+  // phase through an effect, i.e. from the render after the phase changes, not synchronously with the click.
+  useUnsavedChangesWarning((form.dirty || inProgress || closeUnconfirmed) && phase !== "closed");
+
+  function markSaveUncertain() {
+    saveUncertain.current = true;
+    inFlight.current = false; // manual retry only (expectedVersion protects it); never automatic
+    setPhase("uncertain");
+    form.showStatus(EDIT_UNCERTAIN_STATUS);
+  }
 
   async function submit() {
     if (inFlight.current || (!WRITABLE_PHASES.has(phase) && phase !== "uncertain")) return;
@@ -152,19 +192,25 @@ export function EditConsultationForm({ detail, intro }: EditConsultationFormProp
     try {
       result = await updateConsultationDraftAction(prepared.input);
     } catch {
-      inFlight.current = false; // manual retry only; never automatic
-      setPhase("uncertain");
-      form.showStatus(EDIT_UNCERTAIN_STATUS);
+      markSaveUncertain(); // no response: the save may have applied
       return;
     }
 
-    form.applyResult(prepared, result); // success: new baseline and version; failure: values untouched
-    if (!result.ok && BLOCKING_CODES.has(result.code)) {
+    form.applyResult(prepared, result); // success: new baseline and version; failure: values and version untouched
+    if (result.ok) {
+      saveUncertain.current = false; // the stored version is known again
+    } else if (result.code === "UNEXPECTED") {
+      // May come from a COMMIT that failed in transit after PostgreSQL applied it: uncertain, not "failed".
+      markSaveUncertain();
+      return;
+    } else if (BLOCKING_CODES.has(result.code)) {
       setPhase("blocked"); // the guard stays closed: nothing more can be saved from this form
       return;
+    } else if (result.code === "STALE_VERSION" && saveUncertain.current) {
+      form.showStatus(UNCERTAIN_CONFLICT_STATUS);
     }
     inFlight.current = false;
-    setPhase("idle"); // success (also viewRefreshed: false), validation, conflict or a retryable error
+    setPhase("idle"); // success (also viewRefreshed: false), validation or conflict
   }
 
   /** Required fields still blank, checked with the schema's own closing rule (the server re-checks). */
@@ -209,6 +255,7 @@ export function EditConsultationForm({ detail, intro }: EditConsultationFormProp
     form.applyResult(prepared, result);
     if (result.ok) {
       // Confirmed (also with viewRefreshed: false): the form is read-only for good; never written again.
+      saveUncertain.current = false;
       setPhase("closed");
       try {
         router.push(ROUTES.clinical.detail(result.data.id));
@@ -227,6 +274,7 @@ export function EditConsultationForm({ detail, intro }: EditConsultationFormProp
       setPhase("blocked");
       return;
     }
+    if (result.code === "STALE_VERSION" && saveUncertain.current) form.showStatus(UNCERTAIN_CONFLICT_STATUS);
     inFlight.current = false; // validation (missing fields) or conflict: values kept, the user decides
     setPhase("idle");
   }
@@ -236,7 +284,8 @@ export function EditConsultationForm({ detail, intro }: EditConsultationFormProp
    * CLOSED -> it is closed: lock the form but keep the local values visible (they may differ from the stored ones).
    * DRAFT at our version -> not closed yet, but the close may still be processing: no conclusion; the form is
    *   writable again (a retry carries expectedVersion) and another check is offered.
-   * DRAFT at another version -> someone else changed it: a regular conflict (keep values, explicit reload).
+   * DRAFT at another version -> another write happened (author unknown): a regular conflict (keep values,
+   *   explicit reload) with a neutral message.
    */
   async function checkCurrentState() {
     if ((phase !== "close-uncertain" && phase !== "draft-unconfirmed") || !form.consultationId) return;
@@ -269,7 +318,8 @@ export function EditConsultationForm({ detail, intro }: EditConsultationFormProp
       form.showStatus(CHECK_STILL_DRAFT_STATUS);
       return;
     }
-    // Someone else saved meanwhile: same handling as a STALE_VERSION answer (values kept, writing blocked).
+    // Another write happened meanwhile: same handling as a STALE_VERSION answer (values kept, writing
+    // blocked), but who wrote it is unknown, so the message doesn't attribute it to someone else.
     inFlight.current = false;
     setPhase("idle");
     if (lastClose.current) {
@@ -280,6 +330,7 @@ export function EditConsultationForm({ detail, intro }: EditConsultationFormProp
         expectedVersion: form.version,
         currentVersion: current.version,
       });
+      form.showStatus(CHECK_CONFLICT_STATUS);
     }
   }
 
@@ -305,14 +356,13 @@ export function EditConsultationForm({ detail, intro }: EditConsultationFormProp
     }
 
     form.loadDetail(result.data);
+    saveUncertain.current = false; // the form now holds the stored version
     inFlight.current = false;
     setPhase("idle");
     if (result.data.status === "CLOSED") {
       form.showStatus({ tone: "info", message: "La consulta fue cerrada por otra persona y ahora es de solo lectura." });
     }
   }
-
-  const inProgress = phase === "submitting" || phase === "closing" || phase === "reloading" || phase === "checking";
 
   function leavePrompt(): string | null {
     if (inProgress) return EDIT_LEAVE_PROMPTS.busy;

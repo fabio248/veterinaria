@@ -288,6 +288,9 @@ describe("uncertain and blocking results", () => {
     await userEvent.click(saveButton());
     expect(actions.update).toHaveBeenLastCalledWith({ id: FIXTURE_CONSULTATION, expectedVersion: 3, plan: "Plan local" });
     expect(screen.getByRole("status")).toHaveTextContent("Hay cambios más recientes");
+    // The newer version may be this user's own earlier save: never attributed to someone else.
+    expect(screen.getByRole("status")).toHaveTextContent("Puede que tu guardado anterior sí se haya aplicado");
+    expect(screen.queryByText(/Otra persona/)).not.toBeInTheDocument();
   });
 
   it.each([
@@ -383,5 +386,142 @@ describe("read-only and leaving", () => {
     expect(unloadIsBlocked()).toBe(true);
     await userEvent.click(saveButton());
     expect(unloadIsBlocked()).toBe(false);
+  });
+});
+
+describe("F-1: unload warning while a save or a reload is pending", () => {
+  it("warns while a save is pending and stops once it is confirmed", async () => {
+    const pending = deferred<Result>();
+    actions.update.mockReturnValueOnce(pending.promise);
+    renderForm();
+    await userEvent.type(textbox("P — Plan"), "x");
+    await userEvent.click(saveButton());
+    expect(saveButton()).toHaveTextContent("Guardando…");
+    expect(unloadIsBlocked()).toBe(true);
+    await act(async () => pending.resolve(saved(4)));
+    expect(unloadIsBlocked()).toBe(false);
+  });
+
+  it("removes the listener when the form unmounts while a save is pending", async () => {
+    const pending = deferred<Result>();
+    actions.update.mockReturnValueOnce(pending.promise);
+    const { unmount } = renderForm();
+    await userEvent.type(textbox("P — Plan"), "x");
+    await userEvent.click(saveButton());
+    expect(unloadIsBlocked()).toBe(true);
+    unmount();
+    expect(unloadIsBlocked()).toBe(false);
+    await act(async () => pending.resolve(saved(4)));
+  });
+
+  it("warns while a reload is pending and stops once the stored version is loaded", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    actions.update.mockResolvedValueOnce(stale(4));
+    renderForm();
+    await userEvent.type(textbox("P — Plan"), "Mi plan local");
+    await userEvent.click(saveButton());
+
+    const pending = deferred<ConsultationReadResult<ConsultationDetail>>();
+    actions.read.mockReturnValueOnce(pending.promise);
+    await userEvent.click(screen.getByRole("button", { name: "Cargar versión actual" }));
+    expect(screen.getByRole("button", { name: "Cargando…" })).toBeDisabled();
+    expect(unloadIsBlocked()).toBe(true);
+    await act(async () => pending.resolve({ ok: true, data: consultationDetail({ ...draft, version: 4 }) }));
+    expect(unloadIsBlocked()).toBe(false);
+  });
+});
+
+describe("F-2: an UNEXPECTED save is uncertain, and conflicts after an uncertain save stay neutral", () => {
+  const unexpected: Result = {
+    ok: false,
+    code: "UNEXPECTED",
+    message: "No se pudo completar la operación. Intenta de nuevo; si el problema continúa, avisa a la administración.",
+  };
+  const NEUTRAL = "Puede que tu guardado anterior sí se haya aplicado";
+
+  async function uncertainSave() {
+    actions.update.mockResolvedValueOnce(unexpected);
+    renderForm();
+    await userEvent.type(textbox("P — Plan"), "Plan local");
+    await userEvent.click(saveButton());
+  }
+
+  it("says it can't confirm (never «try again» or a confirmed error), keeps the data, nothing automatic, recovery offered", async () => {
+    await uncertainSave();
+    expect(screen.getByRole("status")).toHaveTextContent("No se pudo confirmar el guardado");
+    expect(screen.queryByText(/Intenta de nuevo/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(textbox("P — Plan")).toHaveValue("Plan local");
+    expect(textbox("P — Plan")).toBeEnabled();
+
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(actions.update).toHaveBeenCalledTimes(1);
+    expect(actions.read).not.toHaveBeenCalled();
+
+    // Explicit recovery: a manual save (expectedVersion) or loading the current version.
+    expect(saveButton()).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Cargar versión actual" })).toBeInTheDocument();
+  });
+
+  it("a manual retry sends the same values at the same expectedVersion", async () => {
+    await uncertainSave();
+    actions.update.mockResolvedValueOnce(saved(4));
+    await userEvent.click(saveButton());
+    expect(actions.update).toHaveBeenCalledTimes(2);
+    expect(actions.update.mock.calls[1][0]).toEqual(actions.update.mock.calls[0][0]);
+    expect(actions.update).toHaveBeenLastCalledWith({ id: FIXTURE_CONSULTATION, expectedVersion: 3, plan: "Plan local" });
+    expect(screen.getByRole("status")).toHaveTextContent("Borrador guardado");
+  });
+
+  it("a conflict on the retry is neutral: values kept, writing blocked, explicit reload offered", async () => {
+    await uncertainSave();
+    actions.update.mockResolvedValueOnce(stale(4));
+    await userEvent.click(saveButton());
+
+    const status = screen.getByRole("status");
+    expect(status).toHaveTextContent("Hay cambios más recientes");
+    expect(status).toHaveTextContent(NEUTRAL);
+    expect(screen.queryByText(/Otra persona/)).not.toBeInTheDocument();
+    expect(textbox("P — Plan")).toHaveValue("Plan local");
+    expect(saveButton()).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Cargar versión actual" })).toBeInTheDocument();
+    submitForm();
+    expect(actions.update).toHaveBeenCalledTimes(2);
+  });
+
+  it("a conflict without an earlier uncertain save keeps the domain message", async () => {
+    actions.update.mockResolvedValueOnce(stale(4));
+    renderForm();
+    await userEvent.type(textbox("P — Plan"), "Plan local");
+    await userEvent.click(saveButton());
+    expect(screen.getByRole("status")).toHaveTextContent("Otra persona guardó cambios en esta consulta");
+    expect(screen.getByRole("status")).not.toHaveTextContent(NEUTRAL);
+  });
+
+  it("a confirmed save settles the uncertainty: a later conflict uses the domain message again", async () => {
+    await uncertainSave();
+    actions.update.mockResolvedValueOnce(saved(4));
+    await userEvent.click(saveButton());
+
+    await userEvent.type(textbox("P — Plan"), " y control");
+    actions.update.mockResolvedValueOnce(stale(5));
+    await userEvent.click(saveButton());
+    expect(actions.update).toHaveBeenLastCalledWith({ id: FIXTURE_CONSULTATION, expectedVersion: 4, plan: "Plan local y control" });
+    expect(screen.getByRole("status")).toHaveTextContent("Otra persona guardó cambios en esta consulta");
+    expect(screen.getByRole("status")).not.toHaveTextContent(NEUTRAL);
+  });
+
+  it("an explicit reload settles the uncertainty too", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    await uncertainSave();
+    actions.read.mockResolvedValueOnce({ ok: true, data: consultationDetail({ ...draft, version: 4, plan: "Plan local" }) });
+    await userEvent.click(screen.getByRole("button", { name: "Cargar versión actual" }));
+    expect(textbox("P — Plan")).toHaveValue("Plan local");
+
+    await userEvent.type(textbox("P — Plan"), " y control");
+    actions.update.mockResolvedValueOnce(stale(5));
+    await userEvent.click(saveButton());
+    expect(actions.update).toHaveBeenLastCalledWith(expect.objectContaining({ expectedVersion: 4 }));
+    expect(screen.getByRole("status")).toHaveTextContent("Otra persona guardó cambios en esta consulta");
   });
 });
