@@ -16,6 +16,7 @@ import { REDACTED } from "@/lib/audit/diff";
 import { AuditedRecordDeactivatedError, AuditedRecordNotFoundError, StaleVersionError } from "@/lib/audit/errors";
 import type { AuditContext, AuditedCreateData, AuditTx } from "@/lib/audit/types";
 import type { SessionUser } from "@/lib/auth/types";
+import { normalizeText } from "@/lib/text/normalize";
 import { assertClinicalTestDatabase, CLINICAL_TEST_DATABASE } from "@/test/clinical-db-env";
 
 assertClinicalTestDatabase(process.env.DATABASE_URL);
@@ -45,18 +46,33 @@ class Rollback extends Error {}
 
 type Fixtures = { actor: SessionUser; ctx: AuditContext; patientId: string };
 
-/** Synthetic role, veterinarian, owner and patient, inside the transaction. */
+/** Synthetic role, veterinarian, owner (Person) and patient, inside the transaction. */
 async function seed(tx: AuditTx): Promise<Fixtures> {
   const tag = randomUUID();
   const role = await tx.role.create({ data: { key: `test-${tag}`, name: "Rol de prueba" } });
   const user = await tx.user.create({
     data: { name: "Dra. Prueba", email: `vet-${tag}@test.invalid`, roleId: role.id },
   });
-  const owner = await tx.owner.create({
-    data: { fullName: "Propietario de prueba", email: `owner-${tag}@test.invalid`, phone: "0000-0000" },
+  const owner = await tx.person.create({
+    data: {
+      firstNames: "Propietario",
+      lastNames: "De Prueba",
+      nameNorm: normalizeText("Propietario De Prueba"),
+      email: `owner-${tag}@test.invalid`,
+      phone: "00000000",
+      createdById: user.id,
+    },
   });
   const patient = await tx.patient.create({
-    data: { name: "Paciente de prueba", species: PatientSpecies.DOG, ownerId: owner.id },
+    data: {
+      // Synthetic, canonical (uppercase) and unique per fixture; never an auto `YYYY-n` number.
+      fileNumber: `T-${tag.slice(0, 8).toUpperCase()}`,
+      name: "Paciente de prueba",
+      nameNorm: normalizeText("Paciente de prueba"),
+      species: PatientSpecies.DOG,
+      ownerId: owner.id,
+      createdById: user.id,
+    },
   });
   const actor: SessionUser = {
     id: user.id,
