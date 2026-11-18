@@ -15,6 +15,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { ConsultationStatus, PatientSpecies } from "@/generated/prisma/enums";
 import type { PermissionKey, SessionUser } from "@/lib/auth/types";
+import { normalizeText } from "@/lib/text/normalize";
 import { assertClinicalTestDatabase, CLINICAL_TEST_DATABASE } from "@/test/clinical-db-env";
 import type { TransactionOf } from "@/test/prisma-test-transaction";
 import { CONSULTATION_PAGE_SIZE, CONSULTATION_PREVIEW_LENGTH } from "../constants";
@@ -77,11 +78,31 @@ async function seed(tx: Tx): Promise<Fixtures> {
   const tag = randomUUID();
   const role = await tx.role.create({ data: { key: `test-${tag}`, name: "Rol de prueba" } });
   const vet = await tx.user.create({ data: { name: "Dra. Prueba", email: `vet-${tag}@test.invalid`, roleId: role.id } });
-  const owner = await tx.owner.create({
-    data: { fullName: "Propietario de prueba", email: `owner-${tag}@test.invalid`, phone: "0000-0000" },
+  const owner = await tx.person.create({
+    data: {
+      firstNames: "Propietario",
+      lastNames: "De Prueba",
+      nameNorm: normalizeText("Propietario De Prueba"),
+      email: `owner-${tag}@test.invalid`,
+      phone: "00000000",
+      createdById: vet.id,
+    },
   });
+  // fileNumber: synthetic, canonical (uppercase) and unique per patient of this fixture.
+  let fileSeq = 0;
   const patient = (name: string, deletedAt: Date | null = null) =>
-    tx.patient.create({ data: { name, species: PatientSpecies.DOG, ownerId: owner.id, deletedAt }, select: { id: true } });
+    tx.patient.create({
+      data: {
+        fileNumber: `T-${tag.slice(0, 8).toUpperCase()}-${++fileSeq}`,
+        name,
+        nameNorm: normalizeText(name),
+        species: PatientSpecies.DOG,
+        ownerId: owner.id,
+        createdById: vet.id,
+        deletedAt,
+      },
+      select: { id: true },
+    });
   const [active, other, deactivated] = [await patient("Activo"), await patient("Otro"), await patient("Desactivado", new Date())];
   return {
     reader: sessionUser(vet.id, vet.name, ["consultations:read"]),

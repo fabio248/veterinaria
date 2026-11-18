@@ -541,11 +541,27 @@ describe("Consultation: identity is immutable (database)", () => {
   async function others(tx: AuditTx) {
     const tag = randomUUID();
     const role = await tx.role.create({ data: { key: `test-${tag}`, name: "Rol de prueba" } });
-    const owner = await tx.owner.create({
-      data: { fullName: "Otro propietario", email: `owner-${tag}@test.invalid`, phone: "0000-0000" },
-    });
     const user = await tx.user.create({ data: { name: "Dr. Otro", email: `other-${tag}@test.invalid`, roleId: role.id } });
-    const patient = await tx.patient.create({ data: { name: "Otro paciente", species: PatientSpecies.CAT, ownerId: owner.id } });
+    const owner = await tx.person.create({
+      data: {
+        firstNames: "Otro",
+        lastNames: "Propietario",
+        nameNorm: normalizeText("Otro Propietario"),
+        email: `owner-${tag}@test.invalid`,
+        phone: "00000000",
+        createdById: user.id,
+      },
+    });
+    const patient = await tx.patient.create({
+      data: {
+        fileNumber: `T-${tag.slice(0, 8).toUpperCase()}`,
+        name: "Otro paciente",
+        nameNorm: normalizeText("Otro paciente"),
+        species: PatientSpecies.CAT,
+        ownerId: owner.id,
+        createdById: user.id,
+      },
+    });
     return { userId: user.id, patientId: patient.id };
   }
 
