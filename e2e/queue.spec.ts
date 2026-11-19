@@ -137,3 +137,34 @@ test('only the starter or a supervisor puts a consultation back in the queue', a
   const released = await request.post(`/api/queue/entries/${entry.id}/release`, { data: {} })
   expect(released.ok()).toBe(true)
 })
+
+/** A throwaway patient with its own owner, enqueued: safe to delete without touching seeded data. */
+async function arriveNewPatient(request: APIRequestContext) {
+  const tag = randomUUID().replace(/[^a-f]/g, '').slice(0, 6)
+  const response = await request.post('/api/arrivals/new-patient', {
+    data: {
+      clientRequestId: randomUUID(),
+      confirmNotDuplicate: true,
+      owner: { newPerson: { firstNames: 'Prueba', lastNames: `Eliminado ${tag}` } },
+      patient: { fileNumber: null, name: `Borrado ${tag}`, species: 'DOG', sex: 'MALE' },
+    },
+  })
+  expect(response.ok()).toBe(true)
+  const { entry } = (await response.json()) as { entry: { id: string; patient: { id: string } } }
+  return { entry, patient: entry.patient }
+}
+
+for (const { title, closeWith, reopenWith } of [
+  { title: 'restoring a cancelled turn', closeWith: null, reopenWith: 'restore' },
+  { title: 'reinstating a no-show', closeWith: 'no-show', reopenWith: 'reinstate' },
+]) {
+  test(`refuses ${title} once the patient was deleted`, async ({ request }) => {
+    const { entry, patient } = await arriveNewPatient(request)
+    if (closeWith) expect((await request.post(`/api/queue/entries/${entry.id}/${closeWith}`, { data: {} })).ok()).toBe(true)
+    expect((await request.delete(`/api/patients/${patient.id}`)).ok()).toBe(true)
+
+    const reopened = await request.post(`/api/queue/entries/${entry.id}/${reopenWith}`, { data: {} })
+    expect(reopened.status()).toBe(409)
+    expect(((await reopened.json()) as { error: { code: string } }).error.code).toBe('PATIENT_DELETED')
+  })
+}
