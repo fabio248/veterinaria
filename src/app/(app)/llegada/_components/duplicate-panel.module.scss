@@ -1,0 +1,72 @@
+@use '../../../../styles/variables' as *;
+@use '../../../../styles/mixins' as *;
+
+.duplicate-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  background: var(--feedback-warning-subtle);
+  border-left: 4px solid var(--feedback-warning);
+  border-radius: $radius;
+
+  @include from($bp-tablet) {
+    grid-column: 1 / -1;
+  }
+}
+
+.duplicate-panel__title {
+  font-size: 20px;
+}
+
+.duplicate-panel__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  list-style: none;
+}
+
+.duplicate-panel__item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  background: var(--surface-card);
+  border-radius: $radius;
+}
+
+.duplicate-panel__line {
+  font-weight: 600;
+}
+
+.duplicate-panel__meta {
+  font-size: 14px;
+  color: var(--content-secondary);
+}
+
+.duplicate-panel__button,
+.duplicate-panel__secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: $touch-target;
+  padding: 0 16px;
+  font-weight: 700;
+  border-radius: $radius;
+}
+
+.duplicate-panel__button {
+  align-self: flex-start;
+  color: var(--content-on-action);
+  background: var(--action-primary);
+}
+
+.duplicate-panel__secondary {
+  color: var(--content-link);
+  background: var(--surface-card);
+  border: 1.5px solid var(--border-input);
+
+  &:disabled {
+    opacity: 0.6;
+  }
+}

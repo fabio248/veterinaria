@@ -1,0 +1,143 @@
+@use '../../../../styles/variables' as *;
+@use '../../../../styles/mixins' as *;
+
+.search-result-row {
+  list-style: none;
+}
+
+.search-result-row__link {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: $touch-target-primary;
+  padding: 12px;
+  background: var(--surface-card);
+  border: 1px solid var(--border-default);
+  border-radius: $radius;
+
+  &:active {
+    background: var(--surface-subtle);
+  }
+
+  @include fine-pointer {
+    &:hover {
+      border-color: var(--border-input);
+    }
+  }
+}
+
+.search-result-row__icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  color: var(--content-link);
+  background: var(--surface-brand-subtle);
+  border-radius: $radius-pill;
+}
+
+.search-result-row__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.search-result-row__line-main {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.search-result-row__name {
+  overflow: hidden;
+  font-size: 18px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search-result-row__sex {
+  font-size: 16px;
+  color: var(--content-secondary);
+}
+
+.search-result-row__file-number {
+  flex-shrink: 0;
+  margin-left: auto;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--content-secondary);
+}
+
+.search-result-row__sr {
+  @include visually-hidden;
+}
+
+.search-result-row__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 2px 0;
+}
+
+.search-result-row__badge {
+  padding: 2px 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--feedback-info);
+  background: var(--feedback-info-subtle);
+  border-radius: $radius-pill;
+}
+
+.search-result-row__line {
+  overflow: hidden;
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search-result-row__owner {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  font-size: 15px;
+}
+
+.search-result-row__owner-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// Never truncated: the masked phone is often what tells two owners apart.
+.search-result-row__owner-phone {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+  color: var(--content-secondary);
+}
+
+.search-result-row__details {
+  font-size: 14px;
+  color: var(--content-secondary);
+}
+
+.search-result-row__match {
+  font-size: 13px;
+  color: var(--content-secondary);
+}
+
+.search-result-row__chevron {
+  flex-shrink: 0;
+  align-self: center;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: var(--content-secondary);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

@@ -114,6 +114,7 @@ import { Can } from "@/components/Can/Can";
 | `patients:read` | ✓ | ✓ |
 | `patients:write` | ✓ | ✓ |
 | `queue:manage` | ✓ | ✓ |
+| `queue:supervise` | ✓ | |
 | `consultations:write` | ✓ | ✓ |
 
 Owners (`/api/owners`) are part of the patient record, so they use `patients:read` / `patients:write`.

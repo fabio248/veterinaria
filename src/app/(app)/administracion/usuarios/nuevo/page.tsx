@@ -13,7 +13,7 @@ export default async function NewUserPage() {
   const roles = await listRoleOptions();
 
   return (
-    <main className={styles.page}>
+    <div className={styles.page}>
       <Link href={ROUTES.admin.users} className={styles.back}>
         ← Usuarios
       </Link>
@@ -21,6 +21,6 @@ export default async function NewUserPage() {
         <h1 id="new-user-title">Nuevo usuario</h1>
         <CreateUserForm roles={roles} />
       </section>
-    </main>
+    </div>
   );
 }

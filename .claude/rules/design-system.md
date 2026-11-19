@@ -46,6 +46,8 @@ Source of truth: `src/styles/tokens.css` (primitives + semantic tokens + focus r
 | `surface-card` | Raised containers: cards, modals, popovers, dropdowns, inputs |
 | `surface-brand` | Strong brand moments: top header/nav, footer, crimson banners. The container **must** have `data-surface="brand"` (inverts the focus ring) and its content uses `content-on-brand` |
 | `surface-brand-subtle` | Soft brand tint: highlighted/selected rows, callouts, active nav item background |
+| `surface-scrim` | Translucent backdrop behind a modal sheet or dialog. Never a text background |
+| `shadow-raised` | Not a color: the `box-shadow` of floating UI (sheets, sticky actions). Re-add the focus inner ring when the element is focusable (see Focus ring) |
 
 ### Borders (`border-*`)
 | Token | Use for |

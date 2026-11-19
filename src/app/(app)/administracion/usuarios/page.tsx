@@ -13,7 +13,7 @@ export default async function UsersPage() {
   const users = await listUsers();
 
   return (
-    <main className={styles.page}>
+    <div className={styles.page}>
       <div className={styles.heading}>
         <h1>Usuarios</h1>
         <Can permission="users:manage">
@@ -54,6 +54,6 @@ export default async function UsersPage() {
           </tbody>
         </table>
       </div>
-    </main>
+    </div>
   );
 }

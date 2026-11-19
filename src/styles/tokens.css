@@ -80,8 +80,10 @@
   --gray-50: #FBF9F9;
   --black: #000000;
   --white: #FFFFFF;
-  --font-sans: "Figtree", "Gordita", system-ui, sans-serif;
-  --font-display: "Fraunces", "Butler", Georgia, serif;
+  /* --font-figtree / --font-fraunces come from next/font (set on <html> in app/layout.tsx) and
+     include Next's metric-matched fallback faces, which reduce layout shift while fonts load. */
+  --font-sans: var(--font-figtree), "Figtree", "Gordita", system-ui, sans-serif;
+  --font-display: var(--font-fraunces), "Fraunces", "Butler", Georgia, serif;
   --radius-sm: 6px; --radius-md: 10px; --radius-lg: 16px;
 }
 
@@ -121,6 +123,9 @@
   --feedback-error-subtle: var(--red-50);
   --feedback-info: var(--blue-700);
   --feedback-info-subtle: var(--blue-50);
+  /* Elevation of floating UI (sheets, sticky actions) and the scrim behind a modal sheet. */
+  --shadow-raised: 0 2px 12px color-mix(in srgb, var(--gray-900) 14%, transparent);
+  --surface-scrim: color-mix(in srgb, var(--gray-900) 45%, transparent);
 }
 
 /* Layer 2 — semantic, dark (explicit) */
@@ -159,6 +164,8 @@
   --feedback-error-subtle: var(--red-900);
   --feedback-info: var(--blue-300);
   --feedback-info-subtle: var(--blue-900);
+  --shadow-raised: 0 2px 12px color-mix(in srgb, var(--black) 45%, transparent);
+  --surface-scrim: color-mix(in srgb, var(--black) 60%, transparent);
 }
 
 /* Layer 2 — semantic, dark (OS preference, unless user forced light) */
@@ -198,6 +205,8 @@
     --feedback-error-subtle: var(--red-900);
     --feedback-info: var(--blue-300);
     --feedback-info-subtle: var(--blue-900);
+    --shadow-raised: 0 2px 12px color-mix(in srgb, var(--black) 45%, transparent);
+    --surface-scrim: color-mix(in srgb, var(--black) 60%, transparent);
   }
 }
 

@@ -1,5 +1,6 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
+// Schema for the arrival + queue flows. Spec:
+// agent-os/specs/2026-11-10-arrival-and-queue/tech-v1.md §1 (plan.md §8 trims the patient columns:
+// clinical extras such as color or temperament belong to the dynamic expediente).
 
 generator client {
   provider = "prisma-client"
@@ -94,6 +95,18 @@ model User {
   accounts  Account[]
   auditLogs AuditLog[]
 
+  peopleCreated       Person[]     @relation("PersonCreatedBy")
+  peopleUpdated       Person[]     @relation("PersonUpdatedBy")
+  patientsCreated     Patient[]    @relation("PatientCreatedBy")
+  patientsUpdated     Patient[]    @relation("PatientUpdatedBy")
+  patientsDeleted     Patient[]    @relation("PatientDeletedBy")
+  queueEntriesCreated QueueEntry[] @relation("QueueEntryCreatedBy")
+  queueEntriesUpdated QueueEntry[] @relation("QueueEntryUpdatedBy")
+  queueEntriesCalled  QueueEntry[] @relation("QueueEntryCalledBy")
+  queueEntriesStarted QueueEntry[] @relation("QueueEntryStartedBy")
+  visitsCreated       Visit[]      @relation("VisitCreatedBy")
+  visitsUpdated       Visit[]      @relation("VisitUpdatedBy")
+
   @@index([roleId])
   @@map("users")
 }
@@ -153,19 +166,38 @@ model Verification {
   @@map("verifications")
 }
 
-model Owner {
-  id        String   @id @default(uuid())
-  fullName  String
-  email     String   @unique
-  phone     String
-  address   String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  deletedAt DateTime?
+// ---------------------------------------------------------------------------
+// Arrival and queue (llegada + cola)
+// ---------------------------------------------------------------------------
 
-  patients Patient[]
+/// Owner or companion («quién lo trae hoy»). nameNorm = normalizeText(firstNames + " " + lastNames),
+/// written by the repository only.
+model Person {
+  id          String    @id @default(uuid())
+  firstNames  String
+  lastNames   String
+  nameNorm    String
+  /// 9 digits, check digit validated; unique including soft-deleted rows.
+  dui         String?   @unique @db.Char(9)
+  /// Digits only (SV: 8 digits).
+  phone       String?
+  /// Lowercased; NOT unique.
+  email       String?
+  address     String?
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
+  deletedAt   DateTime? @db.Timestamptz(3)
+  createdById String
+  createdBy   User      @relation("PersonCreatedBy", fields: [createdById], references: [id])
+  updatedById String?
+  updatedBy   User?     @relation("PersonUpdatedBy", fields: [updatedById], references: [id])
 
-  @@map("owners")
+  ownedPatients  Patient[]    @relation("PatientOwner")
+  broughtEntries QueueEntry[] @relation("QueueEntryBroughtBy")
+
+  @@index([nameNorm(ops: raw("gin_trgm_ops"))], type: Gin)
+  @@index([phone])
+  @@map("people")
 }
 
 enum PatientSpecies {
@@ -176,27 +208,171 @@ enum PatientSpecies {
   OTHER
 }
 
+enum PatientSex {
+  MALE
+  FEMALE
+  UNKNOWN
+}
+
 model Patient {
-  id        String         @id @default(uuid())
-  name      String
-  species   PatientSpecies
-  breed     String?
-  birthDate DateTime?
-  sex       String?
-  weightKg  Float?
-  photoUrl  String?
-  createdAt DateTime       @default(now())
-  updatedAt DateTime       @updatedAt
-  deletedAt DateTime?
+  id                 String         @id @default(uuid())
+  /// Canonical form (uppercased); unique including soft-deleted rows, so never reused.
+  fileNumber         String         @unique
+  name               String
+  nameNorm           String
+  species            PatientSpecies
+  /// Required iff species = OTHER.
+  speciesOther       String?
+  sex                PatientSex     @default(UNKNOWN)
+  breed              String?
+  birthDate          DateTime?      @db.Date
+  birthDateEstimated Boolean        @default(false)
+  weightKg           Float?
+  photoUrl           String?
+  /// Set at the first registration.
+  ownerId            String
+  owner              Person         @relation("PatientOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  createdAt          DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime       @updatedAt @db.Timestamptz(3)
+  deletedAt          DateTime?      @db.Timestamptz(3)
+  createdById        String
+  createdBy          User           @relation("PatientCreatedBy", fields: [createdById], references: [id])
+  updatedById        String?
+  updatedBy          User?          @relation("PatientUpdatedBy", fields: [updatedById], references: [id])
+  /// Who used «Eliminar paciente»; only they may undo it (same day).
+  deletedById        String?
+  deletedBy          User?          @relation("PatientDeletedBy", fields: [deletedById], references: [id])
 
-  ownerId String
-  owner   Owner @relation(fields: [ownerId], references: [id])
-
-  appointments    Appointment[]
-  medicalRecords  MedicalRecord[]
+  queueEntries   QueueEntry[]
+  visits         Visit[]
+  appointments   Appointment[]
+  medicalRecords MedicalRecord[]
 
   @@index([ownerId])
+  @@index([nameNorm(ops: raw("gin_trgm_ops"))], type: Gin)
   @@map("patients")
+}
+
+/// Auto `YYYY-n` allocation; the row lock serializes concurrent registrations.
+model FileNumberCounter {
+  /// Clinic-local year.
+  year      Int @id
+  lastValue Int @default(0)
+
+  @@map("file_number_counters")
+}
+
+/// One row per clinic-local date. Its row lock is the per-day queue mutex.
+model ClinicDay {
+  id             String       @id @default(uuid())
+  date           DateTime     @unique @db.Date
+  lastTurnNumber Int          @default(0)
+  /// Set by the lazy end-of-day sweep.
+  closedAt       DateTime?    @db.Timestamptz(3)
+  entries        QueueEntry[]
+
+  @@map("clinic_days")
+}
+
+/// EMERGENCY is set with QueueEntry.isEmergency (the «Emergencia» switch), never as a chip.
+enum VisitReason {
+  EMERGENCY
+  CONSULTATION
+  VACCINATION
+  DEWORMING
+  PRE_SURGICAL
+  FOLLOW_UP
+  SURGERY
+}
+
+enum QueueStatus {
+  WAITING
+  CALLED
+  IN_CONSULTATION
+  DONE
+  NO_SHOW
+  CANCELLED
+}
+
+enum QueueCancelReason {
+  REGISTERED_BY_MISTAKE
+  LEFT
+  DUPLICATE
+  PATIENT_DELETED
+}
+
+model QueueEntry {
+  id              String             @id @default(uuid())
+  clinicDayId     String
+  clinicDay       ClinicDay          @relation(fields: [clinicDayId], references: [id], onDelete: Restrict)
+  patientId       String
+  patient         Patient            @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  /// Always set; defaults to the owner, so a later owner change can't rewrite history.
+  broughtById     String
+  broughtBy       Person             @relation("QueueEntryBroughtBy", fields: [broughtById], references: [id], onDelete: Restrict)
+  /// Spoken handle, per day, never reused.
+  turnNumber      Int
+  /// Order inside its group (emergency / regular); not unique, moves swap keys.
+  sortKey         Int
+  isEmergency     Boolean            @default(false)
+  reasons         VisitReason[]      @default([])
+  note            String?
+  status          QueueStatus        @default(WAITING)
+  arrivedAt       DateTime           @default(now()) @db.Timestamptz(3)
+  calledAt        DateTime?          @db.Timestamptz(3)
+  calledById      String?
+  calledBy        User?              @relation("QueueEntryCalledBy", fields: [calledById], references: [id])
+  startedAt       DateTime?          @db.Timestamptz(3)
+  startedById     String?
+  startedBy       User?              @relation("QueueEntryStartedBy", fields: [startedById], references: [id])
+  /// DONE / NO_SHOW / CANCELLED time.
+  closedAt        DateTime?          @db.Timestamptz(3)
+  noShowAuto      Boolean            @default(false)
+  cancelReason    QueueCancelReason?
+  /// Idempotency key: one per user intent, reused on every retry.
+  clientRequestId String?            @unique
+  createdById     String
+  createdBy       User               @relation("QueueEntryCreatedBy", fields: [createdById], references: [id])
+  updatedById     String?
+  updatedBy       User?              @relation("QueueEntryUpdatedBy", fields: [updatedById], references: [id])
+  updatedAt       DateTime           @updatedAt @db.Timestamptz(3)
+  visit           Visit?
+
+  @@unique([clinicDayId, turnNumber])
+  @@index([clinicDayId, status])
+  @@index([patientId, arrivedAt(sort: Desc)])
+  @@index([broughtById])
+  @@map("queue_entries")
+}
+
+/// Lifecycle of a consultation. The consultation workstream may add states (agree with them).
+enum VisitStatus {
+  /// Created by «Iniciar atención».
+  IN_PROGRESS
+  /// Set by «Marcar como atendido».
+  COMPLETED
+  /// Put back in the queue before it was finished; «Iniciar atención» reopens it.
+  CANCELLED
+}
+
+/// Minimal hand-off target; the consultation workstream adds the clinical fields.
+/// One per queue entry, never deleted: releasing it back to the queue cancels it.
+model Visit {
+  id           String      @id @default(uuid())
+  status       VisitStatus @default(IN_PROGRESS)
+  patientId    String
+  patient      Patient     @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  queueEntryId String      @unique
+  queueEntry   QueueEntry  @relation(fields: [queueEntryId], references: [id], onDelete: Restrict)
+  createdAt    DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime    @updatedAt @db.Timestamptz(3)
+  createdById  String
+  createdBy    User        @relation("VisitCreatedBy", fields: [createdById], references: [id])
+  updatedById  String?
+  updatedBy    User?       @relation("VisitUpdatedBy", fields: [updatedById], references: [id])
+
+  @@index([patientId, createdAt(sort: Desc)])
+  @@map("visits")
 }
 
 enum AppointmentStatus {
@@ -229,15 +405,15 @@ model Appointment {
 }
 
 model MedicalRecord {
-  id          String   @id @default(uuid())
+  id          String    @id @default(uuid())
   diagnosis   String
   treatment   String?
   weightKg    Float?
   temperature Float?
-  attachments String[] @default([])
+  attachments String[]  @default([])
   notes       String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
   deletedAt   DateTime?
 
   patientId String

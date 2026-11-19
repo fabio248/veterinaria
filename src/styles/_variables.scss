@@ -1,0 +1,32 @@
+// Non-color design values for component styles. Import with:
+//   @use '../../styles/variables' as *;
+//
+// Colors are NEVER Sass variables: use the semantic tokens from src/styles/tokens.css
+// directly as var(--token) (see .claude/rules/design-system.md).
+
+// Shape (aliases of the tokens in tokens.css)
+$radius-sm: var(--radius-sm);
+$radius-md: var(--radius-md);
+$radius-lg: var(--radius-lg);
+$radius: $radius-md;
+$radius-pill: 999px;
+
+// Breakpoints — mobile-first, min-width only (see `_mixins.scss`).
+$bp-phone-lg: 480px;
+$bp-tablet: 768px;
+$bp-desktop: 1024px;
+$bp-wide: 1440px;
+$content-max-width: 1200px;
+
+// Touch targets
+$touch-target: 48px;
+$touch-target-primary: 56px;
+$touch-target-fine: 36px;
+
+// App shell
+$shell-header-height: 56px;
+$shell-tabbar-height: 64px;
+
+// Layering
+$z-shell: 10;
+$z-overlay: 100;

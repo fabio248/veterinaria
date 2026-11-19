@@ -12,8 +12,9 @@ standards:
   - name: scss-variables
     path: css/scss-variables.md
     description: >
-      SCSS token usage rules. Import from _variables.scss; never use raw hex
-      colors or raw border-radius.
+      SCSS variables (radius, breakpoints, touch targets, layers) and mixins.
+      Colors are design-system tokens as var(--token), never Sass variables or
+      raw values (see .claude/rules/design-system.md).
     applies_to:
       - 'src/**/*.scss'
 

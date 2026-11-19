@@ -49,7 +49,7 @@ export default async function AuditLogPage({ searchParams }: PageProps<"/adminis
   const canManageUsers = can(user, "users:manage");
 
   return (
-    <main className={styles.page}>
+    <div className={styles.page}>
       <div className={styles.heading}>
         <h1>Bitácora</h1>
         <p className={styles.muted}>Registro de cambios. Horas en hora de El Salvador.</p>
@@ -116,6 +116,6 @@ export default async function AuditLogPage({ searchParams }: PageProps<"/adminis
           </Link>
         )}
       </nav>
-    </main>
+    </div>
   );
 }

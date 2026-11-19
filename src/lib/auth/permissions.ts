@@ -14,6 +14,7 @@ export const PERMISSIONS = {
   "patients:read": "Ver pacientes y sus expedientes",
   "patients:write": "Registrar y editar pacientes",
   "queue:manage": "Gestionar la cola de espera",
+  "queue:supervise": "Devolver a la cola consultas iniciadas por otra persona",
   "consultations:write": "Crear y editar consultas",
 } as const;
 
@@ -25,6 +26,7 @@ const ADMIN_ONLY_PERMISSIONS: readonly PermissionKey[] = [
   "users:read",
   "users:manage",
   "audit:read",
+  "queue:supervise",
 ];
 
 /**
