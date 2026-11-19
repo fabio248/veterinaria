@@ -153,6 +153,16 @@ type ActionDefinition = {
   after?: (ctx: ActionContext) => Promise<void>
 }
 
+/**
+ * Share-locks the patient so a concurrent «Eliminar paciente» can't slip in, and refuses a
+ * deleted one. For every action that puts the entry back in play or starts a consultation.
+ */
+async function requireLivePatient({ tx, entry }: ActionContext) {
+  if (!(await queueRepository.lockLivePatient(tx, entry.patientId))) {
+    throw new DomainError(ERROR_CODE.PATIENT_DELETED)
+  }
+}
+
 /** Every status change the queue screen can make. Each one is a compare-and-swap. */
 const ACTIONS: Record<QueueAction, ActionDefinition> = {
   [QUEUE_ACTION.CALL]: {
@@ -171,12 +181,7 @@ const ACTIONS: Record<QueueAction, ActionDefinition> = {
     to: IN_CONSULTATION,
     data: ({ now, actorId }) => ({ startedAt: now, startedById: actorId }),
     ownerOf: (entry) => entry.startedById,
-    // Share-lock the patient: a concurrent «registered by mistake» delete can't slip in.
-    before: async ({ tx, entry }) => {
-      if (!(await queueRepository.lockLivePatient(tx, entry.patientId))) {
-        throw new DomainError(ERROR_CODE.PATIENT_DELETED)
-      }
-    },
+    before: requireLivePatient,
     // One visit per entry: starting again after «Devolver a la cola» reopens the cancelled one.
     after: async ({ tx, audit, entry }) => {
       const existing = await tx.visit.findUnique({ where: { queueEntryId: entry.id } })
@@ -217,6 +222,7 @@ const ACTIONS: Record<QueueAction, ActionDefinition> = {
     to: WAITING,
     // sortKey and the emergency flag are untouched: it returns to its original place.
     data: () => ({ closedAt: null, noShowAuto: false, calledAt: null, calledById: null }),
+    before: requireLivePatient,
   },
   [QUEUE_ACTION.CANCEL]: {
     from: [WAITING, CALLED],
@@ -227,6 +233,9 @@ const ACTIONS: Record<QueueAction, ActionDefinition> = {
     from: [CANCELLED],
     to: WAITING,
     data: () => ({ closedAt: null, cancelReason: null }),
+    // «Restaurar paciente» reactivates the patient itself before re-queuing; this only blocks
+    // restoring a single turn of a patient that is still deleted.
+    before: requireLivePatient,
   },
 }
 
