@@ -36,6 +36,8 @@ vi.mock("next/link", () => ({
 }));
 
 const { EditConsultationForm, RELOAD_PROMPT } = await import("./EditConsultationForm");
+/** The same mocked next/link, used to render the app shell's header next to the form. */
+const { default: Link } = await import("next/link");
 
 type Result = ConsultationActionResult<ConsultationWriteReceipt>;
 const DETAIL_HREF = `/consultas/${FIXTURE_CONSULTATION}`;
@@ -523,5 +525,147 @@ describe("F-2: an UNEXPECTED save is uncertain, and conflicts after an uncertain
     await userEvent.click(saveButton());
     expect(actions.update).toHaveBeenLastCalledWith(expect.objectContaining({ expectedVersion: 4 }));
     expect(screen.getByRole("status")).toHaveTextContent("Otra persona guardó cambios en esta consulta");
+  });
+});
+
+/**
+ * MANUAL-BUG-01: links outside this screen (the app shell's header, menu or
+ * brand) must ask too. The header is rendered as a sibling of the form with the
+ * same (mocked) next/link the shell uses.
+ */
+describe("leaving through the app shell's links (MANUAL-BUG-01)", () => {
+  const QUEUE = "/cola";
+  const renderWithHeader = () =>
+    render(
+      <>
+        <nav aria-label="Navegación principal">
+          <Link href={QUEUE}>Cola</Link>
+        </nav>
+        <EditConsultationForm detail={draft} />
+      </>,
+    );
+  const headerLink = () => screen.getByRole("link", { name: "Cola" });
+
+  it("clean form: the header navigates without asking", async () => {
+    const confirm = vi.spyOn(window, "confirm");
+    renderWithHeader();
+    await userEvent.click(headerLink());
+    expect(confirm).not.toHaveBeenCalled();
+    expect(navigation.visited).toEqual([QUEUE]);
+  });
+
+  it("unsaved changes, cancelled: stays, keeps the values and still warns on reload / close", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    renderWithHeader();
+    await userEvent.type(textbox("P — Plan"), "Plan local");
+    await userEvent.click(headerLink());
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(confirm).toHaveBeenCalledWith("Tienes cambios sin guardar. ¿Salir y descartarlos?");
+    expect(navigation.visited).toEqual([]);
+    expect(textbox("P — Plan")).toHaveValue("Plan local");
+    expect(unloadIsBlocked()).toBe(true);
+  });
+
+  it("unsaved changes, confirmed: leaves (the local values are discarded)", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    renderWithHeader();
+    await userEvent.type(textbox("P — Plan"), "Plan local");
+    await userEvent.click(headerLink());
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(navigation.visited).toEqual([QUEUE]);
+  });
+
+  it("this screen's own links still ask exactly once", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    renderWithHeader();
+    await userEvent.type(textbox("P — Plan"), "Plan local");
+    await userEvent.click(screen.getByRole("link", { name: "← Ver consulta" }));
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(navigation.visited).toEqual([]);
+  });
+
+  it("while a save is pending, the header asks with the busy question", async () => {
+    const pending = deferred<Result>();
+    actions.update.mockReturnValueOnce(pending.promise);
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    renderWithHeader();
+    await userEvent.type(textbox("P — Plan"), "x");
+    await userEvent.click(saveButton());
+    await userEvent.click(headerLink());
+    expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/^Se está guardando o cargando la consulta/));
+    expect(navigation.visited).toEqual([]);
+    await act(async () => pending.resolve(saved(4)));
+  });
+
+  it("after a confirmed save, the header navigates without asking", async () => {
+    const confirm = vi.spyOn(window, "confirm");
+    renderWithHeader();
+    await userEvent.type(textbox("P — Plan"), "Plan local");
+    await userEvent.click(saveButton());
+    expect(unloadIsBlocked()).toBe(false);
+    await userEvent.click(headerLink());
+    expect(confirm).not.toHaveBeenCalled();
+    expect(navigation.visited).toEqual([QUEUE]);
+  });
+});
+
+/**
+ * FIX-01 (B): «Cerrar sesión» is a server-action form in the app shell (not a
+ * link), and its client-side redirect never fires beforeunload. Rendered here as
+ * a sibling form with a function `action`, like ShellMenu's.
+ */
+describe("FIX-01: signing out from the app shell", () => {
+  const renderWithLogout = (logout: () => void) =>
+    render(
+      <>
+        <form action={logout}>
+          <button type="submit">Cerrar sesión</button>
+        </form>
+        <EditConsultationForm detail={draft} />
+      </>,
+    );
+  const logoutButton = () => screen.getByRole("button", { name: "Cerrar sesión" });
+
+  it("clean form: signs out without asking", async () => {
+    const logout = vi.fn();
+    const confirm = vi.spyOn(window, "confirm");
+    renderWithLogout(logout);
+    await userEvent.click(logoutButton());
+    expect(confirm).not.toHaveBeenCalled();
+    expect(logout).toHaveBeenCalledTimes(1);
+  });
+
+  it("unsaved changes, cancelled: keeps the session and the values", async () => {
+    const logout = vi.fn();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    renderWithLogout(logout);
+    await userEvent.type(textbox("P — Plan"), "Plan local");
+    await userEvent.click(logoutButton());
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(confirm).toHaveBeenCalledWith("Tienes cambios sin guardar. ¿Salir y descartarlos?");
+    expect(logout).not.toHaveBeenCalled();
+    expect(textbox("P — Plan")).toHaveValue("Plan local");
+  });
+
+  it("unsaved changes, confirmed: signs out", async () => {
+    const logout = vi.fn();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    renderWithLogout(logout);
+    await userEvent.type(textbox("P — Plan"), "Plan local");
+    await userEvent.click(logoutButton());
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(logout).toHaveBeenCalledTimes(1);
+  });
+
+  it("the form's own save is never asked about, and after it signing out doesn't ask", async () => {
+    const logout = vi.fn();
+    const confirm = vi.spyOn(window, "confirm");
+    renderWithLogout(logout);
+    await userEvent.type(textbox("P — Plan"), "Plan local");
+    await userEvent.click(saveButton());
+    expect(actions.update).toHaveBeenCalledTimes(1);
+    await userEvent.click(logoutButton());
+    expect(confirm).not.toHaveBeenCalled();
+    expect(logout).toHaveBeenCalledTimes(1);
   });
 });

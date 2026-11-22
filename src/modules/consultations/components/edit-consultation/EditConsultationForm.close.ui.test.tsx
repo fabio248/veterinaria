@@ -37,7 +37,9 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-const { EditConsultationForm } = await import("./EditConsultationForm");
+const { EditConsultationForm, EDIT_LEAVE_PROMPTS } = await import("./EditConsultationForm");
+/** The same mocked next/link, used to render the app shell's header next to the form. */
+const { default: Link } = await import("next/link");
 
 type Result = ConsultationActionResult<ConsultationWriteReceipt>;
 const DETAIL_HREF = `/consultas/${FIXTURE_CONSULTATION}`;
@@ -568,5 +570,94 @@ describe("F-2: a close conflict after an uncertain save stays neutral", () => {
     expect(screen.queryByText(/Otra persona/)).not.toBeInTheDocument();
     expect(textbox("P — Plan")).toHaveValue("Reposo y control");
     expect(closeButton()).toBeDisabled();
+  });
+});
+
+/**
+ * FIX-01 (C): while the outcome of an irreversible close is unknown, in-app
+ * navigation asks with its own question, even with a clean form, like the
+ * beforeunload warning does; once the state is settled it stops asking.
+ */
+describe("FIX-01: leaving while a close is unconfirmed", () => {
+  const QUEUE = "/cola";
+  const noResponse = () => actions.close.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+  const checkButton = () => screen.getByRole("button", { name: /Comprobar estado actual|Comprobar de nuevo|Comprobando…/ });
+  const headerLink = () => screen.getByRole("link", { name: "Cola" });
+  const renderWithHeader = (detail: ConsultationDetail = complete) =>
+    render(
+      <>
+        <nav aria-label="Navegación principal">
+          <Link href={QUEUE}>Cola</Link>
+        </nav>
+        <EditConsultationForm detail={detail} />
+      </>,
+    );
+
+  it("close-uncertain with a clean form: the header asks (uncertain-close question); cancelling stays", async () => {
+    noResponse();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    renderWithHeader();
+    await closeAndConfirm();
+    expect(screen.getByRole("status")).toHaveTextContent("No se pudo confirmar el cierre");
+    await userEvent.click(headerLink());
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(confirm).toHaveBeenCalledWith(EDIT_LEAVE_PROMPTS.uncertainClose);
+    expect(confirm).not.toHaveBeenCalledWith(EDIT_LEAVE_PROMPTS.unsaved);
+    expect(navigation.visited).toEqual([]);
+    expect(screen.getByRole("button", { name: "Comprobar estado actual" })).toBeInTheDocument();
+    expect(unloadIsBlocked()).toBe(true);
+  });
+
+  it("close-uncertain: this screen's own link asks too, and confirming leaves", async () => {
+    noResponse();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    renderWithHeader();
+    await closeAndConfirm();
+    await userEvent.click(screen.getByRole("link", { name: "← Ver consulta" }));
+    expect(confirm).toHaveBeenCalledWith(EDIT_LEAVE_PROMPTS.uncertainClose);
+    expect(navigation.visited).toEqual([DETAIL_HREF]);
+  });
+
+  it("close-uncertain with local changes: one question, the uncertain-close one (it also mentions unsaved data)", async () => {
+    noResponse();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    renderWithHeader();
+    await userEvent.type(textbox("P — Plan"), " y control");
+    await closeAndConfirm();
+    await userEvent.click(headerLink());
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(confirm).toHaveBeenCalledWith(EDIT_LEAVE_PROMPTS.uncertainClose);
+    expect(textbox("P — Plan")).toHaveValue("Reposo y control");
+  });
+
+  it("draft-unconfirmed: still asks; once a check finds it CLOSED, leaves without asking", async () => {
+    noResponse();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    renderWithHeader();
+    await closeAndConfirm();
+    actions.read.mockResolvedValueOnce({ ok: true, data: complete });
+    await userEvent.click(checkButton());
+    expect(screen.getByRole("status")).toHaveTextContent("La consulta todavía aparece en borrador");
+    await userEvent.click(headerLink());
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(confirm).toHaveBeenLastCalledWith(EDIT_LEAVE_PROMPTS.uncertainClose);
+    expect(navigation.visited).toEqual([]);
+
+    actions.read.mockResolvedValueOnce({ ok: true, data: consultationDetail({ ...complete, version: 4, status: "CLOSED", closedAt: new Date() }) });
+    await userEvent.click(checkButton());
+    expect(screen.getByRole("status")).toHaveTextContent("La consulta aparece cerrada");
+    await userEvent.click(headerLink());
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(navigation.visited).toEqual([QUEUE]);
+  });
+
+  it("a confirmed close leaves without asking", async () => {
+    const confirm = vi.spyOn(window, "confirm");
+    renderWithHeader();
+    await closeAndConfirm();
+    expect(screen.getByRole("status")).toHaveTextContent("Consulta cerrada");
+    await userEvent.click(headerLink());
+    expect(confirm).not.toHaveBeenCalled();
+    expect(navigation.visited).toEqual([QUEUE]);
   });
 });

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ROUTES } from "@/lib/routes";
 import type { ConsultationActionErrorCode } from "../../actions/action-result";
 import { closeConsultationAction, getConsultationForEditAction, updateConsultationDraftAction } from "../../actions/consultation.actions";
@@ -110,6 +110,9 @@ export const RELOAD_WARNING = "Cargar la versión actual descartará los cambios
 export const EDIT_LEAVE_PROMPTS = {
   unsaved: "Tienes cambios sin guardar. ¿Salir y descartarlos?",
   busy: "Se está guardando o cargando la consulta. Si sales ahora, no podrás saber desde aquí cómo terminó. ¿Salir de todos modos?",
+  /** close-uncertain / draft-unconfirmed: the outcome of an irreversible close isn't known yet (not "unsaved changes"). */
+  uncertainClose:
+    "No se ha podido confirmar si la consulta quedó cerrada. Si sales ahora, no podrás comprobarlo desde aquí y se descartarán los datos del formulario que no se hayan guardado. ¿Salir de todos modos?",
 } as const;
 
 const FIELD_LABELS: ReadonlyMap<string, string> = new Map(SOAP_FIELDS.map((field) => [field.key, field.label]));
@@ -170,7 +173,8 @@ export function EditConsultationForm({ detail, intro }: EditConsultationFormProp
   // Warn on reload / close of the tab with unsaved changes, while an operation is pending or while a
   // close is unconfirmed, even with a clean form; never after a confirmed close. The listener follows the
   // phase through an effect, i.e. from the render after the phase changes, not synchronously with the click.
-  useUnsavedChangesWarning((form.dirty || inProgress || closeUnconfirmed) && phase !== "closed");
+  // In-app links of the whole page (header included) ask with the same question as this screen's links.
+  useUnsavedChangesWarning((form.dirty || inProgress || closeUnconfirmed) && phase !== "closed", leavePrompt());
 
   function markSaveUncertain() {
     saveUncertain.current = true;
@@ -364,16 +368,13 @@ export function EditConsultationForm({ detail, intro }: EditConsultationFormProp
     }
   }
 
+  /** The question to ask before leaving through any in-app link of the page, or null to leave freely. */
   function leavePrompt(): string | null {
     if (inProgress) return EDIT_LEAVE_PROMPTS.busy;
     if (phase === "closed") return null;
+    // Same conditions as the beforeunload warning: an unconfirmed close asks even with a clean form.
+    if (closeUnconfirmed) return EDIT_LEAVE_PROMPTS.uncertainClose;
     return form.dirty ? EDIT_LEAVE_PROMPTS.unsaved : null;
-  }
-
-  /** Cancels the Link navigation unless the user confirms (Next's Link honors preventDefault). */
-  function guardLeave(event: MouseEvent<HTMLAnchorElement>) {
-    const prompt = leavePrompt();
-    if (prompt && !window.confirm(prompt)) event.preventDefault();
   }
 
   const detailHref = ROUTES.clinical.detail(detail.id);
@@ -391,7 +392,7 @@ export function EditConsultationForm({ detail, intro }: EditConsultationFormProp
         </button>
       </>
     ) : phase === "blocked" || phase === "closed" || form.readOnly ? (
-      <Link href={detailHref} className={styles.statusLink} onClick={guardLeave}>
+      <Link href={detailHref} className={styles.statusLink}>
         Ver la consulta
       </Link>
     ) : null;
@@ -402,7 +403,7 @@ export function EditConsultationForm({ detail, intro }: EditConsultationFormProp
 
   return (
     <>
-      <Link href={detailHref} className={clinical.back} onClick={guardLeave}>
+      <Link href={detailHref} className={clinical.back}>
         ← Ver consulta
       </Link>
       {intro}
@@ -430,7 +431,7 @@ export function EditConsultationForm({ detail, intro }: EditConsultationFormProp
                 {phase === "closing" ? "Cerrando…" : "Cerrar consulta"}
               </button>
             )}
-            <Link href={detailHref} className={styles.ghost} onClick={guardLeave}>
+            <Link href={detailHref} className={styles.ghost}>
               {form.dirty && phase !== "closed" ? "Cancelar" : "Volver a la consulta"}
             </Link>
           </>

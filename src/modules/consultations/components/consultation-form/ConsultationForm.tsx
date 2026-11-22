@@ -50,6 +50,8 @@ export function ConsultationForm({
   return (
     <form
       className={styles.form}
+      // UNSAVED_CHANGES_SCOPE_ATTRIBUTE: this form's own submits (save, close) never trigger the leave question.
+      data-unsaved-changes-scope=""
       noValidate
       aria-busy={busy || undefined}
       onSubmit={(event) => {

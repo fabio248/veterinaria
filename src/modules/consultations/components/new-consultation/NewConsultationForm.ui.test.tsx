@@ -36,6 +36,8 @@ vi.mock("next/link", () => ({
 }));
 
 const { NewConsultationForm } = await import("./NewConsultationForm");
+/** The same mocked next/link, used to render the app shell's header next to the form. */
+const { default: Link } = await import("next/link");
 
 const PATIENT = "3f1c2b9e-8a4d-4f6b-9c2e-1a2b3c4d5e6f";
 const CREATED = "9b2d7e10-5c3a-4e8f-a1b2-c3d4e5f60718";
@@ -497,5 +499,147 @@ describe("unsaved changes warning", () => {
     await userEvent.type(textbox("Motivo de consulta"), "Vómito");
     unmount();
     expect(unloadIsBlocked()).toBe(false);
+  });
+});
+
+/**
+ * MANUAL-BUG-01: links outside this screen (the app shell's header, menu or
+ * brand) must ask too. The header is rendered as a sibling of the form with the
+ * same (mocked) next/link the shell uses.
+ */
+describe("leaving through the app shell's links (MANUAL-BUG-01)", () => {
+  const QUEUE = "/cola";
+  const renderWithHeader = () =>
+    render(
+      <>
+        <nav aria-label="Navegación principal">
+          <Link href={QUEUE}>Cola</Link>
+        </nav>
+        <NewConsultationForm patientId={PATIENT} />
+      </>,
+    );
+  const headerLink = () => screen.getByRole("link", { name: "Cola" });
+
+  it("clean form: the header navigates without asking", async () => {
+    const confirm = vi.spyOn(window, "confirm");
+    renderWithHeader();
+    await userEvent.click(headerLink());
+    expect(confirm).not.toHaveBeenCalled();
+    expect(navigation.visited).toEqual([QUEUE]);
+  });
+
+  it("unsaved changes, cancelled: stays, keeps the values and still warns on reload / close", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    renderWithHeader();
+    await userEvent.type(textbox("Motivo de consulta"), "Vómito");
+    await userEvent.click(headerLink());
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(confirm).toHaveBeenCalledWith("Tienes cambios sin guardar. ¿Salir y descartarlos?");
+    expect(navigation.visited).toEqual([]);
+    expect(textbox("Motivo de consulta")).toHaveValue("Vómito");
+    expect(unloadIsBlocked()).toBe(true);
+  });
+
+  it("unsaved changes, confirmed: leaves (the local values are discarded)", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    renderWithHeader();
+    await userEvent.type(textbox("Motivo de consulta"), "Vómito");
+    await userEvent.click(headerLink());
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(navigation.visited).toEqual([QUEUE]);
+  });
+
+  it("this screen's own links still ask exactly once", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    renderWithHeader();
+    await userEvent.type(textbox("Motivo de consulta"), "Vómito");
+    await userEvent.click(cancelLink());
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(navigation.visited).toEqual([]);
+  });
+
+  it("while saving, the header asks even with an empty form", async () => {
+    const pending = deferred<Result>();
+    action.create.mockReturnValue(pending.promise);
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    renderWithHeader();
+    await userEvent.click(saveButton());
+    await userEvent.click(headerLink());
+    expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/^Se está guardando el borrador/));
+    expect(navigation.visited).toEqual([]);
+    await act(async () => pending.resolve(created()));
+  });
+
+  it("after a confirmed creation, the header navigates without asking", async () => {
+    const confirm = vi.spyOn(window, "confirm");
+    renderWithHeader();
+    await userEvent.type(textbox("Motivo de consulta"), "Vómito");
+    await userEvent.click(saveButton());
+    await userEvent.click(headerLink());
+    expect(confirm).not.toHaveBeenCalled();
+    expect(navigation.visited).toEqual([QUEUE]);
+  });
+
+  it("modified clicks (new tab or window) are left alone", async () => {
+    const confirm = vi.spyOn(window, "confirm");
+    renderWithHeader();
+    await userEvent.type(textbox("Motivo de consulta"), "Vómito");
+    const user = userEvent.setup();
+    await user.keyboard("{Control>}");
+    await user.click(headerLink());
+    await user.keyboard("{/Control}");
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it("stops guarding the header once the form unmounts", async () => {
+    const confirm = vi.spyOn(window, "confirm");
+    const { rerender } = renderWithHeader();
+    await userEvent.type(textbox("Motivo de consulta"), "Vómito");
+    rerender(
+      <nav aria-label="Navegación principal">
+        <Link href={QUEUE}>Cola</Link>
+      </nav>,
+    );
+    await userEvent.click(headerLink());
+    expect(confirm).not.toHaveBeenCalled();
+    expect(navigation.visited).toEqual([QUEUE]);
+  });
+});
+
+/** FIX-01 (B): the app shell's «Cerrar sesión» (a server-action form) asks too. */
+describe("FIX-01: signing out from the app shell", () => {
+  const renderWithLogout = (logout: () => void) =>
+    render(
+      <>
+        <form action={logout}>
+          <button type="submit">Cerrar sesión</button>
+        </form>
+        <NewConsultationForm patientId={PATIENT} />
+      </>,
+    );
+  const logoutButton = () => screen.getByRole("button", { name: "Cerrar sesión" });
+
+  it("clean form: signs out without asking", async () => {
+    const logout = vi.fn();
+    const confirm = vi.spyOn(window, "confirm");
+    renderWithLogout(logout);
+    await userEvent.click(logoutButton());
+    expect(confirm).not.toHaveBeenCalled();
+    expect(logout).toHaveBeenCalledTimes(1);
+  });
+
+  it("unsaved changes, cancelled: keeps the session and the values; the form's own save still doesn't ask", async () => {
+    const logout = vi.fn();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    renderWithLogout(logout);
+    await userEvent.type(textbox("Motivo de consulta"), "Vómito");
+    await userEvent.click(logoutButton());
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(logout).not.toHaveBeenCalled();
+    expect(textbox("Motivo de consulta")).toHaveValue("Vómito");
+
+    await userEvent.click(saveButton());
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(action.create).toHaveBeenCalledTimes(1);
   });
 });

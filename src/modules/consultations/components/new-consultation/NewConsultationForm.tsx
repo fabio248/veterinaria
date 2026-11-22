@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { ROUTES } from "@/lib/routes";
 import type { ConsultationActionErrorCode } from "../../actions/action-result";
 import { createConsultationDraftAction } from "../../actions/consultation.actions";
@@ -69,9 +69,10 @@ export type NewConsultationFormProps = {
  * updates are asynchronous, so a fast double click could otherwise slip
  * through before the button disables).
  *
- * This screen's own links (back, Cancelar, history in the status) ask before
- * discarding local data. The browser's Back button and the global menu are
- * not intercepted; reload / close are covered by beforeunload.
+ * Every in-app link of the page (this screen's back, Cancelar and status
+ * links, and the app shell's header) asks before discarding local data, and
+ * reload / close are covered by beforeunload (useUnsavedChangesWarning). The
+ * browser's Back button is not intercepted.
  */
 export function NewConsultationForm({ patientId, intro }: NewConsultationFormProps) {
   const router = useRouter();
@@ -80,7 +81,8 @@ export function NewConsultationForm({ patientId, intro }: NewConsultationFormPro
   const inFlight = useRef(false);
 
   // While a create is pending, leaving would hide whether it happened: warn even with an empty form.
-  useUnsavedChangesWarning((form.dirty || phase === "submitting") && phase !== "created");
+  // In-app links of the whole page (header included) ask with the same question as this screen's links.
+  useUnsavedChangesWarning((form.dirty || phase === "submitting") && phase !== "created", leavePrompt());
 
   function markUncertain() {
     // The guard stays closed: never retried automatically, nor from this form instance.
@@ -132,18 +134,12 @@ export function NewConsultationForm({ patientId, intro }: NewConsultationFormPro
     if (!BLOCKING_CODES.has(result.code)) form.showStatus(INCOMPATIBLE_STATUS);
   }
 
-  /** The question to ask before leaving through one of this screen's links, or null to leave freely. */
+  /** The question to ask before leaving through any in-app link of the page, or null to leave freely. */
   function leavePrompt(): string | null {
     if (phase === "created") return null;
     if (phase === "submitting") return LEAVE_PROMPTS.submitting;
     if (!form.dirty) return null;
     return phase === "uncertain" ? LEAVE_PROMPTS.uncertain : LEAVE_PROMPTS.unsaved;
-  }
-
-  /** Cancels the Link navigation unless the user confirms (Next's Link honors preventDefault). */
-  function guardLeave(event: MouseEvent<HTMLAnchorElement>) {
-    const prompt = leavePrompt();
-    if (prompt && !window.confirm(prompt)) event.preventDefault();
   }
 
   const history = ROUTES.clinical.history(patientId);
@@ -153,14 +149,14 @@ export function NewConsultationForm({ patientId, intro }: NewConsultationFormPro
         Ver la consulta creada
       </Link>
     ) : phase === "uncertain" || phase === "blocked" ? (
-      <Link href={history} className={styles.statusLink} onClick={guardLeave}>
+      <Link href={history} className={styles.statusLink}>
         Ir al historial del paciente
       </Link>
     ) : null;
 
   return (
     <>
-      <Link href={history} className={clinical.back} onClick={guardLeave}>
+      <Link href={history} className={clinical.back}>
         ← Historial clínico
       </Link>
       {intro}
@@ -175,7 +171,7 @@ export function NewConsultationForm({ patientId, intro }: NewConsultationFormPro
             <button type="submit" className={styles.primary} disabled={phase !== "idle"} aria-busy={phase === "submitting" || undefined}>
               {phase === "submitting" ? "Guardando…" : phase === "created" ? "Borrador creado" : "Guardar borrador"}
             </button>
-            <Link href={history} className={styles.ghost} onClick={guardLeave}>
+            <Link href={history} className={styles.ghost}>
               {phase === "created" ? "Volver al historial" : "Cancelar"}
             </Link>
           </>
