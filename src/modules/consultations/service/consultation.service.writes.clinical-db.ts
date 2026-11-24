@@ -16,10 +16,11 @@ import { ConsultationStatus, PatientSpecies } from "@/generated/prisma/enums";
 import { REDACTED } from "@/lib/audit/diff";
 import type { PermissionKey, SessionUser } from "@/lib/auth/types";
 import { normalizeText } from "@/lib/text/normalize";
-import { assertClinicalTestDatabase, CLINICAL_TEST_DATABASE } from "@/test/clinical-db-env";
+import { assertServerDatabase, assertTestDatabaseUrl } from "@/test/test-db-guard";
 import { CONCURRENT_ROLLBACK_MESSAGE, OUTSIDE_ROLLBACK_MESSAGE, type TransactionOf } from "@/test/prisma-test-transaction";
 
-assertClinicalTestDatabase(process.env.DATABASE_URL);
+// No connection: checks the target for the active profile (legacy or verified isolated) before Prisma is loaded.
+const EXPECTED_DATABASE = assertTestDatabaseUrl(process.env.DATABASE_URL);
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
@@ -52,9 +53,9 @@ type Tx = TransactionOf<typeof prisma>;
 afterAll(() => prisma.$disconnect());
 
 const [server] = await prisma.$queryRaw<{ db: string }[]>`SELECT current_database() AS db`;
-if (server?.db !== CLINICAL_TEST_DATABASE) {
+if (server?.db !== EXPECTED_DATABASE) {
   await prisma.$disconnect();
-  throw new Error(`Connected to database "${server?.db}", expected "${CLINICAL_TEST_DATABASE}". Aborting.`);
+  assertServerDatabase(server?.db, EXPECTED_DATABASE);
 }
 
 /** Marks this run's rows so the final checks can prove nothing persisted. */

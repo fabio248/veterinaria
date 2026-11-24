@@ -16,7 +16,7 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import { ConsultationStatus, PatientSpecies } from "@/generated/prisma/enums";
 import type { PermissionKey, SessionUser } from "@/lib/auth/types";
 import { normalizeText } from "@/lib/text/normalize";
-import { assertClinicalTestDatabase, CLINICAL_TEST_DATABASE } from "@/test/clinical-db-env";
+import { assertServerDatabase, assertTestDatabaseUrl } from "@/test/test-db-guard";
 import type { TransactionOf } from "@/test/prisma-test-transaction";
 import { CONSULTATION_PAGE_SIZE, CONSULTATION_PREVIEW_LENGTH } from "../constants";
 import {
@@ -27,7 +27,8 @@ import {
 import { encodeConsultationCursor } from "../schema/consultation.schema";
 import type { ConsultationPage } from "../types";
 
-assertClinicalTestDatabase(process.env.DATABASE_URL);
+// No connection: checks the target for the active profile (legacy or verified isolated) before Prisma is loaded.
+const EXPECTED_DATABASE = assertTestDatabaseUrl(process.env.DATABASE_URL);
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
@@ -51,9 +52,9 @@ const { getConsultationById, listPatientConsultations } = await import("./consul
 afterAll(() => prisma.$disconnect());
 
 const [server] = await prisma.$queryRaw<{ db: string }[]>`SELECT current_database() AS db`;
-if (server?.db !== CLINICAL_TEST_DATABASE) {
+if (server?.db !== EXPECTED_DATABASE) {
   await prisma.$disconnect();
-  throw new Error(`Connected to database "${server?.db}", expected "${CLINICAL_TEST_DATABASE}". Aborting.`);
+  assertServerDatabase(server?.db, EXPECTED_DATABASE);
 }
 
 /** The interactive transaction client of the (extended) app client. */

@@ -14,11 +14,11 @@
  * No query runs when this file is imported.
  */
 import { afterAll, describe, expect, it, vi } from "vitest";
-import { assertClinicalTestDatabase } from "@/test/clinical-db-env";
+import { assertTestDatabaseUrl } from "@/test/test-db-guard";
 import type { TransactionOf } from "@/test/prisma-test-transaction";
 
 // No connection: re-checks the target before Prisma is loaded.
-assertClinicalTestDatabase(process.env.DATABASE_URL);
+assertTestDatabaseUrl(process.env.DATABASE_URL);
 
 vi.mock("server-only", () => ({}));
 

@@ -3,7 +3,8 @@
  *
  * Run ONLY with `npm run test:db` (vitest.db.config.mts: guarded to
  * 127.0.0.1:5433/veterinaria_test, whose identity its setup files verify
- * before this file is imported).
+ * before this file is imported) or `npm run test:db:isolated` (a disposable
+ * PostgreSQL verified against its run manifest; see docs/testing.md).
  *
  * Self-contained and isolated (see src/test/prisma-test-transaction.ts):
  * - `@/lib/prisma` is routed through one transaction per test that always
@@ -15,13 +16,14 @@
  *   query runs when this file is imported.
  * - Any write attempted outside a test transaction is refused by the router.
  */
+import { randomUUID } from "node:crypto";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import type { SessionUser } from "@/lib/auth/types";
-import { assertClinicalTestDatabase } from "@/test/clinical-db-env";
+import { assertTestDatabaseUrl } from "@/test/test-db-guard";
 import type { TransactionOf } from "@/test/prisma-test-transaction";
 
 // No connection: re-checks the target before Prisma is loaded.
-assertClinicalTestDatabase(process.env.DATABASE_URL);
+assertTestDatabaseUrl(process.env.DATABASE_URL);
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/headers", () => ({
@@ -50,12 +52,16 @@ afterAll(() => prisma.$disconnect());
 
 class Rollback extends Error {}
 
-/** Deterministic synthetic fixture values (they only ever exist inside a rolled-back transaction). */
+/**
+ * Synthetic fixture values (they only ever exist inside a rolled-back transaction). The unique keys carry a
+ * per-run tag so two runs sharing a database can't collide on the role key / user email unique indexes.
+ */
+const RUN_TAG = randomUUID().replace(/-/g, "").slice(0, 12);
 const FIXTURE = {
-  roleKey: "itest-audit-role",
+  roleKey: `itest-audit-role-${RUN_TAG}`,
   roleName: "Rol de prueba (auditoría)",
   actorName: "Actor de prueba",
-  actorEmail: "itest-audit-actor@test.invalid",
+  actorEmail: `itest-audit-actor-${RUN_TAG}@test.invalid`,
 } as const;
 
 type Fixtures = { actor: SessionUser; roleId: string };

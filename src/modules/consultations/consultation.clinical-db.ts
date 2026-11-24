@@ -17,9 +17,10 @@ import { AuditedRecordDeactivatedError, AuditedRecordNotFoundError, StaleVersion
 import type { AuditContext, AuditedCreateData, AuditTx } from "@/lib/audit/types";
 import type { SessionUser } from "@/lib/auth/types";
 import { normalizeText } from "@/lib/text/normalize";
-import { assertClinicalTestDatabase, CLINICAL_TEST_DATABASE } from "@/test/clinical-db-env";
+import { assertServerDatabase, assertTestDatabaseUrl } from "@/test/test-db-guard";
 
-assertClinicalTestDatabase(process.env.DATABASE_URL);
+// No connection: checks the target for the active profile (legacy or verified isolated) before Prisma is loaded.
+const EXPECTED_DATABASE = assertTestDatabaseUrl(process.env.DATABASE_URL);
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/headers", () => ({
@@ -37,9 +38,9 @@ afterAll(() => prisma.$disconnect());
 
 // Last layer: ask the server itself (read-only) before any test writes.
 const [server] = await prisma.$queryRaw<{ db: string }[]>`SELECT current_database() AS db`;
-if (server?.db !== CLINICAL_TEST_DATABASE) {
+if (server?.db !== EXPECTED_DATABASE) {
   await prisma.$disconnect();
-  throw new Error(`Connected to database "${server?.db}", expected "${CLINICAL_TEST_DATABASE}". Aborting.`);
+  assertServerDatabase(server?.db, EXPECTED_DATABASE);
 }
 
 class Rollback extends Error {}
