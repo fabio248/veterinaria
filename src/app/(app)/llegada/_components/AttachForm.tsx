@@ -23,6 +23,7 @@ import type { EnqueueRequest } from '@/modules/arrival/schema/arrival.schema'
 import type { ArrivalResult } from '@/modules/queue/schema/queue.schema'
 
 import styles from './attach-form.module.scss'
+import { clearArrivalSearch } from './handoff'
 import {
   EMPTY_VISIT_FIELDS,
   TodayVisitFields,
@@ -61,6 +62,7 @@ export function AttachForm({ patient, owner, companions, activeEntries }: Attach
     mutationFn: (body: EnqueueRequest) => api.post<ArrivalResult>(API_ROUTES.arrivals, body),
     onSuccess: (result) => {
       requestKey.clear()
+      clearArrivalSearch()
       router.replace(ROUTES.arrivalTicket(result.entry.id))
     },
     onError: (error) => {

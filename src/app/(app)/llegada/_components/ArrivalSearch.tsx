@@ -2,7 +2,7 @@
 
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useElapsedFlag } from '@/hooks/useElapsedFlag'
@@ -17,7 +17,7 @@ import { isSearchable } from '@/modules/arrival/classify-query'
 import type { SearchResult } from '@/modules/arrival/schema/search.schema'
 
 import styles from './arrival-search.module.scss'
-import { rememberArrivalQuery } from './handoff'
+import { readArrivalSearch, rememberArrivalQuery, saveArrivalSearch } from './handoff'
 import { SearchResultRow } from './SearchResultRow'
 
 const DEBOUNCE_MS = 250
@@ -50,6 +50,19 @@ export function ArrivalSearch() {
   const resultsId = useId()
   const online = useOnlineStatus()
 
+  // Back from a result («Volver», «Cancelar», browser Back): restore the search. On desktop the
+  // box is focused on load, ready to type (on phones the tap focuses it, to keep the keyboard).
+  useEffect(() => {
+    const saved = readArrivalSearch()
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage is client-only: reading it during render would mismatch the server HTML.
+    if (saved) setQuery(saved)
+    if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) inputRef.current?.focus()
+  }, [])
+  const updateQuery = (next: string) => {
+    setQuery(next)
+    saveArrivalSearch(next.trim() ? next : '')
+  }
+
   const debounced = useDebouncedValue(query.trim(), DEBOUNCE_MS)
   const searchable = isSearchable(debounced)
 
@@ -79,12 +92,12 @@ export function ArrivalSearch() {
   const today = clinicToday()
 
   const clear = () => {
-    setQuery('')
+    updateQuery('')
     inputRef.current?.focus()
   }
 
   const cancel = () => {
-    setQuery('')
+    updateQuery('')
     inputRef.current?.blur()
   }
 
@@ -112,7 +125,7 @@ export function ArrivalSearch() {
             ref={inputRef}
             type="search"
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => updateQuery(event.target.value)}
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
             placeholder={copy.placeholder}

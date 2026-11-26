@@ -36,7 +36,7 @@ import { canonicalPhone } from '@/modules/people/phone'
 import type { ArrivalResult } from '@/modules/queue/schema/queue.schema'
 
 import { DUPLICATE_KIND, DuplicatePanel, type DuplicateState } from './DuplicatePanel'
-import { consumeArrivalQuery } from './handoff'
+import { clearArrivalSearch, consumeArrivalQuery } from './handoff'
 import styles from './new-patient-form.module.scss'
 import {
   EMPTY_VISIT_FIELDS,
@@ -137,6 +137,7 @@ export function NewPatientForm({ initialOwner }: { initialOwner: LinkedOwner | n
     mutationFn: (body: RegisterNewRequest) => api.post<ArrivalResult>(API_ROUTES.arrivalsNewPatient, body),
     onSuccess: (result) => {
       requestKey.clear()
+      clearArrivalSearch()
       router.replace(ROUTES.arrivalTicket(result.entry.id))
     },
     onError: (error) => {
