@@ -12,6 +12,7 @@ import { PatientSex, PatientSpecies } from '@/generated/prisma/enums'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useElapsedFlag } from '@/hooks/useElapsedFlag'
 import { useRequestKey } from '@/hooks/useRequestKey'
+import { useUnsavedChangesWarning } from '@/hooks/useUnsavedChangesWarning'
 import { newPatientCopy as copy } from '@/i18n/es/arrival'
 import { SEX_OPTION_LABEL, SPECIES_LABEL } from '@/i18n/es/enums'
 import { errorMessage } from '@/i18n/es/errors'
@@ -205,6 +206,8 @@ export function NewPatientForm({ initialOwner }: { initialOwner: LinkedOwner | n
     },
   })
   const { values, setFieldValue } = formik
+  // Typed data is lost on leaving: ask first (until the save succeeds and we move to the ticket).
+  useUnsavedChangesWarning(formik.dirty && !mutation.isSuccess ? formCopy.leavePrompt : null)
 
   // Start from what the user searched for, if it looked like a pet's name (no digits: those are
   // phones or file numbers).
@@ -297,7 +300,13 @@ export function NewPatientForm({ initialOwner }: { initialOwner: LinkedOwner | n
   const showBanner = mutation.isError && !Object.keys(serverErrors).length && !duplicates
 
   return (
-    <form ref={formRef} className={styles['new-patient-form']} onSubmit={formik.handleSubmit} noValidate>
+    <form
+      ref={formRef}
+      className={styles['new-patient-form']}
+      onSubmit={formik.handleSubmit}
+      noValidate
+      data-unsaved-changes-scope=""
+    >
       <header className={styles['new-patient-form__header']}>
         <Link href={ROUTES.arrival} className={styles['new-patient-form__back']}>
           {copy.cancel}
@@ -363,6 +372,8 @@ export function NewPatientForm({ initialOwner }: { initialOwner: LinkedOwner | n
           label={copy.petName}
           required
           name="petName"
+          // The file number is pre-filled with a suggestion; the pet's name is the first thing to type.
+          autoFocus
           autoComplete="off"
           autoCapitalize="words"
           maxLength={60}

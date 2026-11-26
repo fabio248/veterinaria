@@ -57,7 +57,12 @@ export function DuplicatePanel({ state, onUseOwner, onConfirmNew, busy }: Duplic
                   {copy.petLine(patient.name, patient.fileNumber, patient.ownerName)}
                   {patient.ownerPhoneMasked ? ` · ${patient.ownerPhoneMasked}` : ''}
                 </span>
-                <Link href={ROUTES.arrivalPatient(patient.id)} className={styles['duplicate-panel__button']}>
+                <Link
+                  href={ROUTES.arrivalPatient(patient.id)}
+                  // Choosing the existing patient is the decision to drop this form: don't ask again.
+                  data-leave-without-asking=""
+                  className={styles['duplicate-panel__button']}
+                >
                   {copy.isThis}
                 </Link>
               </li>

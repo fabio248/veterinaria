@@ -9,6 +9,7 @@ import { SpeciesIcon } from '@/components/SpeciesIcon'
 import type { PatientSex, PatientSpecies, QueueStatus } from '@/generated/prisma/enums'
 import { useElapsedFlag } from '@/hooks/useElapsedFlag'
 import { useRequestKey } from '@/hooks/useRequestKey'
+import { useUnsavedChangesWarning } from '@/hooks/useUnsavedChangesWarning'
 import { arrivalSearchCopy, attachCopy as copy, newPatientCopy } from '@/i18n/es/arrival'
 import { TODAY_ENTRY_LABEL } from '@/i18n/es/enums'
 import { errorMessage } from '@/i18n/es/errors'
@@ -69,6 +70,8 @@ export function AttachForm({ patient, owner, companions, activeEntries }: Attach
     },
   })
   const isSlow = useElapsedFlag(mutation.isPending, SLOW_AFTER_MS)
+  const dirty = JSON.stringify(fields) !== JSON.stringify(EMPTY_VISIT_FIELDS)
+  useUnsavedChangesWarning(dirty && !mutation.isSuccess ? formCopy.leavePrompt : null)
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault()
@@ -91,7 +94,7 @@ export function AttachForm({ patient, owner, companions, activeEntries }: Attach
     !(mutation.error instanceof ApiRequestError && mutation.error.code === ERROR_CODE.DUPLICATE_ACTIVE)
 
   return (
-    <form className={styles['attach-form']} onSubmit={submit} noValidate>
+    <form className={styles['attach-form']} onSubmit={submit} noValidate data-unsaved-changes-scope="">
       <Link href={ROUTES.arrival} className={styles['attach-form__back']}>
         {copy.back}
       </Link>
