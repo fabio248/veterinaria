@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 
+import { useQueueHref } from '@/hooks/useQueueHref'
 import { shellCopy } from '@/i18n/es/shell'
 import { ROUTES } from '@/lib/routes'
 
@@ -37,6 +38,8 @@ type ShellNavProps = {
 
 export function ShellNav({ placement }: ShellNavProps) {
   const pathname = usePathname()
+  // «Cola» reopens the view the user left (e.g. «Atendidos»), not the default one.
+  const queueHref = useQueueHref()
 
   return (
     <nav
@@ -51,7 +54,7 @@ export function ShellNav({ placement }: ShellNavProps) {
           return (
             <li key={item.href} className={styles['shell-nav__item']}>
               <Link
-                href={item.href}
+                href={item.href === ROUTES.queue ? queueHref : item.href}
                 aria-current={isActive ? 'page' : undefined}
                 className={styles['shell-nav__link']}
               >

@@ -4,10 +4,11 @@ import { useMutation } from '@tanstack/react-query'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 
+import { useQueueHref } from '@/hooks/useQueueHref'
 import { errorMessage } from '@/i18n/es/errors'
 import { recordCopy as copy } from '@/i18n/es/queue'
 import { api } from '@/lib/http/api-client'
-import { API_ROUTES, ROUTES } from '@/lib/routes'
+import { API_ROUTES } from '@/lib/routes'
 import { QUEUE_ACTION, type QueueAction, type QueueActionResult } from '@/modules/queue/schema/queue.schema'
 
 import styles from './record-actions.module.scss'
@@ -22,12 +23,13 @@ type RecordActionsProps = {
 
 export function RecordActions({ entryId, isInConsultation, openEntry }: RecordActionsProps) {
   const router = useRouter()
+  const queueHref = useQueueHref()
   const action = useMutation({
     mutationFn: ({ id, action: next }: { id: string; action: QueueAction }) =>
       api.post<QueueActionResult>(API_ROUTES.queueEntryAction(id, next), {}),
     onSuccess: (result, { action: next }) => {
       if (next === QUEUE_ACTION.START && result.href) router.replace(result.href)
-      else router.push(ROUTES.queue)
+      else router.push(queueHref)
     },
   })
   const pendingAction = action.isPending ? action.variables?.action : null
@@ -69,7 +71,7 @@ export function RecordActions({ entryId, isInConsultation, openEntry }: RecordAc
           {copy.startFromQueue(openEntry.turnNumber)}
         </button>
       ) : null}
-      <Link href={ROUTES.queue} className={styles['record-actions__link']}>
+      <Link href={queueHref} className={styles['record-actions__link']}>
         {copy.backToQueue}
       </Link>
     </div>

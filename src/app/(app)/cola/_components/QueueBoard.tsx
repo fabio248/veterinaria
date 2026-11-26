@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 
 import { QueueStatus } from '@/generated/prisma/enums'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
@@ -16,6 +16,7 @@ import { QUEUE_VIEW, QUEUE_VIEW_EMPTY, QUEUE_VIEW_LABEL, queueCopy as copy, type
 import { ERROR_CODE } from '@/lib/errors'
 import { makeShellChromeInert } from '@/lib/dom/shell-chrome'
 import { api, ApiRequestError } from '@/lib/http/api-client'
+import { rememberQueueScroll, rememberQueueSearch, savedQueueScroll } from '@/lib/navigation/queue-return'
 import { API_ROUTES, ROUTES } from '@/lib/routes'
 import { CLINIC_TIME_ZONE } from '@/lib/time/clinic-date'
 import type { QueueActionResult, QueueEntryView, QueueSnapshot } from '@/modules/queue/schema/queue.schema'
@@ -78,6 +79,36 @@ export function QueueBoard({ initialSnapshot }: { initialSnapshot: QueueSnapshot
 
   const viewParam = searchParams.get('ver')
   const view: QueueView = VIEWS.includes(viewParam as QueueView) ? (viewParam as QueueView) : QUEUE_VIEW.WAITING
+
+  // The view is in the URL; mirror it so links on other screens return to it (see queue-return).
+  const search = searchParams.toString()
+  useEffect(() => {
+    rememberQueueSearch(search)
+  }, [search])
+
+  // Keep the scroll position across a round trip (new arrival, expediente, reload) for the same view.
+  // Layout effect: stop listening before the next page's scroll-to-top can overwrite the saved value.
+  useLayoutEffect(() => {
+    let frame = 0
+    const onScroll = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => rememberQueueScroll(search, window.scrollY))
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener('scroll', onScroll)
+    }
+  }, [search])
+  useEffect(() => {
+    const y = savedQueueScroll(search)
+    if (!y) return
+    // After the router's own scroll handling for this navigation.
+    const frame = requestAnimationFrame(() => window.scrollTo(0, y))
+    return () => cancelAnimationFrame(frame)
+    // Only when arriving at the page; switching views starts at the top as before.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const queue = useQuery({
     queryKey: QUEUE_QUERY_KEY,

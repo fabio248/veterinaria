@@ -6,6 +6,7 @@ import { useState } from 'react'
 
 import { QueueStatus } from '@/generated/prisma/enums'
 import { deleteCopy, ticketCopy as copy } from '@/i18n/es/arrival'
+import { useQueueHref } from '@/hooks/useQueueHref'
 import { errorMessage } from '@/i18n/es/errors'
 import { api } from '@/lib/http/api-client'
 import { API_ROUTES, ROUTES } from '@/lib/routes'
@@ -36,6 +37,7 @@ type Command = (typeof COMMAND)[keyof typeof COMMAND]
 /** S4 «Turno asignado»: the number to say out loud, plus undo while on this screen. */
 export function Ticket({ initialEntry }: { initialEntry: QueueEntryView }) {
   const [entry, setEntry] = useState(initialEntry)
+  const queueHref = useQueueHref()
   const [step, setStep] = useState<Step>(initialEntry.status === QueueStatus.CANCELLED ? STEP.CANCELLED : STEP.IDLE)
   const { patient } = entry
 
@@ -138,7 +140,7 @@ export function Ticket({ initialEntry }: { initialEntry: QueueEntryView }) {
           <Link href={ROUTES.arrival} className={styles['ticket__primary']}>
             {copy.nextArrival}
           </Link>
-          <Link href={ROUTES.queue} className={styles['ticket__secondary']}>
+          <Link href={queueHref} className={styles['ticket__secondary']}>
             {copy.viewQueue}
           </Link>
           {step === STEP.PATIENT_DELETED ? (
