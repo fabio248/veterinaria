@@ -80,6 +80,16 @@ export function QueueBoard({ initialSnapshot }: { initialSnapshot: QueueSnapshot
   const viewParam = searchParams.get('ver')
   const view: QueueView = VIEWS.includes(viewParam as QueueView) ? (viewParam as QueueView) : QUEUE_VIEW.WAITING
 
+  // Coming back to the queue (after registering an arrival, from the expediente…): the cached
+  // snapshot is older than the one the server just rendered, so show the fresh one right away
+  // instead of the stale list until the next poll. Runs once, before the query subscribes.
+  useState(() => {
+    const cached = queryClient.getQueryData<QueueSnapshot>(QUEUE_QUERY_KEY)
+    if (cached && Date.parse(cached.serverNow) < Date.parse(initialSnapshot.serverNow)) {
+      queryClient.setQueryData(QUEUE_QUERY_KEY, initialSnapshot, { updatedAt: Date.parse(initialSnapshot.serverNow) })
+    }
+  })
+
   // The view is in the URL; mirror it so links on other screens return to it (see queue-return).
   const search = searchParams.toString()
   useEffect(() => {
