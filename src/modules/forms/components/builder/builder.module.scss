@@ -41,6 +41,10 @@
   box-shadow: var(--shadow-raised);
 }
 
+.row > .inputLabel {
+  flex: 1 1 240px;
+}
+
 .toolbarActions,
 .sectionActions,
 .footerActions,
@@ -234,7 +238,6 @@
 
 .inputLabel {
   display: flex;
-  flex: 1 1 240px;
   flex-direction: column;
   gap: 4px;
   font-size: 0.875rem;
@@ -459,6 +462,8 @@
 }
 
 .dialog {
+  // The global reset removes the UA's centering margin of a modal <dialog>.
+  margin: auto;
   max-width: min(560px, calc(100vw - 32px));
   padding: 20px;
   color: var(--content-primary);
