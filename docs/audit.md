@@ -56,7 +56,7 @@ export async function deactivateUser(id: string) {
 - The helpers set `createdById` / `updatedById` themselves.
 - Pass scalar foreign keys (`roleId`), not `connect`.
 
-`diff(before, after, { omit })` in `src/lib/audit/diff.ts` is shallow. JSON fields (dynamic form values) are compared deeply and stored whole when they change.
+`diff(before, after, { omit, keepValues, expand })` in `src/lib/audit/diff.ts` is shallow, except for fields in `expand`: JSON objects logged one key deeper as `field.key` (the configurable fields of the dynamic expediente, `fieldValues.<key>`). `keepValues` accepts `field.*` to keep every expanded key's values. JSON fields (dynamic form values) are compared deeply and stored whole when they change.
 
 ## Making a model auditable
 
@@ -65,3 +65,9 @@ export async function deactivateUser(id: string) {
 3. Make sure it's in `NO_HARD_DELETE_MODELS` in `src/lib/prisma.ts`.
 
 Login and failed-login events are logged by the auth flow (`src/lib/audit/security-events.ts`); there's nothing to do for them.
+
+## Dynamic expediente (configurable forms)
+
+- Values of configurable fields (`fieldValues` on consultations and patients) are logged per field, with real before → after values (`fieldValues.<key>`), also on consultations, whose SOAP and vitals stay redacted. The bitácora shows them with the field's label and option labels.
+- Publishing a form version logs `PUBLISH` on `FormVersion` with one readable entry per changed question («Pregunta «Mucosas»»: before → after description). Draft edits in the builder aren't logged one by one; the publish row lists everything that reached the live form. Discarding a draft logs `DEACTIVATE`.
+- The visit reason edited from a consultation is logged on `QueueEntry` (`reasons`, before → after).

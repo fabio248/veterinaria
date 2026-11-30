@@ -41,11 +41,25 @@ function stableStringify(value: unknown): string {
   return JSON.stringify(value) ?? "null";
 }
 
+/** Whether `key` keeps its value: listed itself, or matched by a "prefix.*" entry. */
+function keeps(kept: ReadonlySet<string> | null, key: string): boolean {
+  if (!kept) return true;
+  if (kept.has(key)) return true;
+  const dot = key.indexOf(".");
+  return dot > 0 && kept.has(`${key.slice(0, dot)}.*`);
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value) && !(value instanceof Date);
+}
+
 /**
  * Shallow diff of two records as `{ field: { from, to } }`.
  * JSON fields (objects/arrays) are compared deeply and stored whole when changed,
  * unless `keepValues` is set and they aren't in it (then they're redacted).
- * Pass `{}` as `before` for a create.
+ * Fields listed in `expand` (JSON objects such as `fieldValues`) are compared
+ * one key deeper and logged as `field.key`, so the bitácora shows which
+ * configurable field changed. Pass `{}` as `before` for a create.
  */
 export function diff(
   before: Record<string, unknown>,
@@ -54,14 +68,29 @@ export function diff(
 ): AuditChanges {
   const omitted = new Set([...ALWAYS_OMITTED_FIELDS, ...(options.omit ?? [])]);
   const kept = options.keepValues ? new Set(options.keepValues) : null;
+  const expanded = new Set(options.expand ?? []);
   const changes: AuditChanges = {};
+
+  const record = (key: string, fromValue: unknown, toValue: unknown) => {
+    const from = normalize(fromValue);
+    const to = normalize(toValue);
+    if (stableStringify(from) === stableStringify(to)) return;
+    changes[key] = keeps(kept, key) ? { from, to } : { from: redact(from), to: redact(to) };
+  };
 
   for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
     if (omitted.has(key)) continue;
-    const from = normalize(before[key]);
-    const to = normalize(after[key]);
-    if (stableStringify(from) === stableStringify(to)) continue;
-    changes[key] = kept && !kept.has(key) ? { from: redact(from), to: redact(to) } : { from, to };
+    const from = before[key];
+    const to = after[key];
+    if (expanded.has(key) && (from == null || isPlainObject(from)) && (to == null || isPlainObject(to))) {
+      const fromObject = (from ?? {}) as Record<string, unknown>;
+      const toObject = (to ?? {}) as Record<string, unknown>;
+      for (const inner of new Set([...Object.keys(fromObject), ...Object.keys(toObject)])) {
+        record(`${key}.${inner}`, fromObject[inner], toObject[inner]);
+      }
+      continue;
+    }
+    record(key, from, to);
   }
   return changes;
 }

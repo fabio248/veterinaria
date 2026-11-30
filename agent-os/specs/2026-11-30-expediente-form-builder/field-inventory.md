@@ -24,7 +24,7 @@ something else or derived.
 | 4 | (header) | Apellido del responsable | Short text | — | ✅ | Core ✓ `Person.lastNames` | |
 | 5 | (header) | Correo electrónico del propietario | Short text | — | — | Core ✓ `Person.email` | |
 | 6 | Paciente | Nombre del paciente | Short text | — | ✅ | Core ✓ `Patient.name` | |
-| 7 | Paciente | Especie | Radio + «Otro» | Canino · Felino · Ave (Especifique especie en "otros") · Conejo · Reptil (Especifique especie en "otros") · Otro: ___ | ✅ | Core ✓ `Patient.species` + `speciesOther` | Enum DOG·CAT·BIRD·RABBIT·OTHER has no REPTILE: reptiles go to OTHER + detail today. Adding `REPTILE` is a small core change (spec Q3b) |
+| 7 | Paciente | Especie | Radio + «Otro» | Canino · Felino · Ave (Especifique especie en "otros") · Conejo · Reptil (Especifique especie en "otros") · Otro: ___ | ✅ | Core ✓ `Patient.species` + `speciesOther` | `REPTILE` added (round 3) |
 | 8 | Paciente | Sexo | Radio | Macho · Hembra · No especificado | ✅ | Core ✓ `Patient.sex` | |
 | 9 | Paciente | Peso del paciente en Kg | Short text | — | ✅ | Core ✓ `Consultation.weightKg` (+ `Patient.weightKg` cache) | Typed number in kg; GF didn't validate |
 | 10 | Paciente | Edad | Short text | — | ✅ | Not needed — derived from Core ✓ `Patient.birthDate` (+ `birthDateEstimated`) | Shown as «3 años (aprox.)» |
@@ -93,7 +93,7 @@ clinical scales, vital-sign ranges, body-condition or pain scales, or vaccine sc
 
 | Id | What the material needs | v1 today | Proposal |
 |---|---|---|---|
-| G1 | Photo / file upload («Agregar fotografías») | not supported | v1.1 `photo` type (attachments table + object storage); needs storage decision (spec Q9) |
+| G1 | Photo / file upload («Agregar fotografías») | not supported | Out of scope (round-3 decision Q9); future `photo` type |
 | G2 | Show a field only for some answers (referencia → especificar) | not supported | v1: «Sí/No + detalle» pattern as a built-in option of `boolean` (`detailWhen: true`). General conditional visibility stays v2 |
 | G3 | Exclusive option in a multiselect («No se realizó») | not supported | v1: option flag `exclusive: true` (selecting it clears the others and vice versa) |
 | G4 | Repeated groups (vaccines, deworming: date, product, weight, booster) | not supported | v2 as real tables (not builder fields) |

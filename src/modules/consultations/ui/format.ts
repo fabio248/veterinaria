@@ -23,6 +23,7 @@ export const SPECIES_LABELS: Record<PatientSpecies, string> = {
   CAT: "Gato",
   BIRD: "Ave",
   RABBIT: "Conejo",
+  REPTILE: "Reptil",
   OTHER: "Otra especie",
 };
 

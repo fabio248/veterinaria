@@ -96,6 +96,35 @@ describe("diff", () => {
     });
   });
 
+  describe("expand (configurable fields)", () => {
+    it("logs one entry per changed key, values kept with a field.* allow-list", () => {
+      const changes = diff(
+        { fieldValues: { mucosas: "rosadas", peso: 3, sin_cambio: "x" }, diagnosis: "a" },
+        { fieldValues: { mucosas: "palidas", sin_cambio: "x", nuevo: true }, diagnosis: "b" },
+        { expand: ["fieldValues"], keepValues: ["fieldValues.*"] },
+      );
+      expect(changes).toEqual({
+        "fieldValues.mucosas": { from: "rosadas", to: "palidas" },
+        "fieldValues.peso": { from: 3, to: null },
+        "fieldValues.nuevo": { from: null, to: true },
+        diagnosis: { from: REDACTED, to: REDACTED },
+      });
+    });
+
+    it("treats null as an empty object and compares nested values deeply", () => {
+      expect(diff({ fieldValues: null }, { fieldValues: { e: ["a", "b"] } }, { expand: ["fieldValues"] })).toEqual({
+        "fieldValues.e": { from: null, to: ["a", "b"] },
+      });
+      expect(diff({ fieldValues: { e: { selected: ["a"], other: "x" } } }, { fieldValues: { e: { other: "x", selected: ["a"] } } }, { expand: ["fieldValues"] })).toEqual({});
+    });
+
+    it("without the allow-list entry, expanded values are redacted", () => {
+      expect(diff({ fieldValues: { a: "x" } }, { fieldValues: { a: "y" } }, { expand: ["fieldValues"], keepValues: ["status"] })).toEqual({
+        "fieldValues.a": { from: REDACTED, to: REDACTED },
+      });
+    });
+  });
+
   it("serializes dates as ISO strings", () => {
     const changes = diff({ birthDate: new Date("2020-01-01T00:00:00Z") }, { birthDate: new Date("2021-01-01T00:00:00Z") });
     expect(changes).toEqual({

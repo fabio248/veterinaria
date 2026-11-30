@@ -6,6 +6,7 @@ export const SPECIES_LABEL = {
   [PatientSpecies.CAT]: 'Felino',
   [PatientSpecies.BIRD]: 'Ave',
   [PatientSpecies.RABBIT]: 'Conejo',
+  [PatientSpecies.REPTILE]: 'Reptil',
   [PatientSpecies.OTHER]: 'Otro',
 } satisfies Record<PatientSpecies, string>
 

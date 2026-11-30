@@ -111,6 +111,12 @@ model User {
   consultationsCreated  Consultation[] @relation("ConsultationCreatedBy")
   consultationsUpdated  Consultation[] @relation("ConsultationUpdatedBy")
 
+  formDefinitionsCreated FormDefinition[] @relation("FormDefinitionCreatedBy")
+  formDefinitionsUpdated FormDefinition[] @relation("FormDefinitionUpdatedBy")
+  formVersionsCreated    FormVersion[]    @relation("FormVersionCreatedBy")
+  formVersionsUpdated    FormVersion[]    @relation("FormVersionUpdatedBy")
+  formVersionsPublished  FormVersion[]    @relation("FormVersionPublishedBy")
+
   @@index([roleId])
   @@map("users")
 }
@@ -209,6 +215,8 @@ enum PatientSpecies {
   CAT
   BIRD
   RABBIT
+  /// Added with the dynamic expediente (the clinic's form lists «Reptil»).
+  REPTILE
   OTHER
 }
 
@@ -252,6 +260,12 @@ model Patient {
   appointments   Appointment[]
   medicalRecords MedicalRecord[]
   consultations  Consultation[]
+
+  /// «Datos del paciente»: values of the configurable fields, keyed by stable field key
+  /// (src/modules/forms). Read with `formVersion` (the version they were last saved with).
+  fieldValues   Json?
+  formVersionId String?
+  formVersion   FormVersion? @relation("PatientFormVersion", fields: [formVersionId], references: [id], onDelete: Restrict)
 
   @@index([ownerId])
   @@index([nameNorm(ops: raw("gin_trgm_ops"))], type: Gin)
@@ -376,6 +390,9 @@ model Visit {
   updatedById  String?
   updatedBy    User?       @relation("VisitUpdatedBy", fields: [updatedById], references: [id])
 
+  /// The consultation opened from «Iniciar atención» (at most one per visit).
+  consultation Consultation?
+
   @@index([patientId, createdAt(sort: Desc)])
   @@map("visits")
 }
@@ -487,7 +504,18 @@ model Consultation {
   /// Physical exam by body system, e.g. { "cardiovascular": { "status": "...", "notes": "..." } }.
   physicalExam        Json?
   /// Sections not yet confirmed with the clinic (mucous membranes, hydration, body condition...).
+  /// Deprecated by the dynamic expediente: no longer written; existing values stay readable.
   extraData           Json?
+
+  // Dynamic expediente (src/modules/forms)
+  /// Values of the configurable fields, keyed by stable field key.
+  fieldValues   Json?
+  /// The published «Consulta» form version the values were captured with.
+  formVersionId String?
+  formVersion   FormVersion? @relation("ConsultationFormVersion", fields: [formVersionId], references: [id], onDelete: Restrict)
+  /// The queue visit this consultation belongs to (set on create, never changed).
+  visitId       String?      @unique
+  visit         Visit?       @relation(fields: [visitId], references: [id], onDelete: Restrict)
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -511,6 +539,88 @@ model Consultation {
 }
 
 // ---------------------------------------------------------------------------
+// Dynamic expediente: configurable forms (spec: agent-os/specs/2026-11-30-expediente-form-builder)
+// ---------------------------------------------------------------------------
+// Guards in the add_dynamic_expediente migration:
+//   - Trigger: a PUBLISHED form_version's definition, number and status never change.
+//   - Partial unique index: at most one active DRAFT per form.
+//   - form_field_keys is insert-only: a key keeps its type forever and is never reused.
+// createdById / updatedById are null only for rows created by the migration itself.
+
+enum FormScope {
+  CONSULTATION
+  PATIENT
+}
+
+enum FormVersionStatus {
+  DRAFT
+  PUBLISHED
+}
+
+/// One form per scope: «Consulta» and «Datos del paciente».
+model FormDefinition {
+  id        String    @id @default(uuid())
+  scope     FormScope @unique
+  name      String
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @db.Timestamptz(3)
+
+  createdById String?
+  createdBy   User?   @relation("FormDefinitionCreatedBy", fields: [createdById], references: [id])
+  updatedById String?
+  updatedBy   User?   @relation("FormDefinitionUpdatedBy", fields: [updatedById], references: [id])
+
+  versions  FormVersion[]
+  fieldKeys FormFieldKey[]
+
+  @@map("form_definitions")
+}
+
+/// A version of a form. Editable while DRAFT (optimistic `version`); immutable once PUBLISHED.
+/// The current form is the published version with the highest `number`.
+model FormVersion {
+  id            String            @id @default(uuid())
+  formId        String
+  form          FormDefinition    @relation(fields: [formId], references: [id], onDelete: Restrict)
+  number        Int
+  status        FormVersionStatus @default(DRAFT)
+  /// FormSchemaV1 (src/modules/forms/definition/schema.ts).
+  definition    Json
+  publishedAt   DateTime?         @db.Timestamptz(3)
+  publishedById String?
+  publishedBy   User?             @relation("FormVersionPublishedBy", fields: [publishedById], references: [id])
+  /// Optimistic lock while the draft is edited.
+  version       Int               @default(1)
+  createdAt     DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime          @updatedAt @db.Timestamptz(3)
+  /// A discarded draft (never hard-deleted).
+  deletedAt     DateTime?         @db.Timestamptz(3)
+
+  createdById String?
+  createdBy   User?   @relation("FormVersionCreatedBy", fields: [createdById], references: [id])
+  updatedById String?
+  updatedBy   User?   @relation("FormVersionUpdatedBy", fields: [updatedById], references: [id])
+
+  consultations Consultation[] @relation("ConsultationFormVersion")
+  patients      Patient[]      @relation("PatientFormVersion")
+
+  @@unique([formId, number])
+  @@map("form_versions")
+}
+
+/// Every field key ever published in a form: a key keeps its type forever and is never reused.
+model FormFieldKey {
+  formId    String
+  form      FormDefinition @relation(fields: [formId], references: [id], onDelete: Restrict)
+  key       String
+  type      String
+  createdAt DateTime       @default(now()) @db.Timestamptz(3)
+
+  @@id([formId, key])
+  @@map("form_field_keys")
+}
+
+// ---------------------------------------------------------------------------
 // Audit log (bitácora)
 // ---------------------------------------------------------------------------
 // Append-only: a trigger (see the add_audit_log migration) rejects UPDATE,
@@ -525,6 +635,8 @@ enum AuditAction {
   PASSWORD_RESET
   LOGIN
   LOGIN_FAILED
+  /// A form version was published (dynamic expediente).
+  PUBLISH
 }
 
 model AuditLog {

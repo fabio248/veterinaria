@@ -20,6 +20,9 @@ const NO_HARD_DELETE_MODELS = new Set<string>([
   'Appointment',
   'MedicalRecord',
   'Consultation',
+  'FormDefinition',
+  'FormVersion',
+  'FormFieldKey',
   'AuditLog',
 ])
 

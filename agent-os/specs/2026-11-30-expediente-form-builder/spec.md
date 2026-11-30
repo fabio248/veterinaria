@@ -77,7 +77,7 @@ The full field-by-field inventory of the clinic's real Google Form, and what the
 | Diagnóstico definitivo | configurable (seed), «Resultado» | Long text. Core `diagnosis` is relabelled «Diagnóstico presuntivo» (the clinic's term) |
 | ¿Paciente requirió referencia? | configurable (seed), «Resultado» | Sí/No with «Especifique» detail on Sí (§4) |
 | Fecha de seguimiento | configurable (seed), «Resultado» | Date |
-| Agregar fotografías | **v1.1** | Needs the `photo` type and storage (§12, Q9) |
+| Agregar fotografías | **out of scope** (future) | Decided in round 3 (Q9); see §12 |
 
 Core labels follow the clinic's words: `chiefComplaint` = «Breve descripción del motivo de la visita»,
 `diagnosis` = «Diagnóstico presuntivo», `plan` = «Tratamiento implementado». The core vitals stay typed
@@ -388,10 +388,10 @@ Stack on `feat/clinical-test-isolation-v2` until #12–#15 merge into develop, t
 | F5 | Builder UI (`/administracion/formularios`), publish review | F2 (parallel with F3/F4) |
 | F6 (later) | Reporting view `consultation_field_values` + CSV export; v2 types | F3 |
 
-## 12. Later (v1.1 / v2+)
+## 12. Later (v2+ / future)
 
-- **v1.1 `photo` field** («Agregar fotografías», the only real-form field v1 can't hold): attachments
-  table + object storage, thumbnails, EXIF stripped, redacted in audit. Needs a storage decision (Q9).
+- **Future (out of scope, Q9)**: a `photo` field («Agregar fotografías», the only real-form field v1 can't
+  hold): attachments table + object storage, thumbnails, EXIF stripped.
 - **v2**: `checklist` type (configurable physical-exam systems); general conditional visibility
   («mostrar si Motivo = Prequirúrgica»); per-species and per-visit-type forms (the infographics name four
   visit types: consulta, plan profiláctico, seguimiento, cirugía); out-of-range alerts on core vitals.
@@ -417,28 +417,34 @@ Stack on `feat/clinical-test-isolation-v2` until #12–#15 merge into develop, t
 - **Consultation ↔ queue visit link is missing** in the stack (see §14 Q2); the expediente page and the
   consultation screens are not connected yet.
 
-## 14. Open questions (Gustavo / Stanley)
+## 14. Decisions (round 3, Gustavo) and remaining questions
 
-1. Can F1's schema changes be folded into #12 before it merges (no data to backfill), or must they be a
-   follow-up migration on top of the stack?
-2. Should `Consultation` get a `visitId` (the queue's `Visit`), and should the queue hand-off
-   (`ROUTES.patientRecord(..., { visitId })`) open/create the consultation draft? Today they're disconnected.
-3. Alergias as a core patient field with an always-visible alert banner (recommended), or configurable?
-4. Who manages forms: admins only (`forms:manage`), or also a "docente/coordinador" role later?
-3b. Add `REPTILE` to `PatientSpecies`? The real form lists Reptil; today it goes to OTHER + detail.
-5. Condición corporal: which scale (1–5 or 1–9)? It's on the paper vitals line but not in the Google Form
-   and the material gives no scale, so it isn't seeded. % de Deshidratación is seeded as written
-   (< 5 · 5 - 6 · 7 - 8 · 9 - 11 · 11 - 15): should the clinic fix the overlap at 11 and add «> 15»?
-6. Should old closed consultations show the label they were captured with (proposed) or today's label?
-7. Is one form per scope enough for v1, or do they need per-species / per-service forms (prequirúrgica)
-   soon?
-8. Required on Datos del paciente: block saving that section (proposed), or only warn?
-9. Photos (v1.1): where do files live (local disk on the clinic server, S3-compatible bucket)? Any size or
-   retention rule?
-10. Should «Motivo de visita» (`QueueEntry.reasons`) be editable from the consultation, or only at
-    arrival?
+Decided — the implementation on `feat/expediente-form-builder` follows these:
 
-Answered by the round-2 material (no longer open): mucous-membrane options (Rosadas · Rosadas pálidas ·
-Ictéricas · Cianóticas, as in the real form); temperament → «Comportamiento / manejo» multiselect from the
-clinic's behaviour collars + «Requiere bozal»; the species list (Canino · Felino · Ave · Conejo · Reptil ·
-Otro); the seeded Consulta form = the real Google Form (`field-inventory.md`).
+1. **Q1** Separate PR, merged after Stanley's #12–#15. All schema changes are new migrations on top of his
+   (`20261130120000_add_dynamic_expediente`, `20261130120100_seed_default_forms`); nothing is folded into #12.
+2. **Q2** Yes: `Consultation.visitId` (unique). «Iniciar atención» opens the visit's consultation, or the
+   new-consultation screen for that visit; the visit reason comes over from the queue.
+3. **Q3** Alergias is **not** a core field: it is a configurable field of the seeded «Datos del paciente» form.
+4. **Q4** Admins only: `forms:manage`, admin-only.
+5. **Q6** Old records show labels and options exactly as captured (each record points at its form version).
+6. **Q3b** `REPTILE` added to `PatientSpecies` (new migration).
+7. **Q5** Body condition and dehydration are configurable fields seeded with defaults the admin can change
+   (body condition 1–5; dehydration buckets fixed: < 5 · 5–6 · 7–8 · 9–10 · 11–15 · > 15 %). Dehydration was
+   never a core column in #12 (only the free `extraData` JSON), so nothing moves. `extraData` is
+   **deprecated**: the UI never wrote it, the column is kept and never dropped.
+8. **Q9** Photos are out of scope (future, see §12); no photo field in v1 or v1.1.
+9. **Q10** Staff can edit the visit reason from the consultation. Every change is in the bitácora with
+   who / when / which record / field-level before → after; the same for form-builder changes (PUBLISH)
+   and configurable-field values. **Decision on redaction:** configurable-field values are logged with
+   real values (readable only with `audit:read`); SOAP and vitals stay redacted as #12 built them.
+10. **Q7 / Q8** Per-species / visit-type forms stay v2. Q8: required fields of «Datos del paciente» are
+    shown and flagged («Faltan datos obligatorios») but don't block saving, because that section
+    autosaves (blocking would lose typed data). The seeded patient form has no required fields.
+
+Still open:
+
+- Should a consultation draft also be created automatically by «Iniciar atención» (today it is created on
+  the first save of the visit's consultation screen, so «Devolver a la cola» never leaves an empty draft)?
+- When a visit is «Devuelta a la cola» after its consultation draft has notes, should the queue block it
+  (the RELEASE action notes this as the consultation team's job)?

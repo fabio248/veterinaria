@@ -1,4 +1,4 @@
-import type { AuditAction, Consultation, Patient, Person, Prisma, User, Visit } from "@/generated/prisma/client";
+import type { AuditAction, Consultation, FormDefinition, FormVersion, Patient, Person, Prisma, User, Visit } from "@/generated/prisma/client";
 import type { SessionUser } from "@/lib/auth/types";
 
 export type { AuditAction };
@@ -19,6 +19,8 @@ export type DiffOptions = {
    * "cleared" remains visible). Unset = all values are kept.
    */
   keepValues?: readonly string[];
+  /** JSON object fields logged one key deeper, as `field.key` (see diff()). "field.*" in keepValues keeps their values. */
+  expand?: readonly string[];
 };
 
 declare const auditTxBrand: unique symbol;
@@ -63,6 +65,16 @@ export type AuditedModels = {
     create: Omit<Prisma.ConsultationUncheckedCreateInput, AuditManagedField | VersionField>;
     update: Omit<Prisma.ConsultationUncheckedUpdateInput, AuditManagedField | VersionField>;
   };
+  FormDefinition: {
+    record: FormDefinition;
+    create: Omit<Prisma.FormDefinitionUncheckedCreateInput, AuditManagedField>;
+    update: Omit<Prisma.FormDefinitionUncheckedUpdateInput, AuditManagedField>;
+  };
+  FormVersion: {
+    record: FormVersion;
+    create: Omit<Prisma.FormVersionUncheckedCreateInput, AuditManagedField | VersionField>;
+    update: Omit<Prisma.FormVersionUncheckedUpdateInput, AuditManagedField | VersionField>;
+  };
 };
 
 /** Optimistic-lock column; only the helpers write it (see expectedVersion). */
@@ -75,8 +87,14 @@ export type AuditedUpdateData<M extends AuditedModel> = AuditedModels[M]["update
 
 export type AuditedUpdateOptions = {
   /** Defaults to UPDATE. Use ROLE_CHANGE etc. when it describes the change better. */
-  action?: Extract<AuditAction, "UPDATE" | "ROLE_CHANGE">;
+  action?: Extract<AuditAction, "UPDATE" | "ROLE_CHANGE" | "PUBLISH">;
   diff?: DiffOptions;
+  /**
+   * Replaces the computed `changes` in the audit row (e.g. PUBLISH logs a
+   * readable list of changed questions instead of the definition JSON). The
+   * row is still written only when the computed diff isn't empty.
+   */
+  changes?: AuditChanges;
   /**
    * Optimistic concurrency. Required for versioned models (Consultation),
    * rejected for the rest. The row is locked, checked and its version
