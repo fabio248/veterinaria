@@ -1,0 +1,133 @@
+import { randomUUID } from 'node:crypto'
+
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+
+import 'dotenv/config'
+
+// Dynamic expediente, end to end, as the seeded admin (who also has the clinical permissions).
+// The steps share state (the form they publish, the consultation they fill), so they run
+// serially and only in the desktop project: publishing changes the form for everyone.
+
+const RUN = randomUUID().slice(0, 6)
+const NEW_FIELD = `Pulso femoral ${RUN}`
+const SECOND_FIELD = `Nota de manejo ${RUN}`
+const RENAMED_FIELD = `Pulso femoral (renombrada) ${RUN}`
+
+test.describe.configure({ mode: 'serial' })
+test.skip(({ browserName }, testInfo) => testInfo.project.name !== 'desktop', 'Publishes forms: runs once, in the desktop project')
+
+let entryId = ''
+let consultationUrl = ''
+
+async function arrive(request: APIRequestContext, petQuery: string) {
+  const search = await request.post('/api/arrival/search', { data: { q: petQuery } })
+  const { patients } = (await search.json()) as { patients: { id: string }[] }
+  const response = await request.post('/api/arrivals', {
+    data: { clientRequestId: randomUUID(), patientId: patients[0].id, allowDuplicate: true },
+  })
+  expect(response.ok()).toBe(true)
+  return ((await response.json()) as { entry: { id: string; turnNumber: number } }).entry
+}
+
+async function waitSaved(page: Page) {
+  await expect(page.getByRole('status').filter({ hasText: 'Borrador guardado' })).toBeVisible()
+}
+
+async function publish(page: Page) {
+  await page.getByRole('button', { name: 'Publicar', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: /Publicar la versión/ })
+  await expect(dialog).toBeVisible()
+  await dialog.getByRole('button', { name: /^Publicar versión \d+$/ }).click()
+  await expect(page.getByRole('status').filter({ hasText: /Versión \d+ publicada/ })).toBeVisible()
+}
+
+test('admin adds, reorders and retires questions, and publishes', async ({ page }) => {
+  await page.goto('/administracion/formularios')
+  await page.getByRole('link', { name: 'Editar «Consulta»' }).click()
+  await expect(page.getByRole('heading', { name: 'Formulario «Consulta»' })).toBeVisible()
+
+  // Add a number question at the end of the last section.
+  await page.getByRole('button', { name: '+ Agregar pregunta' }).click()
+  await page.getByLabel('Pregunta', { exact: true }).fill(NEW_FIELD)
+  await page.getByLabel('Tipo de respuesta').selectOption({ label: '# Número' })
+  await page.getByLabel('Unidad (opcional)').fill('lpm')
+
+  // A second question, then reorder: it goes above the first one.
+  await page.getByRole('button', { name: '+ Agregar pregunta' }).click()
+  await page.getByLabel('Pregunta', { exact: true }).fill(SECOND_FIELD)
+  await page.getByLabel('Tipo de respuesta').selectOption({ label: '— Respuesta corta' })
+  await page.getByRole('button', { name: 'Subir', exact: true }).click()
+  const section = page.getByRole('region', { name: 'Sección Resultado' })
+  const cards = section.getByRole('article')
+  await expect(cards.nth(-2)).toHaveAccessibleName(`Pregunta ${SECOND_FIELD}`)
+  await expect(cards.nth(-1)).toHaveAccessibleName(`Pregunta ${NEW_FIELD}`)
+
+  await waitSaved(page)
+  await publish(page)
+
+  // Retire the second question (published now: its answers would be kept) and publish again.
+  await page.getByRole('button', { name: new RegExp(`^${SECOND_FIELD}`) }).click()
+  page.once('dialog', (dialog) => dialog.accept())
+  await page.getByRole('button', { name: 'Retirar', exact: true }).click()
+  await expect(page.getByRole('article', { name: `Pregunta ${SECOND_FIELD}` })).toHaveCount(0)
+  await waitSaved(page)
+  await publish(page)
+
+  await page.getByText(/^Preguntas retiradas/).click()
+  await expect(page.getByRole('button', { name: `Restaurar «${SECOND_FIELD}»` })).toBeVisible()
+})
+
+test('vet fills a consultation from «Iniciar atención» with the new question and edits the motivo', async ({ page, request }) => {
+  const entry = await arrive(request, 'firulais')
+  entryId = entry.id
+  await page.goto('/cola')
+  await page.getByRole('button', { name: `Turno ${entry.turnNumber}, Firulais` }).click()
+  await page.getByRole('button', { name: 'Iniciar atención' }).click()
+
+  await expect(page).toHaveURL(/\/consultas\/visita\//)
+  await expect(page.getByRole('heading', { name: `Visita · turno ${entry.turnNumber}` })).toBeVisible()
+
+  // Motivo de la visita: saved on each tap.
+  await page.getByRole('checkbox', { name: 'Vacunas' }).check()
+  await expect(page.getByText('Motivo guardado.')).toBeVisible()
+
+  await page.getByLabel('Motivo de consulta').fill('Control general')
+  await page.getByLabel('A — Diagnóstico').fill('Sano')
+  await page.getByLabel('P — Plan').fill('Control en un año')
+  await page.getByRole('radio', { name: 'Rosadas', exact: true }).check()
+  await page.getByLabel(NEW_FIELD).fill('96')
+  await page.getByRole('button', { name: 'Guardar borrador' }).click()
+
+  await expect(page).toHaveURL(/\/consultas\/[^/]+\/editar$/)
+  await expect(page.getByLabel(NEW_FIELD)).toHaveValue('96')
+
+  await page.getByRole('button', { name: 'Cerrar consulta' }).click()
+  await page.getByRole('button', { name: 'Sí, cerrar consulta' }).click()
+  await expect(page).toHaveURL(/\/consultas\/[^/]+$/)
+  consultationUrl = page.url()
+  await expect(page.getByText(NEW_FIELD)).toBeVisible()
+  await expect(page.getByText('96 lpm')).toBeVisible()
+})
+
+test('an old record keeps the labels it was captured with', async ({ page }) => {
+  expect(consultationUrl).not.toBe('')
+  await page.goto('/administracion/formularios/consulta')
+  await page.getByRole('button', { name: new RegExp(`^${NEW_FIELD}`) }).click()
+  await page.getByLabel('Pregunta', { exact: true }).fill(RENAMED_FIELD)
+  await waitSaved(page)
+  await publish(page)
+
+  await page.goto(consultationUrl)
+  await expect(page.getByText(NEW_FIELD, { exact: true })).toBeVisible()
+  await expect(page.getByText(RENAMED_FIELD)).toHaveCount(0)
+})
+
+test('the motivo change is in the bitácora, before → after', async ({ page }) => {
+  expect(entryId).not.toBe('')
+  await page.goto(`/administracion/bitacora?entityId=${entryId}`)
+  const row = page.getByRole('row').filter({ hasText: 'Edición' }).filter({ hasText: 'Turno' }).first()
+  await row.getByText('Ver cambios').click()
+  const change = row.getByRole('row', { name: /Motivos/ })
+  await expect(change).toContainText('Consulta')
+  await expect(change).toContainText('Vacunas')
+})

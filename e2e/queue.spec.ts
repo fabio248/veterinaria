@@ -32,8 +32,9 @@ test('starts a consultation, opens the expediente and finishes it', async ({ pag
   await page.getByRole('button', { name: `Turno ${entry.turnNumber}, Nube` }).click()
   await page.getByRole('button', { name: 'Iniciar atención' }).click()
 
-  await expect(page).toHaveURL(/\/pacientes\/.+\?visita=/)
-  await expect(page.getByRole('heading', { name: 'Nube' })).toBeVisible()
+  // «Iniciar atención» opens the visit's consultation (dynamic expediente).
+  await expect(page).toHaveURL(/\/consultas\/visita\//)
+  await expect(page.getByText('Nube', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Marcar como atendido' }).click()
 
   await expect(page).toHaveURL(/\/cola$/)
