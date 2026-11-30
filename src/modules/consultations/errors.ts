@@ -21,6 +21,8 @@ export const CONSULTATION_ERROR_CODE = {
   DEACTIVATED: "DEACTIVATED",
   CLOSED: "CLOSED",
   STALE_VERSION: "STALE_VERSION",
+  VISIT_NOT_FOUND: "VISIT_NOT_FOUND",
+  VISIT_TAKEN: "VISIT_TAKEN",
 } as const;
 export type ConsultationErrorCode = (typeof CONSULTATION_ERROR_CODE)[keyof typeof CONSULTATION_ERROR_CODE];
 
@@ -34,6 +36,8 @@ export const CONSULTATION_ERROR_HTTP_STATUS: Record<ConsultationErrorCode, numbe
   DEACTIVATED: 409,
   CLOSED: 409,
   STALE_VERSION: 409,
+  VISIT_NOT_FOUND: 404,
+  VISIT_TAKEN: 409,
 };
 
 export const CONSULTATION_ERROR_MESSAGES: Record<ConsultationErrorCode, string> = {
@@ -45,6 +49,8 @@ export const CONSULTATION_ERROR_MESSAGES: Record<ConsultationErrorCode, string> 
   DEACTIVATED: "La consulta está desactivada y no se puede modificar.",
   CLOSED: "La consulta está cerrada y es de solo lectura.",
   STALE_VERSION: "Otra persona guardó cambios en esta consulta. Recarga para ver la versión actual antes de continuar.",
+  VISIT_NOT_FOUND: "La visita no existe, no es de este paciente o ya no está en atención.",
+  VISIT_TAKEN: "Esta visita ya tiene una consulta. Recarga la página para abrirla.",
 };
 
 export abstract class ConsultationError extends Error {
@@ -132,6 +138,26 @@ export class ConsultationStaleVersionError extends ConsultationError {
   ) {
     super(CONSULTATION_ERROR_MESSAGES.STALE_VERSION);
     this.name = "ConsultationStaleVersionError";
+  }
+}
+
+/** The visit doesn't exist, belongs to another patient, or was cancelled («Devolver a la cola»). */
+export class ConsultationVisitNotFoundError extends ConsultationError {
+  readonly code = CONSULTATION_ERROR_CODE.VISIT_NOT_FOUND;
+
+  constructor(readonly visitId: string) {
+    super(CONSULTATION_ERROR_MESSAGES.VISIT_NOT_FOUND);
+    this.name = "ConsultationVisitNotFoundError";
+  }
+}
+
+/** Another consultation was already created for this visit (at most one per visit). */
+export class ConsultationVisitTakenError extends ConsultationError {
+  readonly code = CONSULTATION_ERROR_CODE.VISIT_TAKEN;
+
+  constructor(readonly visitId: string) {
+    super(CONSULTATION_ERROR_MESSAGES.VISIT_TAKEN);
+    this.name = "ConsultationVisitTakenError";
   }
 }
 

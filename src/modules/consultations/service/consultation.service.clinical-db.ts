@@ -197,6 +197,8 @@ describe("getConsultationById (veterinaria_test)", () => {
           "chiefComplaint", "subjective", "objective", "diagnosis", "plan",
           "weightKg", "temperatureC", "heartRateBpm", "respiratoryRateRpm", "capillaryRefillSec",
           "clinicalDataVersion", "physicalExam", "extraData", "veterinarian",
+          // Dynamic expediente: configurable fields, their form version and the queue visit.
+          "fieldValues", "formVersionId", "visitId", "visit",
         ].sort(),
       );
       expect(detail).toMatchObject({

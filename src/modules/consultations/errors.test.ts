@@ -36,6 +36,8 @@ describe("error codes", () => {
       DEACTIVATED: 409,
       CLOSED: 409,
       STALE_VERSION: 409,
+      VISIT_NOT_FOUND: 404,
+      VISIT_TAKEN: 409,
     });
   });
 });

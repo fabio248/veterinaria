@@ -1,11 +1,23 @@
 import "server-only";
 import { Prisma } from "@/generated/prisma/client";
-import { ConsultationStatus } from "@/generated/prisma/enums";
+import { ConsultationStatus, FormScope, VisitReason, VisitStatus } from "@/generated/prisma/enums";
+import { z } from "zod";
 import { auditedCreate, auditedUpdate, runAudited } from "@/lib/audit/audited";
 import { diff } from "@/lib/audit/diff";
 import type { AuditedUpdateData, AuditTx } from "@/lib/audit/types";
 import { can, ForbiddenError } from "@/lib/auth/authorize";
 import type { PermissionKey, SessionUser } from "@/lib/auth/types";
+import {
+  asFieldValues,
+  mergeFieldValues,
+  missingRequired,
+  missingRequiredErrors,
+  validateFieldValuesPatch,
+  type FieldValues,
+} from "@/modules/forms/definition/values";
+import { resolvePublishedVersion } from "@/modules/forms/service/form.service";
+import type { FormVersionView } from "@/modules/forms/types";
+import { setEntryReasons } from "@/modules/queue/service/queue.service";
 import { CLINICAL_DATA_VERSION, CONSULTATION_PERMISSIONS, CONSULTATION_PREVIEW_LENGTH } from "../constants";
 import {
   ConsultationClosedError,
@@ -14,6 +26,9 @@ import {
   ConsultationPatientInactiveError,
   ConsultationPatientNotFoundError,
   ConsultationStaleVersionError,
+  ConsultationValidationError,
+  ConsultationVisitNotFoundError,
+  ConsultationVisitTakenError,
   fromAuditError,
 } from "../errors";
 import { consultationRepository, type LockedConsultation } from "../repository/consultation.repository";
@@ -166,11 +181,20 @@ function updateConsultationRow(
   return auditedUpdate(tx, { actor }, "Consultation", id, data, { expectedVersion });
 }
 
+/**
+ * What a write stores: the validated changes, with `fieldValues` already
+ * merged into the whole stored object (null = none), see withFieldValues.
+ */
+type WriteChanges = Omit<ConsultationChanges, "fieldValues"> & { fieldValues?: Record<string, unknown> | null };
+
 /** Validated changes as Prisma data: a cleared JSON section is SQL NULL (DbNull), never JSON null. */
-function toWriteData(changes: ConsultationChanges) {
-  const { physicalExam, extraData, ...rest } = changes;
+function toWriteData(changes: WriteChanges) {
+  const { physicalExam, extraData, fieldValues, ...rest } = changes;
   return {
     ...rest,
+    ...(fieldValues !== undefined && {
+      fieldValues: fieldValues === null ? Prisma.DbNull : (fieldValues as Prisma.InputJsonValue),
+    }),
     ...(physicalExam !== undefined && {
       physicalExam: physicalExam === null ? Prisma.DbNull : (physicalExam as Prisma.InputJsonValue),
     }),
@@ -187,9 +211,10 @@ function toWriteData(changes: ConsultationChanges) {
  * normalized by the schema (trimmed, blank = null); stored text is compared
  * as-is. Run on the locked row, so the comparison holds for the update.
  */
-function effectiveChanges(stored: ConsultationEditableFields, changes: ConsultationChanges): ConsultationChanges {
+function effectiveChanges(stored: ConsultationEditableFields, changes: WriteChanges): WriteChanges {
+  // fieldValues is compared as a whole here (not expanded): any changed key keeps it.
   const changed = new Set(Object.keys(diff(stored, { ...stored, ...changes })));
-  return Object.fromEntries(Object.entries(changes).filter(([field]) => changed.has(field))) as ConsultationChanges;
+  return Object.fromEntries(Object.entries(changes).filter(([field]) => changed.has(field))) as WriteChanges;
 }
 
 /**
@@ -206,6 +231,63 @@ async function lockEditableDraft(tx: AuditTx, id: string, expectedVersion: numbe
   return row;
 }
 
+// ---------------------------------------------------------------------------
+// Configurable fields (dynamic expediente)
+// ---------------------------------------------------------------------------
+
+const INVALID_FORM_VERSION = { formVersionId: ["La versión del formulario no es válida. Recarga la página."] };
+
+/** The published «Consulta» version to validate against: requested, else stored, else current. */
+async function consultationForm(tx: AuditTx, requested: string | undefined, stored: string | null): Promise<FormVersionView> {
+  const version = await resolvePublishedVersion(tx, FormScope.CONSULTATION, requested ?? stored);
+  if (!version) throw new ConsultationValidationError(INVALID_FORM_VERSION);
+  return version;
+}
+
+/** Stored values with a validated patch applied (retired keys are kept). */
+function mergedFieldValues(version: FormVersionView, stored: unknown, patch: Record<string, unknown> | undefined): FieldValues {
+  const current = asFieldValues(stored);
+  if (!patch) return current;
+  const result = validateFieldValuesPatch(version.definition, patch);
+  if (!result.ok) throw new ConsultationValidationError(result.errors);
+  return mergeFieldValues(current, result.patch);
+}
+
+function storedJson(values: FieldValues): FieldValues | null {
+  return Object.keys(values).length > 0 ? values : null;
+}
+
+/**
+ * Replaces the client's `fieldValues` patch and `formVersionId` with what is
+ * written: the merged values and the version they were validated with. Only
+ * when the request touched the configurable fields, so a save of other fields
+ * doesn't move the record to another form version.
+ */
+function withFieldValues(
+  changes: ConsultationChanges,
+  version: FormVersionView,
+  stored: unknown,
+): WriteChanges {
+  if (changes.fieldValues === undefined && changes.formVersionId === undefined) return changes;
+  const merged = mergedFieldValues(version, stored, changes.fieldValues);
+  return { ...changes, fieldValues: storedJson(merged), formVersionId: version.id };
+}
+
+async function assertVisitAvailable(tx: AuditTx, visitId: string, patientId: string): Promise<void> {
+  const rows = await tx.$queryRaw<{ patientId: string; status: VisitStatus }[]>`
+    SELECT "patientId", "status" FROM "visits" WHERE "id" = ${visitId} FOR SHARE`;
+  const visit = rows[0];
+  if (!visit || visit.patientId !== patientId || visit.status === VisitStatus.CANCELLED) {
+    throw new ConsultationVisitNotFoundError(visitId);
+  }
+  const existing = await tx.consultation.findFirst({ where: { visitId }, select: { id: true } });
+  if (existing) throw new ConsultationVisitTakenError(visitId);
+}
+
+function isUniqueViolation(error: unknown): boolean {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
+}
+
 /**
  * New DRAFT for an active patient. SOAP, vitals and exam may be partial or
  * absent. The responsible veterinarian is the actor; status, version and
@@ -214,22 +296,35 @@ async function lockEditableDraft(tx: AuditTx, id: string, expectedVersion: numbe
  */
 export async function createConsultationDraft(actor: SessionUser, input: unknown): Promise<ConsultationDetail> {
   authorize(actor, CONSULTATION_PERMISSIONS.write);
-  const { patientId, ...fields } = parseConsultationInput(createConsultationDraftSchema, input);
+  const { patientId, visitId, ...fields } = parseConsultationInput(createConsultationDraftSchema, input);
 
-  return runConsultationWrite(async (tx) => {
-    const patient = await consultationRepository.lockPatientForShare(tx, patientId);
-    if (!patient) throw new ConsultationPatientNotFoundError(patientId);
-    if (patient.deletedAt) throw new ConsultationPatientInactiveError(patientId);
+  try {
+    return await runConsultationWrite(async (tx) => {
+      const patient = await consultationRepository.lockPatientForShare(tx, patientId);
+      if (!patient) throw new ConsultationPatientNotFoundError(patientId);
+      if (patient.deletedAt) throw new ConsultationPatientInactiveError(patientId);
+      if (visitId) await assertVisitAvailable(tx, visitId, patientId);
 
-    const created = await auditedCreate(tx, { actor }, "Consultation", {
-      ...toWriteData(pickConsultationChanges(fields)),
-      patientId,
-      veterinarianId: actor.id,
-      status: ConsultationStatus.DRAFT,
-      clinicalDataVersion: CLINICAL_DATA_VERSION,
+      // Every consultation records the form version it is captured with.
+      const version = await consultationForm(tx, fields.formVersionId, null);
+      const picked = { ...pickConsultationChanges(fields), formVersionId: version.id };
+      const changes = picked.fieldValues === undefined ? picked : withFieldValues(picked, version, null);
+
+      const created = await auditedCreate(tx, { actor }, "Consultation", {
+        ...toWriteData(changes),
+        patientId,
+        visitId: visitId ?? null,
+        veterinarianId: actor.id,
+        status: ConsultationStatus.DRAFT,
+        clinicalDataVersion: CLINICAL_DATA_VERSION,
+      });
+      return consultationRepository.findDetailInTx(tx, created.id);
     });
-    return consultationRepository.findDetailInTx(tx, created.id);
-  });
+  } catch (error) {
+    // Two «Guardar» on the same visit at once: the unique index on visitId lets one through.
+    if (visitId && isUniqueViolation(error)) throw new ConsultationVisitTakenError(visitId);
+    throw error;
+  }
 }
 
 /**
@@ -252,7 +347,12 @@ export async function updateConsultationDraft(actor: SessionUser, input: unknown
 
   return runConsultationWrite(async (tx) => {
     await lockEditableDraft(tx, id, expectedVersion);
-    const effective = effectiveChanges(await consultationRepository.findEditableFields(tx, id), changes);
+    const stored = await consultationRepository.findEditableFields(tx, id);
+    const resolved: WriteChanges =
+      changes.fieldValues !== undefined || changes.formVersionId !== undefined
+        ? withFieldValues(changes, await consultationForm(tx, changes.formVersionId, stored.formVersionId), stored.fieldValues)
+        : changes;
+    const effective = effectiveChanges(stored, resolved);
     if (Object.keys(effective).length > 0) {
       await updateConsultationRow(tx, actor, id, toWriteData(effective), expectedVersion);
     }
@@ -286,7 +386,14 @@ export async function closeConsultation(actor: SessionUser, input: unknown): Pro
   return runConsultationWrite(async (tx) => {
     const locked = await lockEditableDraft(tx, id, expectedVersion);
     assertClosable({ chiefComplaint: locked.chiefComplaint, diagnosis: locked.diagnosis, plan: locked.plan }, changes);
-    const effective = effectiveChanges(await consultationRepository.findEditableFields(tx, id), changes);
+    const stored = await consultationRepository.findEditableFields(tx, id);
+    // Required configurable fields are checked on what gets written, with the form it is closed with.
+    const version = await consultationForm(tx, changes.formVersionId, stored.formVersionId);
+    const resolved = withFieldValues(changes, version, stored.fieldValues);
+    const finalValues = resolved.fieldValues === undefined ? asFieldValues(stored.fieldValues) : asFieldValues(resolved.fieldValues);
+    const missing = missingRequired(version.definition, finalValues);
+    if (missing.length > 0) throw new ConsultationValidationError(missingRequiredErrors(missing, "para cerrar la consulta"));
+    const effective = effectiveChanges(stored, resolved);
 
     await updateConsultationRow(
       tx,
@@ -296,5 +403,38 @@ export async function closeConsultation(actor: SessionUser, input: unknown): Pro
       expectedVersion,
     );
     return consultationRepository.findDetailInTx(tx, id);
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Visit reason (motivo de la visita), edited from the consultation
+// ---------------------------------------------------------------------------
+
+const visitReasonsSchema = z.strictObject({
+  visitId: z.uuid({ error: "La visita no es un identificador válido." }),
+  reasons: z.array(z.enum(VisitReason, { error: "Motivo desconocido." })).max(7, "Demasiados motivos."),
+});
+
+/**
+ * Changes the motivos of the visit's queue entry (Gustavo, round 3: staff
+ * edit them from the consultation). Logged on the queue entry with before ->
+ * after. Refused once the visit's consultation is closed, or when the visit
+ * was cancelled. Permission: CONSULTATION_PERMISSIONS.write.
+ */
+export async function updateVisitReasons(actor: SessionUser, input: unknown): Promise<VisitReason[]> {
+  authorize(actor, CONSULTATION_PERMISSIONS.write);
+  const { visitId, reasons } = parseConsultationInput(visitReasonsSchema, input);
+
+  return runConsultationWrite(async (tx) => {
+    const visit = await tx.visit.findUnique({
+      where: { id: visitId },
+      select: { status: true, queueEntryId: true, consultation: { select: { id: true, status: true, deletedAt: true } } },
+    });
+    if (!visit || visit.status === VisitStatus.CANCELLED) throw new ConsultationVisitNotFoundError(visitId);
+    if (visit.consultation && !visit.consultation.deletedAt && visit.consultation.status === ConsultationStatus.CLOSED) {
+      throw new ConsultationClosedError(visit.consultation.id);
+    }
+    const entry = await setEntryReasons(tx, { actor }, visit.queueEntryId, reasons);
+    return entry.reasons;
   });
 }

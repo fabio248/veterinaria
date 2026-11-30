@@ -284,3 +284,14 @@ export async function requirePublishedVersion(tx: AuditTx, scope: FormScope, ver
   if (!row || row.form.scope !== scope || row.status !== FormVersionStatus.PUBLISHED) return null;
   return toView(row);
 }
+
+/**
+ * Inside a write: the published version `id` of `scope`, or the current one
+ * when `id` is null. Returns null when `id` isn't a published version of that
+ * form (the caller reports it as invalid input).
+ */
+export async function resolvePublishedVersion(tx: AuditTx, scope: FormScope, id: string | null): Promise<FormVersionView | null> {
+  if (id) return requirePublishedVersion(tx, scope, id);
+  const latest = await formRepository.findLatestPublished(scope, tx);
+  return latest ? toView(latest) : null;
+}

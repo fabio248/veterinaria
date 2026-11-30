@@ -66,6 +66,8 @@ const MODEL_CONFIG: Record<AuditedModel, ModelConfig> = {
     // deletedById: only whoever deleted a patient may undo it.
     deactivated: (ctx) => ({ deletedAt: new Date(), deletedById: ctx.actor.id }),
     reactivated: () => ({ deletedAt: null, deletedById: null }),
+    // «Datos del paciente» (configurable fields): one bitácora entry per field, before -> after.
+    auditExpand: ["fieldValues"],
   },
   Visit: {
     delegate: (tx) => tx.visit as unknown as ModelDelegate,

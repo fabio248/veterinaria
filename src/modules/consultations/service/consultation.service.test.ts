@@ -26,6 +26,11 @@ const repository = vi.hoisted(() => ({
 vi.mock("../repository/consultation.repository", () => ({ consultationRepository: repository }));
 
 /** The audited helpers, replaced: runAudited just runs the callback with a fake tx. */
+
+// The consultation form version (dynamic expediente): an empty published form.
+const forms = vi.hoisted(() => ({ version: { id: "0d4f2a6e-7b1c-4c8e-9a3d-5e6f7a8b9c0d", definition: { schemaVersion: 1, sections: [] } } }));
+vi.mock("@/modules/forms/service/form.service", () => ({ resolvePublishedVersion: vi.fn(async () => forms.version) }));
+
 const audit = vi.hoisted(() => ({
   tx: { fake: "tx" },
   runAudited: vi.fn(),
@@ -417,6 +422,9 @@ describe("createConsultationDraft", () => {
       veterinarianId: writer.id,
       status: "DRAFT",
       clinicalDataVersion: 1,
+      // Dynamic expediente: the form version it is captured with; no queue visit.
+      formVersionId: forms.version.id,
+      visitId: null,
     });
     expect(repository.findDetailInTx).toHaveBeenCalledWith(audit.tx, CONSULTATION);
   });

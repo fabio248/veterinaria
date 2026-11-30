@@ -25,7 +25,15 @@ import { requirePermission } from "@/lib/auth/authorize";
 import { CONSULTATION_PERMISSIONS } from "../constants";
 import { normalizeVitalSigns } from "../input/normalize-vitals";
 import { CONSULTATION_ROUTES } from "../routes";
-import { closeConsultation, createConsultationDraft, getConsultationById, updateConsultationDraft } from "../service/consultation.service";
+import type { VisitReason } from "@/generated/prisma/enums";
+import { ROUTES } from "@/lib/routes";
+import {
+  closeConsultation,
+  createConsultationDraft,
+  getConsultationById,
+  updateConsultationDraft,
+  updateVisitReasons,
+} from "../service/consultation.service";
 import type { ConsultationDetail } from "../types";
 import {
   describeUnexpectedError,
@@ -130,4 +138,30 @@ export async function getConsultationForEditAction(id: unknown): Promise<Consult
  */
 export async function closeConsultationAction(input: unknown): Promise<ConsultationActionResult<ConsultationWriteReceipt>> {
   return runWrite("close", input, closeConsultation);
+}
+
+/**
+ * Changes the visit's motivos from its consultation. Input: { visitId, reasons }.
+ * Logged in the bitácora on the queue entry (before -> after).
+ */
+export async function updateVisitReasonsAction(input: unknown): Promise<ConsultationActionResult<{ reasons: VisitReason[] }>> {
+  let reasons: VisitReason[];
+  try {
+    const actor = await requirePermission(CONSULTATION_PERMISSIONS.write);
+    reasons = await updateVisitReasons(actor, input);
+  } catch (error) {
+    unstable_rethrow(error);
+    const failure = toActionFailure(error);
+    if (failure) return failure;
+    console.error("[consultations] unexpected error", { operation: "visit-reasons", ...describeUnexpectedError(error) });
+    return unexpectedFailure();
+  }
+  let viewRefreshed = true;
+  try {
+    revalidatePath(ROUTES.queue);
+  } catch (error) {
+    console.error("[consultations] revalidation failed", { operation: "visit-reasons", ...describeUnexpectedError(error) });
+    viewRefreshed = false;
+  }
+  return { ok: true, data: { reasons }, viewRefreshed };
 }

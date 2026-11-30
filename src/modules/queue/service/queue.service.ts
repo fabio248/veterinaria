@@ -41,6 +41,18 @@ function withEmergencyReason(reasons: VisitReason[], isEmergency: boolean): Visi
   return isEmergency ? [VisitReason.EMERGENCY, ...others] : others
 }
 
+/**
+ * Changes the motivos of a queue entry (edited from its consultation). The
+ * EMERGENCY motivo stays in sync with the entry's emergency flag, which only
+ * the queue changes (it decides the order). Audited on the entry: `reasons`,
+ * before -> after.
+ */
+export async function setEntryReasons(tx: AuditTx, ctx: AuditContext, entryId: string, reasons: VisitReason[]) {
+  const entry = await tx.queueEntry.findUniqueOrThrow({ where: { id: entryId }, select: { isEmergency: true } })
+  const unique = [...new Set(reasons)]
+  return queueEntryAudit.update(tx, ctx, entryId, { reasons: withEmergencyReason(unique, entry.isEmergency) })
+}
+
 function displayName(person: { firstNames: string; lastNames: string }) {
   return `${person.firstNames} ${person.lastNames}`.trim()
 }
@@ -246,7 +258,8 @@ function isToday(entry: { clinicDay: { date: Date } }, now: Date) {
 function resultFor(entry: EntryWithRelations, action: QueueAction): QueueActionResult {
   const view = toEntryView(entry)
   if (action === QUEUE_ACTION.START && view.visitId) {
-    return { entry: view, href: ROUTES.patientRecord(view.patient.id, { visitId: view.visitId }) }
+    // Straight to the visit's consultation (opened or started there).
+    return { entry: view, href: ROUTES.clinical.forVisit(view.visitId) }
   }
   return { entry: view }
 }

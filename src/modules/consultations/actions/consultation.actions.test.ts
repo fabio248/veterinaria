@@ -42,6 +42,11 @@ const repository = vi.hoisted(() => ({
 }));
 vi.mock("../repository/consultation.repository", () => ({ consultationRepository: repository }));
 
+
+// The consultation form version (dynamic expediente): an empty published form.
+const forms = vi.hoisted(() => ({ version: { id: "0d4f2a6e-7b1c-4c8e-9a3d-5e6f7a8b9c0d", definition: { schemaVersion: 1, sections: [] } } }));
+vi.mock("@/modules/forms/service/form.service", () => ({ resolvePublishedVersion: vi.fn(async () => forms.version) }));
+
 const audit = vi.hoisted(() => ({ tx: { fake: "tx" }, runAudited: vi.fn(), auditedCreate: vi.fn(), auditedUpdate: vi.fn() }));
 vi.mock("@/lib/audit/audited", () => ({
   runAudited: audit.runAudited,
