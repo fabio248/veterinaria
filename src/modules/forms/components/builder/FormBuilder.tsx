@@ -37,6 +37,7 @@ import { allFields, formSchemaV1, type FieldDefinition, type FormDefinitionV1 } 
 import type { UiValues } from "../../definition/ui-values";
 import type { BuilderState, FormVersionView } from "../../types";
 import { DynamicFields } from "../DynamicFields";
+import { FORM_SLUG } from "../../routes";
 import styles from "./builder.module.scss";
 import { PublishDialog } from "./PublishDialog";
 import { QuestionCard, type QuestionActions } from "./QuestionCard";
@@ -47,6 +48,8 @@ export type FormBuilderProps = {
   state: BuilderState;
   /** Fields that aren't configurable, shown as locked cards (labels only). */
   coreFields: string[];
+  /** Number of the version just published (from `?publicada=`), so the confirmation survives the reload. */
+  justPublished?: number | null;
 };
 
 const MAX_UNDO = 50;
@@ -73,7 +76,7 @@ function fieldIssues(issues: Record<string, string[]>, sectionIndex: number, fie
  * which is created on the first change. Nothing reaches vets until
  * «Publicar», which shows what changed first.
  */
-export function FormBuilder({ state, coreFields }: FormBuilderProps) {
+export function FormBuilder({ state, coreFields, justPublished = null }: FormBuilderProps) {
   const router = useRouter();
   const published = state.published.definition;
   const ctx: BuilderContext = useMemo(
@@ -86,7 +89,11 @@ export function FormBuilder({ state, coreFields }: FormBuilderProps) {
   const [saved, setSaved] = useState<string>(JSON.stringify(state.draft?.definition ?? published));
   const [undo, setUndo] = useState<FormDefinitionV1[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
-  const [status, setStatus] = useState<SaveStatus>({ tone: "idle", message: state.draft ? "Borrador guardado." : "Sin cambios." });
+  const [status, setStatus] = useState<SaveStatus>(
+    justPublished !== null && justPublished === state.published.number && !state.draft
+      ? { tone: "saved", message: `Versión ${justPublished} publicada. Las consultas nuevas ya la usan.` }
+      : { tone: "idle", message: state.draft ? "Borrador guardado." : "Sin cambios." },
+  );
   const [conflict, setConflict] = useState<FormActionFailure | null>(null);
   const [preview, setPreview] = useState<null | "phone" | "tablet" | "desktop">(null);
   const [previewValues, setPreviewValues] = useState<UiValues>({});
@@ -292,8 +299,9 @@ export function FormBuilder({ state, coreFields }: FormBuilderProps) {
       setStatus({ tone: "error", message: result.message });
       return;
     }
+    // Reload the builder from the server; the URL carries the confirmation across the remount.
     setStatus({ tone: "saved", message: `Versión ${result.data.published.number} publicada.` });
-    router.refresh();
+    router.replace(`${ROUTES.admin.form(FORM_SLUG[state.scope])}?publicada=${result.data.published.number}`);
   }
 
   async function discard() {

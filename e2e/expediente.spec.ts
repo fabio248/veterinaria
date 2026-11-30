@@ -41,6 +41,8 @@ async function publish(page: Page) {
   const dialog = page.getByRole('dialog', { name: /Publicar la versión/ })
   await expect(dialog).toBeVisible()
   await dialog.getByRole('button', { name: /^Publicar versión \d+$/ }).click()
+  // The builder reloads from the server (?publicada=N) and keeps the confirmation.
+  await expect(page).toHaveURL(/\?publicada=\d+$/)
   await expect(page.getByRole('status').filter({ hasText: /Versión \d+ publicada/ })).toBeVisible()
 }
 
