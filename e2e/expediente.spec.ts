@@ -25,7 +25,8 @@ async function arrive(request: APIRequestContext, petQuery: string) {
   const search = await request.post('/api/arrival/search', { data: { q: petQuery } })
   const { patients } = (await search.json()) as { patients: { id: string }[] }
   const response = await request.post('/api/arrivals', {
-    data: { clientRequestId: randomUUID(), patientId: patients[0].id, allowDuplicate: true },
+    // Arrives for «Consulta», so the motivo edit has a before and an after.
+    data: { clientRequestId: randomUUID(), patientId: patients[0].id, allowDuplicate: true, reasons: ['CONSULTATION'] },
   })
   expect(response.ok()).toBe(true)
   return ((await response.json()) as { entry: { id: string; turnNumber: number } }).entry
@@ -130,6 +131,6 @@ test('the motivo change is in the bitácora, before → after', async ({ page })
   const row = page.getByRole('row').filter({ hasText: 'Edición' }).filter({ hasText: 'Turno' }).first()
   await row.getByText('Ver cambios').click()
   const change = row.getByRole('row', { name: /Motivos/ })
-  await expect(change).toContainText('Consulta')
-  await expect(change).toContainText('Vacunas')
+  await expect(change.getByRole('cell').nth(0)).toHaveText('Consulta')
+  await expect(change.getByRole('cell').nth(1)).toHaveText('Consulta, Vacunas')
 })
