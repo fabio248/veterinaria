@@ -1,4 +1,4 @@
-# Dynamic expediente + form builder — design spec (draft v0, 2026-11-30)
+# Dynamic expediente + form builder — design spec (draft v1, 2026-11-30 — round 2: aligned with the clinic's real Google Form and infographics)
 
 Status: **design only**, nothing implemented. Base: `feat/clinical-test-isolation-v2` (draft PR #15, tip of
 the #12 → #13 → #14 → #15 stack). Language rule as in the arrival spec: code, DB and docs in English;
@@ -45,10 +45,18 @@ rule, reporting the clinic has asked for) or when it has DB-level guarantees. Ev
 | fileNumber, name, species (+other), sex, breed, birthDate (+estimated), owner, photoUrl | **core** (exists) | Search, dedupe, header, numbering depend on them |
 | weightKg (last known) | **core** (exists) | Kept as a cache of the latest consultation weight |
 | Alergias | **core, to add** (recommendation) | Clinical alert banner (design-system rule 6). Code must find it → not configurable. Open question Q3 |
-| Estado reproductivo | configurable (seed) | Select: Entero · Castrado · Desconocido |
+| Estado reproductivo | configurable (seed) | Select: Entero · Castrado/Esterilizada · Desconocido |
 | Color | configurable (seed) | Short text |
-| Temperamento | configurable (seed) | Select or short text (Q5) |
+| Comportamiento / manejo | configurable (seed) | Multiselect from the clinic's behaviour collars (infographic): Precaución · Nervioso · Amistoso · No amistoso · No alimentar · Entrenado · Con discapacidad. Replaces free-text «Temperamento». Shown on the patient header as text + icon, never colour alone |
+| Requiere bozal | configurable (seed) | Sí/No |
+| Necesidades especiales | configurable (seed) | Long text |
 | Observaciones | configurable (seed) | Long text |
+
+Species: the real form offers Canino · Felino · Ave · Conejo · Reptil · Otro; our enum has no `REPTILE`
+(reptiles go to OTHER + detail). Proposed small core change, see Q3b.
+
+The full field-by-field inventory of the clinic's real Google Form, and what the infographics add, is in
+[`field-inventory.md`](./field-inventory.md).
 
 ### 2.2 Consultation (`Consultation`, PR #12)
 
@@ -59,19 +67,24 @@ rule, reporting the clinic has asked for) or when it has DB-level guarantees. Ev
 | weightKg, temperatureC, heartRateBpm, respiratoryRateRpm, capillaryRefillSec | **core** | Typed columns, future out-of-range alerts |
 | physicalExam (per body system: normal/anormal/no evaluado + notes) | **core in v1** | Has its own UI model (#14). Making the list of systems configurable is v2 (a `checklist` field type) |
 | extraData | **replaced** by `fieldValues` (§3) | Today an unvalidated JSON bag; nothing writes it in the UI |
-| Coloración de mucosas | configurable (seed) | Select: Rosadas · Rosadas pálidas · Ictéricas · Cianóticas |
-| % de deshidratación | configurable (seed) | Select; the Google Form buckets overlap at 11 (Q5) |
-| Condición corporal | configurable (seed) | Select 1–5 or 1–9 (Q5) |
-| Motivo de visita | configurable (seed) | Multi-select (Consulta · Prequirúrgica · Emergencia · Vacunas · Antiparasitario) |
-| Exámenes realizados en consulta | configurable (seed) | Multi-select + «Otro» |
-| Exámenes referidos | configurable (seed) | Multi-select + «Otro» |
-| Muestras tomadas | configurable (seed) | Multi-select + «Otro» |
-| Diagnóstico definitivo | configurable (seed) | Long text (SOAP `diagnosis` stays as presuntivo/provisional) |
-| ¿Requirió referencia? | configurable (seed) | Long text |
-| Seguimiento / fecha de seguimiento | configurable (seed) | Long text + date |
+| Coloración de mucosas | configurable (seed), section «Constantes fisiológicas» | Select, as in the real form: Rosadas · Rosadas pálidas · Ictéricas · Cianóticas |
+| % de Deshidratación | configurable (seed), «Constantes fisiológicas» | Select, as in the real form: < 5 · 5 - 6 · 7 - 8 · 9 - 11 · 11 - 15 (overlap at 11 / nothing above 15 flagged to the clinic; labels are editable in the builder) |
+| Condición corporal | **not seeded** | On the paper vitals line («CC») but not in the real Google Form, and no scale in the material. Admins add it when they pick a scale (Q5) |
+| Motivo de visita | **core** ✓ `QueueEntry.reasons` (`VisitReason[]`) | Captured at arrival, a superset of the form's list (adds Seguimiento, Cirugía). Shown on the consultation once linked to its visit (Q2) |
+| Exámenes realizados durante la consulta | configurable (seed), «Exámenes» | Multiselect + «Otro», exclusive «No se realizó» (§4) |
+| Exámenes (referidos) | configurable (seed), «Exámenes» | Same; 13 options, rendered as searchable chips |
+| Resumen de muestras tomadas | configurable (seed), «Exámenes» | Same |
+| Diagnóstico definitivo | configurable (seed), «Resultado» | Long text. Core `diagnosis` is relabelled «Diagnóstico presuntivo» (the clinic's term) |
+| ¿Paciente requirió referencia? | configurable (seed), «Resultado» | Sí/No with «Especifique» detail on Sí (§4) |
+| Fecha de seguimiento | configurable (seed), «Resultado» | Date |
+| Agregar fotografías | **v1.1** | Needs the `photo` type and storage (§12, Q9) |
 
-Triage (Verde/Amarillo/Rojo) and the queue's motivo stay where the arrival flow keeps them (`QueueEntry`);
-they are not part of the builder.
+Core labels follow the clinic's words: `chiefComplaint` = «Breve descripción del motivo de la visita»,
+`diagnosis` = «Diagnóstico presuntivo», `plan` = «Tratamiento implementado». The core vitals stay typed
+numbers and optional (the real form makes them required text, which is what produced junk data).
+T.LL.C. keeps its numeric column; the input offers the form's quick picks «1», «2», «≥ 3» as chips.
+
+Triage (Verde/Amarillo/Rojo) stays on `QueueEntry`; it is not part of the builder.
 
 ## 3. Data model
 
@@ -152,7 +165,7 @@ record's own form version:
 | `short_text`, `long_text` | string (trimmed, blank → key removed) |
 | `number` | number in the field's unit (unit lives in the definition, never in the value) |
 | `date` | `"YYYY-MM-DD"` (clinic dates, no time zone) |
-| `boolean` | `true` / `false` (tri-state UI: Sí · No · sin registrar) |
+| `boolean` | `true` / `false` (tri-state UI: Sí · No · sin registrar); with `detailWhenYes`: `{ "value": true, "detail": "…" }` |
 | `select` | option key string |
 | `multiselect` | array of option keys; with «Otro» enabled: `{ "selected": [...], "other": "texto" }` |
 
@@ -181,9 +194,23 @@ type FieldDef = {
   maxLength?: number;                     // texts, capped by technical limits
   unit?: string; integer?: boolean;       // number
   min?: number; max?: number;             // number: technical/plausibility bounds, not clinical alerts
-  options?: { key: string; label: string }[]; allowOther?: boolean; // select / multiselect
+  options?: { key: string; label: string; exclusive?: boolean }[]; // select / multiselect
+  allowOther?: boolean;                   // adds «Otro: ___» (free text)
+  quickPicks?: number[];                  // number: one-tap chips that fill the value (T.LL.C 1 · 2 · 3)
+  detailWhenYes?: { label: string };      // boolean: a short text shown only when the answer is Sí
 };
 ```
+
+Behaviours added in round 2 because the real form needs them (inventory gaps G2, G3, G5):
+- **Exclusive option** (`exclusive`): «No se realizó» in a multiselect clears the other options, and
+  picking another option clears it. Validated on the server too.
+- **Sí/No with detail** (`detailWhenYes`): «¿Paciente requirió referencia?» → «Especifique». Stored as
+  `true | false | { "value": true, "detail": "…" }`. This is the only conditional display in v1; general
+  «mostrar si…» rules stay v2.
+- **Quick picks** on numbers: chips that fill the number, so a bucketed paper habit still stores a real
+  value.
+
+That is the whole v1 set: no grids, no repeated groups, no file fields (see §12).
 
 The definition is validated by a zod meta-schema: unique keys across the form, keys exist in
 `FormFieldKey` with the same type, option keys unique, limits within `CONSULTATION_LIMITS`, at most N
@@ -266,18 +293,47 @@ Route: `ROUTES.admin.forms` → `/administracion/formularios`, then one page per
 
 - **List**: «Consulta» and «Datos del paciente», each with current version, date, who published, and
   «Editar» (opens or resumes the single draft).
-- **Editor** (two columns ≥ tablet, stacked on phone): left = sections and fields as a list; right =
-  live preview using the exact vet renderer.
-  - «Agregar campo» → type picker with plain names and an icon each (Texto corto, Texto largo, Número,
-    Fecha, Sí/No, Una opción, Varias opciones).
-  - Field panel: Etiqueta, Ayuda, «Necesario para cerrar la consulta» / «Obligatorio» toggle,
-    type-specific settings (unidad, entero, opciones with add/rename/retire, «Permitir “Otro”»).
-  - Reorder with «Subir» / «Bajar» buttons and Alt+↑↓ (no drag-only interaction); move to section.
-  - «Retirar campo» (never "Eliminar"): ghost button + confirmation explaining that old records keep
-    the value. Not red (red is for clinical alerts).
-  - Type/unit change → «Reemplazar campo» flow (§5.3).
-  - Draft autosaves (debounced, optimistic version; conflict → «Otra persona editó este borrador»
-    with reload).
+Target user: a clinic coordinator who has built Google Forms, not a developer. The bar is
+**Google-Forms-level simplicity**. They already know that model (the clinic's current expediente *is* a
+Google Form), so the builder copies its interaction model on purpose and adds only what records need
+(versions, retiring instead of deleting).
+
+- **Editor = the form itself.** One column of **question cards**, the same layout as Google Forms. It
+  looks like the vet's form, so there's no separate mental model. «Vista previa» toggles to the exact vet
+  renderer, with a phone/tablet width switch. Core fields appear as **locked grey cards** («Campo del
+  sistema») in their place, so admins see the whole form. They can't edit or move them.
+- **Card, collapsed**: drag handle, label, type icon + name, «Obligatorio» chip if required.
+- **Card, selected** (one click), editing happens inline in the card:
+  - label input (focus lands here) and «Ayuda (opcional)»;
+  - **type dropdown** with an icon per type: Respuesta corta · Párrafo · Número · Fecha · Sí/No ·
+    Opción única · Casillas (varias). These are the Google Forms names the clinic knows, plus Número;
+  - type-specific settings appear inline: for choices, an option list that works like Google Forms
+    (Enter adds the next option, **pasting several lines creates one option each**, «Agregar “Otro”»,
+    «Marcar como “ninguna” (excluye las demás)» on an option). For a number: unidad, decimales sí/no,
+    accesos rápidos. For Sí/No: «Pedir detalle si la respuesta es Sí»;
+  - footer like Google Forms: **«Duplicar»**, **«Retirar»** (trash-can icon, ghost button, explicit
+    label), and the **«Obligatorio» toggle**. For Consulta the toggle reads «Necesario para cerrar la
+    consulta».
+- **Floating toolbar** next to the selected card: «+ Agregar pregunta» (inserts below the selected
+  card, defaults to Opción única with the label focused), «Agregar sección», «Duplicar».
+- **Reorder by drag** (handle on cards and sections), with keyboard and accessibility alternatives:
+  «Subir» / «Bajar» in the card menu, Alt+↑/↓, and «Mover a sección…». Drag is never the only way (WCAG
+  2.5.7).
+- **Sections**: a title card + description, collapsible. They can be dragged, duplicated, or retired
+  together with their fields (with confirmation).
+- **Retire, not delete.** The confirmation says it plainly: «Las consultas anteriores conservan esta
+  respuesta. El campo deja de aparecer en las nuevas.» A «Campos retirados» drawer lists them with
+  «Restaurar» (the same key comes back; no data is lost). Changing a question's type after it has been
+  published opens the «Reemplazar campo» flow (§5.3) with a one-line explanation. Before the first
+  publish, the type changes freely.
+- **Undo**: «Deshacer» (Ctrl+Z) for the last action, plus a snackbar after retire/duplicate/move.
+- **Autosave**: «Guardado» / «Guardando…» indicator like Google Docs. A conflict shows «Otra persona
+  editó este borrador» with «Recargar».
+- **Guard rails**, shown inline and not as errors on publish: duplicate label in a section → warning;
+  a choice with fewer than 2 options → «Agrega al menos dos opciones»; more than about 10 required
+  fields → a nudge that mandatory fields get junk answers.
+- **Start from what exists**: the seeded v1 forms mirror the clinic's real Google Form (see
+  `field-inventory.md`), so admins edit, not author.
 - **Publicar**: a review sheet built from `changeSummary` («3 campos nuevos, 1 retirado, “Mucosas” ahora es
   necesario para cerrar») + «¿Cuántas consultas abiertas se verán afectadas?» count, then confirm.
 - Design system: semantic tokens only, focus ring untouched, status always icon + text.
@@ -288,7 +344,10 @@ Route: `ROUTES.admin.forms` → `/administracion/formularios`, then one page per
   configurable sections, each a collapsible group with «x de y registrados».
 - Few taps: `select` = segmented chips (one tap, tap again clears), `multiselect` = toggle chips,
   `boolean` = Sí · No segmented, `number` = numeric keypad with the unit suffix (same as `VitalSignField`),
-  `date` = native date input with «Hoy» shortcut.
+  `date` = native date input with «Hoy» shortcut. Long option lists (Exámenes referidos, 13 options)
+  render as chips with a filter box. An exclusive option («No se realizó») clears the others on tap;
+  Sí/No with detail reveals «Especifique» inline; number quick picks (T.LL.C 1 · 2 · ≥ 3) are chips
+  beside the input.
 - Required-to-close fields carry a «Necesario para cerrar» tag (text, not just color); the close dialog
   lists missing ones and jumps to the first.
 - No lost state: values live in the same client form model keyed by field key; the existing draft save +
@@ -329,11 +388,18 @@ Stack on `feat/clinical-test-isolation-v2` until #12–#15 merge into develop, t
 | F5 | Builder UI (`/administracion/formularios`), publish review | F2 (parallel with F3/F4) |
 | F6 (later) | Reporting view `consultation_field_values` + CSV export; v2 types | F3 |
 
-## 12. Later (v2+)
+## 12. Later (v1.1 / v2+)
 
-`checklist` type (to make physical-exam systems configurable), conditional visibility («mostrar si
-Motivo = Prequirúrgica»), per-species forms, photos/attachments, repeating groups for vaccination and
-deparasitation as real tables with reminders, out-of-range alerts on core vitals.
+- **v1.1 `photo` field** («Agregar fotografías», the only real-form field v1 can't hold): attachments
+  table + object storage, thumbnails, EXIF stripped, redacted in audit. Needs a storage decision (Q9).
+- **v2**: `checklist` type (configurable physical-exam systems); general conditional visibility
+  («mostrar si Motivo = Prequirúrgica»); per-species and per-visit-type forms (the infographics name four
+  visit types: consulta, plan profiláctico, seguimiento, cirugía); out-of-range alerts on core vitals.
+- **Separate modules, not builder fields** (the infographics' visit flow): vaccination and deworming
+  history as real tables printed as the «cartilla de vacunación»; orders for exams/procedures with
+  internal vs. referred lab and results later; medications applied vs. home prescription («receta»);
+  payment status from colecturía; the student team on a visit; surgery as linked visits
+  (prequirúrgica → muestras → lectura de resultados → procedimiento).
 
 ## 13. Risks
 
@@ -359,9 +425,20 @@ deparasitation as real tables with reminders, out-of-range alerts on core vitals
    (`ROUTES.patientRecord(..., { visitId })`) open/create the consultation draft? Today they're disconnected.
 3. Alergias as a core patient field with an always-visible alert banner (recommended), or configurable?
 4. Who manages forms: admins only (`forms:manage`), or also a "docente/coordinador" role later?
-5. Temperamento: free text or a select? Exact option lists for mucosas, deshidratación (buckets overlap
-   at 11), condición corporal (1–5 or 1–9) — confirm with the clinic.
+3b. Add `REPTILE` to `PatientSpecies`? The real form lists Reptil; today it goes to OTHER + detail.
+5. Condición corporal: which scale (1–5 or 1–9)? It's on the paper vitals line but not in the Google Form
+   and the material gives no scale, so it isn't seeded. % de Deshidratación is seeded as written
+   (< 5 · 5 - 6 · 7 - 8 · 9 - 11 · 11 - 15): should the clinic fix the overlap at 11 and add «> 15»?
 6. Should old closed consultations show the label they were captured with (proposed) or today's label?
 7. Is one form per scope enough for v1, or do they need per-species / per-service forms (prequirúrgica)
    soon?
 8. Required on Datos del paciente: block saving that section (proposed), or only warn?
+9. Photos (v1.1): where do files live (local disk on the clinic server, S3-compatible bucket)? Any size or
+   retention rule?
+10. Should «Motivo de visita» (`QueueEntry.reasons`) be editable from the consultation, or only at
+    arrival?
+
+Answered by the round-2 material (no longer open): mucous-membrane options (Rosadas · Rosadas pálidas ·
+Ictéricas · Cianóticas, as in the real form); temperament → «Comportamiento / manejo» multiselect from the
+clinic's behaviour collars + «Requiere bozal»; the species list (Canino · Felino · Ave · Conejo · Reptil ·
+Otro); the seeded Consulta form = the real Google Form (`field-inventory.md`).
