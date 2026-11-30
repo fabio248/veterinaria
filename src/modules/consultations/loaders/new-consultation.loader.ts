@@ -4,9 +4,11 @@ import type { SessionUser } from "@/lib/auth/types";
 import { describeUnexpectedError } from "../actions/action-result";
 import { ConsultationPatientNotFoundError, ConsultationValidationError } from "../errors";
 import { getPatientClinicalHeader, type PatientClinicalHeader } from "../service/patient-header.service";
+import { FormScope } from "@/generated/prisma/enums";
+import { loadCurrentForm, type RenderedFormData } from "@/modules/forms/service/form-render";
 
 export type NewConsultationLoadResult =
-  | { kind: "ok"; patient: PatientClinicalHeader }
+  | { kind: "ok"; patient: PatientClinicalHeader; /** Dynamic expediente; null when it couldn't be loaded. */ form?: RenderedFormData | null }
   /** The patient exists but is deactivated: no usable form. */
   | { kind: "inactive"; patient: PatientClinicalHeader }
   | { kind: "forbidden" }
@@ -22,7 +24,8 @@ export type NewConsultationLoadResult =
 export async function loadNewConsultation(user: SessionUser, patientId: string): Promise<NewConsultationLoadResult> {
   try {
     const patient = await getPatientClinicalHeader(user, patientId);
-    return patient.active ? { kind: "ok", patient } : { kind: "inactive", patient };
+    if (!patient.active) return { kind: "inactive", patient };
+    return { kind: "ok", patient, form: await loadCurrentForm(FormScope.CONSULTATION) };
   } catch (error) {
     if (error instanceof ForbiddenError) return { kind: "forbidden" };
     if (error instanceof ConsultationPatientNotFoundError || error instanceof ConsultationValidationError) {

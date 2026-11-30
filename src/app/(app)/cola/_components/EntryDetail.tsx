@@ -283,7 +283,7 @@ export function EntryDetail({
         {entry.status === QueueStatus.IN_CONSULTATION ? (
           <>
             <Link
-              href={ROUTES.patientRecord(entry.patient.id, { visitId: entry.visitId ?? undefined })}
+              href={entry.visitId ? ROUTES.clinical.forVisit(entry.visitId) : ROUTES.patientRecord(entry.patient.id)}
               className={`${styles['entry-detail__button']} ${styles['entry-detail__button--primary']}`}
             >
               {copy.continue}

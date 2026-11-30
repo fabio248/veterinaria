@@ -38,7 +38,7 @@ export const consultationDetailSelect = {
   fieldValues: true,
   formVersionId: true,
   visitId: true,
-  visit: { select: { id: true, status: true, queueEntry: { select: { id: true, reasons: true, isEmergency: true, turnNumber: true } } } },
+  visit: { select: { id: true, status: true, queueEntry: { select: { id: true, reasons: true, isEmergency: true, turnNumber: true, status: true } } } },
   veterinarian: { select: veterinarianSelect },
 } satisfies Prisma.ConsultationSelect;
 

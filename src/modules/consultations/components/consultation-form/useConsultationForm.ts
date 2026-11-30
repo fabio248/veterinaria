@@ -17,12 +17,17 @@ import {
   formChanges,
   type ConsultationFormBaseline,
   type ConsultationFormValues,
+  type RenderedForm,
 } from "../../ui/form-model";
+import type { UiValue } from "@/modules/forms/definition/ui-values";
 import { SAVING_STATUS, statusFromResult, type SaveKind } from "../../ui/form-status";
 
+/** Dynamic expediente: the published form rendered below the core fields, if any. */
+type FormContext = { form?: RenderedForm | null };
+
 export type UseConsultationFormOptions =
-  | { mode: "create"; patientId: string }
-  | { mode: "edit"; detail: ConsultationDetail };
+  | ({ mode: "create"; patientId: string; /** The queue visit («Iniciar atención»). */ visitId?: string } & FormContext)
+  | ({ mode: "edit"; detail: ConsultationDetail } & FormContext);
 
 /** What a save submitted: the payload and the values it was built from. */
 export type PreparedSave = { kind: SaveKind; input: Record<string, unknown>; snapshot: ConsultationFormValues };
@@ -43,7 +48,8 @@ export type PreparedSave = { kind: SaveKind; input: Record<string, unknown>; sna
  *   explicit user choice (e.g. "Cargar versión actual").
  */
 export function useConsultationForm(options: UseConsultationFormOptions) {
-  const initialBaseline = options.mode === "edit" ? baselineFromDetail(options.detail) : emptyBaseline();
+  const renderedForm = options.form ?? null;
+  const initialBaseline = options.mode === "edit" ? baselineFromDetail(options.detail, renderedForm) : emptyBaseline(renderedForm);
   const [baseline, setBaseline] = useState<ConsultationFormBaseline>(initialBaseline);
   const [values, setValues] = useState<ConsultationFormValues>(initialBaseline.values);
   const [version, setVersion] = useState(options.mode === "edit" ? options.detail.version : 0);
@@ -91,6 +97,14 @@ export function useConsultationForm(options: UseConsultationFormOptions) {
     [readOnly],
   );
 
+  /** A configurable field (dynamic expediente); undefined = sin registrar. */
+  const setCustom = useCallback(
+    (key: string, value: UiValue | undefined) => {
+      if (!readOnly) setValues((current) => ({ ...current, custom: { ...current.custom, [key]: value } }));
+    },
+    [readOnly],
+  );
+
   /**
    * The payload for an action, or null when nothing can be submitted (closed,
    * an unsaved conflict, a save with no changes, or close before the draft exists).
@@ -99,7 +113,11 @@ export function useConsultationForm(options: UseConsultationFormOptions) {
     if (readOnly || conflictVersion !== null) return null;
     if (kind === "create") {
       if (options.mode !== "create" || consultationId) return null;
-      return { kind, input: buildCreateInput(patientId, values), snapshot: values };
+      return {
+        kind,
+        input: buildCreateInput(patientId, values, { visitId: options.visitId, form: renderedForm }),
+        snapshot: values,
+      };
     }
     if (!consultationId) return null;
     if (kind === "update") {
@@ -138,7 +156,7 @@ export function useConsultationForm(options: UseConsultationFormOptions) {
 
   /** Replaces the form with a fresh server copy, discarding unsaved changes. Explicit user action only. */
   function loadDetail(detail: ConsultationDetail) {
-    const next = baselineFromDetail(detail);
+    const next = baselineFromDetail(detail, renderedForm);
     setBaseline(next);
     setValues(next.values);
     setVersion(detail.version);
@@ -166,6 +184,9 @@ export function useConsultationForm(options: UseConsultationFormOptions) {
     setVital,
     setExamStatus,
     setExamNotes,
+    setCustom,
+    /** The configurable form rendered with the core fields (null = none). */
+    renderedForm,
     prepare,
     markSaving,
     showStatus,

@@ -6,6 +6,8 @@ import { ConsultationNotFoundError, ConsultationValidationError, isConsultationE
 import { getConsultationById } from "../service/consultation.service";
 import { getPatientClinicalHeader, type PatientClinicalHeader } from "../service/patient-header.service";
 import type { ConsultationDetail } from "../types";
+import { FormScope } from "@/generated/prisma/enums";
+import { loadCurrentForm, loadRecordFields, type RecordFieldsData, type RenderedFormData } from "@/modules/forms/service/form-render";
 
 export type EditLoadResult =
   | {
@@ -14,6 +16,9 @@ export type EditLoadResult =
       consultation: ConsultationDetail;
       /** Null when the header can't be shown; the form still renders. Inactive patients' drafts stay editable. */
       patient: PatientClinicalHeader | null;
+      /** Dynamic expediente: the current form (the draft moves to it on save) and its stored values. */
+      form?: RenderedFormData | null;
+      fields?: RecordFieldsData;
     }
   /** Read-only: the page sends the user to the detail instead of a form. */
   | { kind: "closed"; consultationId: string }
@@ -48,5 +53,7 @@ export async function loadConsultationEdit(user: SessionUser, consultationId: st
       console.error("[consultations] unexpected error loading patient header", describeUnexpectedError(error));
     }
   }
-  return { kind: "ok", consultation, patient };
+  const form = await loadCurrentForm(FormScope.CONSULTATION);
+  const fields = await loadRecordFields(FormScope.CONSULTATION, consultation.fieldValues, consultation.formVersionId, form?.definition);
+  return { kind: "ok", consultation, patient, form, fields };
 }

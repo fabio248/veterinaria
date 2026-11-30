@@ -5,6 +5,8 @@ import clinical from "../clinical/clinical.module.scss";
 import { PageMessage } from "../clinical/PageMessage";
 import { PatientClinicalHeaderCard } from "../clinical/PatientClinicalHeaderCard";
 import { NewConsultationForm } from "./NewConsultationForm";
+import type { VisitInfo } from "../../loaders/visit-consultation.loader";
+import { VisitPanel } from "../visit/VisitPanel";
 
 function Heading() {
   return (
@@ -21,16 +23,19 @@ function Heading() {
  * rendered by the form itself so it can ask before discarding unsaved data;
  * the heading and patient card stay server-rendered (passed as `intro`).
  */
-export function NewConsultationView({ result, patientId }: { result: NewConsultationLoadResult; patientId: string }) {
+export function NewConsultationView({ result, patientId, visit }: { result: NewConsultationLoadResult; patientId: string; visit?: VisitInfo }) {
   if (result.kind === "ok") {
     return (
       <main className={clinical.page}>
         <NewConsultationForm
           patientId={result.patient.id}
+          form={result.form}
+          visitId={visit?.id}
           intro={
             <>
               <Heading />
               <PatientClinicalHeaderCard patient={result.patient} />
+              {visit && <VisitPanel visitId={visit.id} entry={visit.entry} />}
             </>
           }
         />

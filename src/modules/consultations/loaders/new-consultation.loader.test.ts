@@ -7,6 +7,16 @@ vi.mock("@/lib/auth/session", () => ({ getCurrentUser: async () => null }));
 
 const header = vi.hoisted(() => ({ getPatientClinicalHeader: vi.fn() }));
 vi.mock("../service/patient-header.service", () => ({ getPatientClinicalHeader: header.getPatientClinicalHeader }));
+// Dynamic expediente: the current form and the record's configurable fields.
+const forms = vi.hoisted(() => ({
+  form: { versionId: "0d4f2a6e-7b1c-4c8e-9a3d-5e6f7a8b9c0d", definition: { schemaVersion: 1, sections: [] } },
+  fields: { values: {}, definition: null, retired: new Map() },
+}));
+vi.mock("@/modules/forms/service/form-render", () => ({
+  loadCurrentForm: vi.fn(async () => forms.form),
+  loadRecordFields: vi.fn(async () => forms.fields),
+}));
+
 
 const { ForbiddenError } = await import("@/lib/auth/authorize");
 const errors = await import("../errors");
@@ -25,7 +35,7 @@ beforeEach(() => {
 
 describe("loadNewConsultation", () => {
   it("loads only the patient header, with the session user", async () => {
-    await expect(loadNewConsultation(user, PATIENT)).resolves.toEqual({ kind: "ok", patient });
+    await expect(loadNewConsultation(user, PATIENT)).resolves.toEqual({ kind: "ok", patient, form: forms.form });
     expect(header.getPatientClinicalHeader).toHaveBeenCalledWith(user, PATIENT);
   });
 

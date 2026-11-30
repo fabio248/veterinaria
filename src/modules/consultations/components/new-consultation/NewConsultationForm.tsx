@@ -11,6 +11,7 @@ import { ConsultationForm } from "../consultation-form/ConsultationForm";
 import { useConsultationForm } from "../consultation-form/useConsultationForm";
 import { useUnsavedChangesWarning } from "../consultation-form/useUnsavedChangesWarning";
 import styles from "./new-consultation.module.scss";
+import type { RenderedForm } from "../../ui/form-model";
 
 /**
  * idle       -> can submit
@@ -59,6 +60,10 @@ export type NewConsultationFormProps = {
   patientId: string;
   /** Heading and patient card, rendered by the server between the back link and the form. */
   intro?: ReactNode;
+  /** Dynamic expediente: the current «Consulta» form. */
+  form?: RenderedForm | null;
+  /** The queue visit («Iniciar atención»): the draft belongs to it and opens for editing once created. */
+  visitId?: string;
 };
 
 /**
@@ -74,9 +79,9 @@ export type NewConsultationFormProps = {
  * reload / close are covered by beforeunload (useUnsavedChangesWarning). The
  * browser's Back button is not intercepted.
  */
-export function NewConsultationForm({ patientId, intro }: NewConsultationFormProps) {
+export function NewConsultationForm({ patientId, intro, form: renderedForm = null, visitId }: NewConsultationFormProps) {
   const router = useRouter();
-  const form = useConsultationForm({ mode: "create", patientId });
+  const form = useConsultationForm({ mode: "create", patientId, visitId, form: renderedForm });
   const [phase, setPhase] = useState<Phase>("idle");
   const inFlight = useRef(false);
 
@@ -112,7 +117,8 @@ export function NewConsultationForm({ patientId, intro }: NewConsultationFormPro
       // Confirmed (also when viewRefreshed is false). The guard stays closed for good.
       setPhase("created");
       try {
-        router.push(ROUTES.clinical.detail(result.data.id));
+        // From a visit the vet keeps working on the draft; otherwise show what was saved.
+        router.push(visitId ? ROUTES.clinical.edit(result.data.id) : ROUTES.clinical.detail(result.data.id));
       } catch {
         // Navigation failed: the draft exists; the success message offers the link.
       }

@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { DynamicFields } from "@/modules/forms/components/DynamicFields";
 import { FormStatus } from "../form/FormStatus";
 import styles from "./consultation-form.module.scss";
 import { PhysicalExamSection } from "./PhysicalExamSection";
@@ -27,6 +28,8 @@ export type ConsultationFormProps = {
   actions?: ReactNode;
   /** Extra content inside the status message, e.g. "Cargar versión actual" on a conflict. */
   statusActions?: ReactNode;
+  /** Read-only content after the fields, e.g. values of retired configurable fields. */
+  afterFields?: ReactNode;
 };
 
 /**
@@ -45,6 +48,7 @@ export function ConsultationForm({
   onSubmit,
   actions,
   statusActions,
+  afterFields,
 }: ConsultationFormProps) {
   const disabled = form.readOnly || busy || disabledByScreen;
   return (
@@ -77,6 +81,18 @@ export function ConsultationForm({
           onStatusChange={form.setExamStatus}
           onNotesChange={form.setExamNotes}
         />
+        {form.renderedForm && (
+          <DynamicFields
+            definition={form.renderedForm.definition}
+            values={form.values.custom ?? {}}
+            onChange={form.setCustom}
+            errors={form.fieldErrors}
+            idPrefix={`${idPrefix}-campo`}
+            requiredLabel="Necesario para cerrar"
+            disabled={disabled}
+          />
+        )}
+        {afterFields}
       </fieldset>
       <div className={styles.footer}>
         {/* The only live region of the form: one announcement per save. */}

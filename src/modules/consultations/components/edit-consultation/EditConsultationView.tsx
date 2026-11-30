@@ -9,6 +9,9 @@ import { PageMessage } from "../clinical/PageMessage";
 import { PatientClinicalHeaderCard } from "../clinical/PatientClinicalHeaderCard";
 import detail from "../detail/detail.module.scss";
 import { EditConsultationForm } from "./EditConsultationForm";
+import { DynamicFieldsView } from "@/modules/forms/components/DynamicFieldsView";
+import { VisitPanel } from "../visit/VisitPanel";
+import { retiredKeys } from "@/modules/forms/definition/values";
 
 function ConsultationFacts({ consultation }: { consultation: ConsultationDetail }) {
   return (
@@ -34,11 +37,19 @@ function ConsultationFacts({ consultation }: { consultation: ConsultationDetail 
  */
 export function EditConsultationView({ result }: { result: Exclude<EditLoadResult, { kind: "closed" }> }) {
   if (result.kind === "ok") {
-    const { consultation, patient } = result;
+    const { consultation, patient, form, fields } = result;
+    // Values of fields retired from the current form: kept, shown read-only, never sent.
+    const retired = form && fields ? retiredKeys(form.definition, fields.values) : [];
     return (
       <main className={clinical.page}>
         <EditConsultationForm
           detail={consultation}
+          form={form}
+          afterFields={
+            retired.length > 0 && fields ? (
+              <DynamicFieldsView definition={form!.definition} values={Object.fromEntries(retired.map((key) => [key, fields.values[key]]))} retiredDefinitions={fields.retired} answeredOnly />
+            ) : null
+          }
           intro={
             <>
               <div className={clinical.heading}>
@@ -53,6 +64,7 @@ export function EditConsultationView({ result }: { result: Exclude<EditLoadResul
                 </p>
               )}
               <ConsultationFacts consultation={consultation} />
+              {consultation.visit && <VisitPanel visitId={consultation.visit.id} entry={consultation.visit.queueEntry} />}
             </>
           }
         />

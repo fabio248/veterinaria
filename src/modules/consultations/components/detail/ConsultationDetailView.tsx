@@ -10,6 +10,9 @@ import { ConsultationStatusBadge } from "../clinical/ConsultationStatusBadge";
 import { PageMessage } from "../clinical/PageMessage";
 import { PatientClinicalHeaderCard } from "../clinical/PatientClinicalHeaderCard";
 import styles from "./detail.module.scss";
+import { VISIT_REASON_LABEL } from "@/i18n/es/enums";
+import { DynamicFieldsView } from "@/modules/forms/components/DynamicFieldsView";
+import type { RecordFieldsData } from "@/modules/forms/service/form-render";
 
 const NOT_RECORDED = "Sin registrar";
 
@@ -52,11 +55,11 @@ export function ConsultationDetailView({ result }: { result: DetailLoadResult })
         </main>
       );
     case "ok":
-      return <DetailContent consultation={result.consultation} patient={result.patient} canEdit={result.canEdit} />;
+      return <DetailContent consultation={result.consultation} patient={result.patient} canEdit={result.canEdit} fields={result.fields} />;
   }
 }
 
-function DetailContent({ consultation, patient, canEdit }: Omit<Extract<DetailLoadResult, { kind: "ok" }>, "kind">) {
+function DetailContent({ consultation, patient, canEdit, fields }: Omit<Extract<DetailLoadResult, { kind: "ok" }>, "kind">) {
   const closed = consultation.status === "CLOSED";
   return (
     <main className={clinical.page}>
@@ -89,6 +92,17 @@ function DetailContent({ consultation, patient, canEdit }: Omit<Extract<DetailLo
         )}
         <dt>Veterinario responsable</dt>
         <dd>{consultation.veterinarian.name}</dd>
+        {consultation.visit && (
+          <>
+            <dt>Motivo de la visita</dt>
+            <dd>
+              Turno {consultation.visit.queueEntry.turnNumber}
+              {consultation.visit.queueEntry.reasons.length > 0
+                ? ` · ${consultation.visit.queueEntry.reasons.map((reason) => VISIT_REASON_LABEL[reason]).join(", ")}`
+                : ""}
+            </dd>
+          </>
+        )}
       </dl>
 
       <p className={clinical.notice}>
@@ -107,6 +121,8 @@ function DetailContent({ consultation, patient, canEdit }: Omit<Extract<DetailLo
       <SoapBlock consultation={consultation} />
       <VitalsBlock consultation={consultation} />
       <PhysicalExamBlock stored={consultation.physicalExam} />
+      {fields && <ConfigurableFieldsBlock fields={fields} />}
+      <LegacyExtraDataBlock stored={consultation.extraData} />
     </main>
   );
 }
@@ -181,6 +197,36 @@ function PhysicalExamBlock({ stored }: { stored: unknown }) {
           {NOT_RECORDED}: {unrecorded.join(", ")}.
         </p>
       )}
+    </section>
+  );
+}
+
+/** Configurable fields, with the labels and options of the form version they were captured with. */
+function ConfigurableFieldsBlock({ fields }: { fields: RecordFieldsData }) {
+  if (!fields.definition && Object.keys(fields.values).length === 0) return null;
+  return (
+    <section className={styles.section} aria-labelledby="detalle-formulario">
+      <h2 id="detalle-formulario">Otros datos de la consulta</h2>
+      <DynamicFieldsView definition={fields.definition} values={fields.values} retiredDefinitions={fields.retired} answeredOnly headingLevel={3} />
+      {fields.definition && Object.keys(fields.values).length === 0 && <p className={styles.empty}>{NOT_RECORDED}</p>}
+    </section>
+  );
+}
+
+/** `extraData` is deprecated (dynamic expediente); values written before are still shown, never dropped. */
+function LegacyExtraDataBlock({ stored }: { stored: unknown }) {
+  if (stored === null || typeof stored !== "object" || Array.isArray(stored) || Object.keys(stored).length === 0) return null;
+  return (
+    <section className={styles.section} aria-labelledby="detalle-legado">
+      <h2 id="detalle-legado">Datos clínicos adicionales (formato anterior)</h2>
+      <dl className={styles.blocks}>
+        {Object.entries(stored as Record<string, unknown>).map(([key, value]) => (
+          <div key={key}>
+            <dt>{key}</dt>
+            <dd>{typeof value === "string" ? value : JSON.stringify(value)}</dd>
+          </div>
+        ))}
+      </dl>
     </section>
   );
 }

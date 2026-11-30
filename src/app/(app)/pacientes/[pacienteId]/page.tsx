@@ -1,7 +1,15 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 
-import { requirePagePermission } from '@/lib/auth/authorize'
+import { can, requirePagePermission } from '@/lib/auth/authorize'
+import { FormScope } from '@/generated/prisma/enums'
+import { ROUTES } from '@/lib/routes'
+import { DynamicFieldsView } from '@/modules/forms/components/DynamicFieldsView'
+import { toUiValues } from '@/modules/forms/definition/ui-values'
+import { retiredKeys } from '@/modules/forms/definition/values'
+import { loadCurrentForm, loadRecordFields } from '@/modules/forms/service/form-render'
+import { PatientProfileForm } from '@/modules/patients/components/PatientProfileForm'
+import Link from 'next/link'
 import { SpeciesIcon } from '@/components/SpeciesIcon'
 import { QueueStatus } from '@/generated/prisma/enums'
 import { SPECIES_LABEL, VISIT_REASON_LABEL } from '@/i18n/es/enums'
@@ -28,12 +36,17 @@ function displayName(person: { firstNames: string; lastNames: string }) {
  * builds the clinical record: it shows who is being attended and lets the queue continue.
  */
 export default async function PatientRecordPage({ params, searchParams }: PageProps<'/pacientes/[pacienteId]'>) {
-  await requirePagePermission('patients:read')
+  const user = await requirePagePermission('patients:read')
   const [{ pacienteId }, { visita }] = await Promise.all([params, searchParams])
   const summary = await patientService.getRecordSummary(pacienteId, typeof visita === 'string' ? visita : null)
   if (!summary) notFound()
 
   const { patient, visit, isFirstVisit, openEntry } = summary
+  // «Datos del paciente» (dynamic expediente): edited with the current form; read with its own version otherwise.
+  const canEdit = can(user, 'patients:write')
+  const currentForm = await loadCurrentForm(FormScope.PATIENT)
+  const fields = await loadRecordFields(FormScope.PATIENT, patient.fieldValues, patient.formVersionId, canEdit ? currentForm?.definition : null)
+  const retired = currentForm && canEdit ? retiredKeys(currentForm.definition, fields.values) : []
   const entry = visit?.queueEntry ?? null
   const broughtBy = entry && entry.broughtById !== patient.ownerId ? displayName(entry.broughtBy) : null
 
@@ -76,7 +89,42 @@ export default async function PatientRecordPage({ params, searchParams }: PagePr
         </dd>
       </dl>
 
-      <section className={styles['paciente__placeholder']}>{copy.consultationPlaceholder}</section>
+      <section className={styles['paciente__datos']} aria-labelledby="datos-paciente-titulo">
+        <h2 id="datos-paciente-titulo" className={styles['paciente__section-title']}>
+          {copy.profileTitle}
+        </h2>
+        {canEdit && currentForm ? (
+          <PatientProfileForm
+            patientId={patient.id}
+            form={currentForm}
+            initialValues={toUiValues(currentForm.definition, fields.values)}
+            afterFields={
+              retired.length > 0 ? (
+                <DynamicFieldsView
+                  definition={currentForm.definition}
+                  values={Object.fromEntries(retired.map((key) => [key, fields.values[key]]))}
+                  retiredDefinitions={fields.retired}
+                  answeredOnly
+                  headingLevel={3}
+                />
+              ) : null
+            }
+          />
+        ) : (
+          <DynamicFieldsView definition={fields.definition} values={fields.values} retiredDefinitions={fields.retired} headingLevel={3} />
+        )}
+      </section>
+
+      <nav className={styles['paciente__links']} aria-label={copy.linksLabel}>
+        {visit && entry?.status === QueueStatus.IN_CONSULTATION ? (
+          <Link href={ROUTES.clinical.forVisit(visit.id)} className={styles['paciente__link']}>
+            {copy.openConsultation}
+          </Link>
+        ) : null}
+        <Link href={ROUTES.clinical.history(patient.id)} className={styles['paciente__link']}>
+          {copy.clinicalHistory}
+        </Link>
+      </nav>
 
       <RecordActions
         entryId={entry?.id ?? null}

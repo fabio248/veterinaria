@@ -1,5 +1,6 @@
 "use client";
 
+import type { RenderedForm } from "../../ui/form-model";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -121,6 +122,10 @@ export type EditConsultationFormProps = {
   detail: ConsultationDetail;
   /** Heading, patient card and consultation facts, rendered by the server between the back link and the form. */
   intro?: ReactNode;
+  /** Dynamic expediente: the current «Consulta» form (a draft moves to it on its next save). */
+  form?: RenderedForm | null;
+  /** Read-only values of retired configurable fields, rendered after the fields. */
+  afterFields?: ReactNode;
 };
 
 /**
@@ -139,9 +144,9 @@ export type EditConsultationFormProps = {
  * close is irreversible. An uncertain close blocks every write until the user
  * checks the current state.
  */
-export function EditConsultationForm({ detail, intro }: EditConsultationFormProps) {
+export function EditConsultationForm({ detail, intro, form: renderedForm = null, afterFields }: EditConsultationFormProps) {
   const router = useRouter();
-  const form = useConsultationForm({ mode: "edit", detail });
+  const form = useConsultationForm({ mode: "edit", detail, form: renderedForm });
   const [phase, setPhase] = useState<Phase>("idle");
   const [confirmingClose, setConfirmingClose] = useState(false);
   const inFlight = useRef(false);
@@ -408,6 +413,7 @@ export function EditConsultationForm({ detail, intro }: EditConsultationFormProp
       </Link>
       {intro}
       <ConsultationForm
+        afterFields={afterFields}
         form={form}
         idPrefix="editar-consulta"
         busy={inProgress}
