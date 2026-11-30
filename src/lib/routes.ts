@@ -21,6 +21,9 @@ export const ROUTES = {
     newUser: '/administracion/usuarios/nuevo',
     user: (id: string) => `/administracion/usuarios/${id}`,
     auditLog: '/administracion/bitacora',
+    /** Form builder of the dynamic expediente. */
+    forms: '/administracion/formularios',
+    form: (scope: 'consulta' | 'paciente') => `/administracion/formularios/${scope}`,
   },
   /**
    * Clinical screens (consultations module). Everything lives under
@@ -34,6 +37,8 @@ export const ROUTES = {
     newDraft: (patientId: string) => `/consultas/paciente/${encodeURIComponent(patientId)}/nueva`,
     detail: (consultationId: string) => `/consultas/${encodeURIComponent(consultationId)}`,
     edit: (consultationId: string) => `/consultas/${encodeURIComponent(consultationId)}/editar`,
+    /** «Iniciar atención» lands here: the visit's consultation, or a new one for that visit. */
+    forVisit: (visitId: string) => `/consultas/visita/${encodeURIComponent(visitId)}`,
   },
   api: {
     auth: '/api/auth',
