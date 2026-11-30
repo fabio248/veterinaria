@@ -13,6 +13,7 @@ export default async function AppLayout({ children }: LayoutProps<'/'>) {
   const adminLinks = [
     can(user, 'users:read') ? { href: ROUTES.admin.users, label: shellCopy.admin.users } : null,
     can(user, 'audit:read') ? { href: ROUTES.admin.auditLog, label: shellCopy.admin.auditLog } : null,
+    can(user, 'forms:manage') ? { href: ROUTES.admin.forms, label: shellCopy.admin.forms } : null,
   ].filter((link) => link !== null)
 
   return (

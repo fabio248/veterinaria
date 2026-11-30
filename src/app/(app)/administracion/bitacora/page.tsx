@@ -8,7 +8,8 @@ import { can, requirePagePermission } from "@/lib/auth/authorize";
 import { ROUTES } from "@/lib/routes";
 import { AuditFilters } from "./AuditFilters";
 import styles from "./bitacora.module.scss";
-import { ChangesDetail } from "./ChangesDetail";
+import { ChangesDetail, type FormLabels } from "./ChangesDetail";
+import { getFieldLabelIndex, getFormVersionNames } from "@/modules/forms/service/form.service";
 
 export const metadata: Metadata = { title: "Bitácora · Veterinaria" };
 
@@ -40,12 +41,19 @@ function pageHref(filters: AuditLogFilters, cursor?: string): string {
 export default async function AuditLogPage({ searchParams }: PageProps<"/administracion/bitacora">) {
   const user = await requirePagePermission("audit:read");
   const filters = parseAuditLogFilters(await searchParams);
-  const [page, actors, entityTypes, roleNames] = await Promise.all([
+  const [page, actors, entityTypes, roleNames, fieldIndex, versions] = await Promise.all([
     listAuditLog(filters),
     listAuditActors(),
     listAuditEntityTypes(),
     roleNamesById(),
+    getFieldLabelIndex(),
+    getFormVersionNames(),
   ]);
+  // Configurable fields and form versions read as words, not keys and ids.
+  const forms: FormLabels = {
+    fields: fieldIndex,
+    versions,
+  };
   const canManageUsers = can(user, "users:manage");
 
   return (
@@ -92,7 +100,7 @@ export default async function AuditLogPage({ searchParams }: PageProps<"/adminis
                     <td>
                       <details>
                         <summary>Ver cambios</summary>
-                        <ChangesDetail changes={entry.changes as AuditChanges} roleNames={roleNames} />
+                        <ChangesDetail changes={entry.changes as AuditChanges} roleNames={roleNames} entityType={entry.entityType} forms={forms} />
                         {entry.ip && <p className={styles.muted}>IP: {entry.ip}</p>}
                       </details>
                     </td>

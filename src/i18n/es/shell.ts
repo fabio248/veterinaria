@@ -14,6 +14,7 @@ export const shellCopy = {
   admin: {
     users: 'Usuarios',
     auditLog: 'Bitácora',
+    forms: 'Formularios',
   },
   logout: 'Cerrar sesión',
 } as const

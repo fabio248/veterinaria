@@ -295,3 +295,9 @@ export async function resolvePublishedVersion(tx: AuditTx, scope: FormScope, id:
   const latest = await formRepository.findLatestPublished(scope, tx);
   return latest ? toView(latest) : null;
 }
+
+/** id → { number, form name } of every form version (bitácora: «Consulta», versión 2). */
+export const getFormVersionNames = cache(async (): Promise<Map<string, { number: number; name: string }>> => {
+  const rows = await formRepository.listVersionNames();
+  return new Map(rows.map((row) => [row.id, { number: row.number, name: row.form.name }]));
+});

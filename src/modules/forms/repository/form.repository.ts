@@ -76,6 +76,10 @@ export const formRepository = {
     });
   },
 
+  listVersionNames(client: Client = prisma) {
+    return client.formVersion.findMany({ select: { id: true, number: true, form: { select: { name: true } } } });
+  },
+
   async nextNumber(tx: AuditTx, formId: string): Promise<number> {
     const result = await tx.formVersion.aggregate({ where: { formId }, _max: { number: true } });
     return (result._max.number ?? 0) + 1;

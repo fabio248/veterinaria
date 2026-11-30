@@ -23,7 +23,7 @@ export const ROUTES = {
     auditLog: '/administracion/bitacora',
     /** Form builder of the dynamic expediente. */
     forms: '/administracion/formularios',
-    form: (scope: 'consulta' | 'paciente') => `/administracion/formularios/${scope}`,
+    form: (slug: string) => `/administracion/formularios/${encodeURIComponent(slug)}`,
   },
   /**
    * Clinical screens (consultations module). Everything lives under
