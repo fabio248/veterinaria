@@ -14,7 +14,6 @@ const SECOND_FIELD = `Nota de manejo ${RUN}`
 const RENAMED_FIELD = `Pulso femoral (renombrada) ${RUN}`
 
 test.describe.configure({ mode: 'serial' })
-// eslint-disable-next-line no-empty-pattern -- no fixtures needed, only testInfo
 test.beforeEach(({}, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'Publishes forms: runs once, in the desktop project')
 })
