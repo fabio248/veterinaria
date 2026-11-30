@@ -43,6 +43,9 @@ next-env.d.ts
 
 /src/generated/prisma
 
+# vitest (JSON reporter output)
+/.vitest/
+
 # playwright
 /test-results/
 /playwright-report/
