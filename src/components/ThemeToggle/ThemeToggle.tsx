@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { useTheme } from "next-themes";
-import styles from "./ThemeToggle.module.scss";
+import { SegmentedControl } from "@/components/ui";
 
 const OPTIONS = [
   { value: "light", label: "Claro" },
@@ -10,34 +10,19 @@ const OPTIONS = [
   { value: "system", label: "Sistema" },
 ] as const;
 
+type ThemeValue = (typeof OPTIONS)[number]["value"];
+
 const subscribe = () => () => {};
 
 export function ThemeToggle() {
   const { theme, setTheme } = useTheme();
+  // The stored theme is only known on the client: nothing is pressed until hydration.
   const mounted = useSyncExternalStore(
     subscribe,
     () => true,
     () => false,
   );
+  const value = mounted && OPTIONS.some((option) => option.value === theme) ? (theme as ThemeValue) : null;
 
-  return (
-    <div role="group" aria-label="Tema de color" className={styles.group}>
-      {OPTIONS.map(({ value, label }) => {
-        const active = mounted && theme === value;
-        return (
-          <button
-            key={value}
-            type="button"
-            aria-label={`Tema ${label.toLowerCase()}`}
-            aria-pressed={active}
-            className={styles.button}
-            data-active={active}
-            onClick={() => setTheme(value)}
-          >
-            {label}
-          </button>
-        );
-      })}
-    </div>
-  );
+  return <SegmentedControl label="Tema de color" appearance="segmented" options={OPTIONS} value={value} onChange={setTheme} />;
 }

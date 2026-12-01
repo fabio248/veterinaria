@@ -1,0 +1,175 @@
+@use '../../../styles/variables' as *;
+@use '../../../styles/mixins' as *;
+
+// Focus is the global :focus-visible ring; only `--raised` re-adds the inner ring
+// because its own box-shadow replaces it (design system: Focus ring).
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 20px;
+  font: inherit;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  border: 1.5px solid transparent;
+  border-radius: $radius;
+  -webkit-tap-highlight-color: transparent;
+
+  &:disabled,
+  &[aria-disabled='true'] {
+    cursor: not-allowed;
+  }
+
+  &[aria-busy='true'] {
+    cursor: progress;
+  }
+}
+
+// Sizes
+.button--sm {
+  min-height: $touch-target;
+  padding: 0 14px;
+
+  @include fine-pointer {
+    min-height: $touch-target-fine;
+  }
+}
+
+.button--md {
+  min-height: $touch-target;
+}
+
+.button--lg {
+  min-height: $touch-target-primary;
+  padding: 0 24px;
+  font-size: 17px;
+}
+
+.button--full {
+  width: 100%;
+}
+
+// Variants
+.button--primary {
+  color: var(--content-on-action);
+  background: var(--action-primary);
+  border-color: var(--action-primary);
+
+  &:active:not(:disabled) {
+    background: var(--action-primary-active);
+    border-color: var(--action-primary-active);
+  }
+
+  &:disabled {
+    color: var(--content-disabled);
+    background: var(--surface-subtle);
+    border-color: var(--border-subtle);
+  }
+
+  &[aria-busy='true'] {
+    color: var(--content-on-action);
+    background: var(--action-primary);
+    border-color: var(--action-primary);
+    opacity: 0.7;
+  }
+}
+
+.button--accent {
+  color: var(--content-on-action-secondary);
+  background: var(--action-secondary);
+  border-color: var(--action-secondary);
+
+  &:disabled {
+    color: var(--content-disabled);
+    background: var(--surface-subtle);
+    border-color: var(--border-subtle);
+  }
+}
+
+.button--secondary {
+  color: var(--content-primary);
+  background: var(--surface-card);
+  border-color: var(--border-input);
+
+  &:active:not(:disabled) {
+    background: var(--surface-subtle);
+  }
+}
+
+.button--ghost {
+  color: var(--content-primary);
+  background: transparent;
+  border-color: var(--border-default);
+
+  &:active:not(:disabled) {
+    background: var(--surface-subtle);
+  }
+}
+
+.button--secondary,
+.button--ghost {
+  &:disabled {
+    color: var(--content-disabled);
+    border-color: var(--border-subtle);
+  }
+
+  // Toggle buttons (aria-pressed): selected state, never color alone — the label or
+  // an icon must also say it (e.g. a check icon).
+  &[aria-pressed='true'] {
+    background: var(--surface-brand-subtle);
+    border-color: var(--action-primary);
+  }
+}
+
+.button--text {
+  padding: 0 4px;
+  font-weight: 600;
+  color: var(--content-link);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  background: transparent;
+
+  &:disabled {
+    color: var(--content-disabled);
+  }
+}
+
+.button--alert:not(:disabled) {
+  color: var(--feedback-error);
+}
+
+.button--raised {
+  box-shadow: var(--shadow-raised);
+
+  &:focus-visible {
+    box-shadow:
+      0 0 0 var(--focus-ring-gap) var(--focus-ring-inner),
+      var(--shadow-raised);
+  }
+}
+
+@media (hover: hover) {
+  .button--primary:hover:not(:disabled, [aria-busy='true']) {
+    background: var(--action-primary-hover);
+    border-color: var(--action-primary-hover);
+  }
+
+  .button--accent:hover:not(:disabled) {
+    background: var(--action-secondary-hover);
+    border-color: var(--action-secondary-hover);
+  }
+
+  .button--secondary:hover:not(:disabled, [aria-pressed='true']),
+  .button--ghost:hover:not(:disabled, [aria-pressed='true']) {
+    background: var(--surface-subtle);
+  }
+
+  .button--text:hover:not(:disabled) {
+    text-decoration-thickness: 2px;
+  }
+}

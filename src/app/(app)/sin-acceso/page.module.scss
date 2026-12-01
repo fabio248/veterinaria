@@ -7,27 +7,16 @@
 }
 
 .card {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
   width: 100%;
   max-width: 480px;
-  padding: 32px 24px;
-  background: var(--surface-card);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-}
-
-.title {
-  font-family: var(--font-display);
-  color: var(--content-primary);
+  gap: 12px;
 }
 
 .text {
   color: var(--content-secondary);
 }
 
-.link {
-  color: var(--content-link);
-  text-decoration: underline;
+.action {
+  align-self: flex-start;
+  margin-top: 4px;
 }

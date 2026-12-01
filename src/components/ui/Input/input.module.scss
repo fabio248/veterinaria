@@ -1,0 +1,157 @@
+@use '../../../styles/variables' as *;
+@use '../../../styles/mixins' as *;
+
+// Form controls. Focus is the global :focus-visible ring.
+
+.control {
+  width: 100%;
+  min-width: 0;
+  padding: 0 14px;
+  // ≥ 16px or iOS zooms on focus.
+  font-size: 17px;
+  color: var(--content-primary);
+  background: var(--surface-card);
+  border: 1.5px solid var(--border-input);
+  border-radius: $radius;
+
+  &::placeholder {
+    color: var(--content-secondary);
+  }
+
+  &[aria-invalid='true'] {
+    border-color: var(--feedback-error);
+  }
+
+  &:disabled {
+    color: var(--content-disabled);
+    cursor: not-allowed;
+    background: var(--surface-subtle);
+  }
+}
+
+.control--md {
+  min-height: $touch-target;
+}
+
+.control--lg {
+  min-height: $touch-target-primary;
+  border-radius: $radius-lg;
+}
+
+.control--textarea {
+  min-height: 112px;
+  padding: 12px 14px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.counter {
+  font-size: 14px;
+  color: var(--content-secondary);
+}
+
+// Unit suffix (vital signs, weights)
+.group {
+  display: flex;
+  align-items: stretch;
+}
+
+.control--with-suffix {
+  font-variant-numeric: tabular-nums;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.suffix {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  min-width: 52px;
+  padding: 0 12px;
+  color: var(--content-secondary);
+  background: var(--surface-subtle);
+  border: 1.5px solid var(--border-input);
+  border-left: 0;
+  border-radius: 0 $radius $radius 0;
+}
+
+// Select
+.select-wrap {
+  position: relative;
+}
+
+.control--select {
+  padding-right: 44px;
+  appearance: none;
+  cursor: pointer;
+}
+
+.select-icon {
+  position: absolute;
+  top: 50%;
+  right: 14px;
+  color: var(--content-secondary);
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+// Leading icon / trailing button (search, password)
+.affix {
+  position: relative;
+}
+
+.leading-icon {
+  position: absolute;
+  top: 50%;
+  left: 16px;
+  font-size: 18px;
+  color: var(--content-secondary);
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.control--leading-icon {
+  padding-left: 48px;
+}
+
+.control--trailing-button {
+  padding-right: 52px;
+}
+
+.control--search {
+  &::-webkit-search-cancel-button {
+    appearance: none;
+  }
+}
+
+.affix-button {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: $touch-target;
+  height: $touch-target;
+  font-size: 18px;
+  color: var(--content-secondary);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: $radius-pill;
+  transform: translateY(-50%);
+
+  &:disabled {
+    color: var(--content-disabled);
+    cursor: not-allowed;
+  }
+}
+
+.visually-hidden {
+  @include visually-hidden;
+}
+
+@media (hover: hover) {
+  .affix-button:hover:not(:disabled) {
+    background: var(--surface-subtle);
+  }
+}
