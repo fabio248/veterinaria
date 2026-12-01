@@ -1,10 +1,31 @@
 @use '../../styles/variables' as *;
 @use '../../styles/mixins' as *;
 
+// Layout custom properties for the pages inside the shell:
+// --shell-sticky-top: where sticky page elements stop (below the phone header; 0 with the sidebar).
+// --shell-sidebar-width: the sidebar column (0 on phones, the rail on tablets, user's choice on desktop).
 .app-shell {
+  --shell-sticky-top: calc(#{$shell-header-height} + env(safe-area-inset-top));
+  --shell-sidebar-width: 0px;
+
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
+
+  @include from($bp-tablet) {
+    --shell-sticky-top: 0px;
+    --shell-sidebar-width: #{$shell-sidebar-rail-width};
+
+    display: grid;
+    grid-template-columns: var(--shell-sidebar-width) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  @include from($bp-desktop) {
+    &[data-sidebar='expanded'] {
+      --shell-sidebar-width: #{$shell-sidebar-width};
+    }
+  }
 }
 
 .app-shell__skip {
@@ -25,6 +46,7 @@
   }
 }
 
+// Phone header: a neutral bar (the crimson is only the logo mark).
 .app-shell__header {
   position: sticky;
   top: 0;
@@ -33,15 +55,14 @@
   align-items: center;
   gap: 8px;
   min-height: calc(#{$shell-header-height} + env(safe-area-inset-top));
-  padding: env(safe-area-inset-top) max(8px, env(safe-area-inset-right)) 0
+  padding: env(safe-area-inset-top) max(4px, env(safe-area-inset-right)) 0
     max(16px, env(safe-area-inset-left));
-  color: var(--content-on-brand);
-  background: var(--surface-brand);
+  color: var(--content-primary);
+  background: var(--surface-card);
+  border-bottom: 1px solid var(--border-subtle);
 
   @include from($bp-tablet) {
-    gap: 16px;
-    padding-right: max(16px, env(safe-area-inset-right));
-    padding-left: max(24px, env(safe-area-inset-left));
+    display: none;
   }
 }
 
@@ -51,24 +72,22 @@
   gap: 8px;
   min-height: $touch-target;
   margin-right: auto;
-  font-size: 18px;
-  font-weight: 600;
+  font-size: 16px;
+  font-weight: 700;
   border-radius: $radius-sm;
-
-  @include from($bp-tablet) {
-    margin-right: 16px;
-  }
 }
 
 .app-shell__brand-mark {
-  width: 28px;
-  height: 28px;
+  width: 22px;
+  height: 22px;
   fill: currentColor;
+  color: var(--content-brand);
 }
 
 .app-shell__main {
   flex: 1;
   width: 100%;
+  min-width: 0;
   max-width: var(--content-max-width);
   margin: 0 auto;
   // Leave room for the fixed tab bar on phones.
@@ -77,6 +96,14 @@
     max(16px, env(safe-area-inset-left));
 
   @include from($bp-tablet) {
-    padding: 24px max(24px, env(safe-area-inset-right)) 32px max(24px, env(safe-area-inset-left));
+    grid-row: 1;
+    grid-column: 2;
+    padding: 24px max(24px, env(safe-area-inset-right)) 32px 24px;
+  }
+
+  @include from($bp-desktop) {
+    padding-top: 32px;
+    padding-left: 32px;
+    padding-right: max(32px, env(safe-area-inset-right));
   }
 }

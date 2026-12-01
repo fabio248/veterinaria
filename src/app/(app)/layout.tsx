@@ -1,7 +1,9 @@
+import { cookies } from 'next/headers'
+
 import { AppShell } from '@/components/shell/AppShell'
-import { shellCopy } from '@/i18n/es/shell'
+import { buildShellNav } from '@/components/shell/nav'
+import { parseSidebarState, sidebarCookieName } from '@/components/shell/sidebar-cookie'
 import { can, requireUser } from '@/lib/auth/authorize'
-import { ROUTES } from '@/lib/routes'
 
 /**
  * Every page in this group requires a valid session. Each page still checks its own
@@ -10,13 +12,21 @@ import { ROUTES } from '@/lib/routes'
 export default async function AppLayout({ children }: LayoutProps<'/'>) {
   const user = await requireUser()
 
-  const adminLinks = [
-    can(user, 'users:read') ? { href: ROUTES.admin.users, label: shellCopy.admin.users } : null,
-    can(user, 'audit:read') ? { href: ROUTES.admin.auditLog, label: shellCopy.admin.auditLog } : null,
-  ].filter((link) => link !== null)
+  // Hiding a destination is cosmetic: each page checks its own permission.
+  const navItems = buildShellNav((permission) => can(user, permission))
+
+  // The sidebar's state is remembered per user in a cookie and read here, so the first render
+  // already has the right width (no flash). The client writes it when toggled.
+  const cookieName = sidebarCookieName(user.id)
+  const sidebarState = parseSidebarState((await cookies()).get(cookieName)?.value)
 
   return (
-    <AppShell user={{ name: user.name, roleName: user.role.name }} adminLinks={adminLinks}>
+    <AppShell
+      user={{ name: user.name, roleName: user.role.name }}
+      navItems={navItems}
+      sidebarState={sidebarState}
+      sidebarCookieName={cookieName}
+    >
       {children}
     </AppShell>
   )

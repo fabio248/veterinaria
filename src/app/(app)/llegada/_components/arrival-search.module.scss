@@ -67,7 +67,8 @@
 
 .arrival-search__bar {
   position: sticky;
-  top: calc(#{$shell-header-height} + env(safe-area-inset-top));
+  // Below the sticky phone header; the top of the viewport once the sidebar replaces it.
+  top: var(--shell-sticky-top);
   z-index: 1;
   display: flex;
   align-items: center;

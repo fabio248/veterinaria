@@ -1,0 +1,132 @@
+@use '../../styles/variables' as *;
+@use '../../styles/mixins' as *;
+
+// Phone: fixed tab bar at the bottom, within thumb reach. The sidebar replaces it from the tablet up.
+.tab-bar {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: $z-shell;
+  padding-right: env(safe-area-inset-right);
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
+  background: var(--surface-card);
+  border-top: 1px solid var(--border-subtle);
+
+  @include from($bp-tablet) {
+    display: none;
+  }
+}
+
+.tab-bar__list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  list-style: none;
+}
+
+.tab-bar__item {
+  display: flex;
+}
+
+.tab-bar__tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  min-height: $shell-tabbar-height;
+  padding: 0;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--content-secondary);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: $radius-sm;
+
+  // Current: content-link (≥ 4.5:1 on the tab bar's surface), bolder, and a tinted pill behind the
+  // icon, so it isn't conveyed by color alone.
+  &[aria-current='page'],
+  &[data-current] {
+    font-weight: 700;
+    color: var(--content-link);
+  }
+}
+
+.tab-bar__icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 28px;
+  font-size: 16px; // icon is 1.25em → 20px
+  border-radius: $radius-pill;
+
+  .tab-bar__tab:is([aria-current='page'], [data-current]) & {
+    background: var(--surface-brand-subtle);
+  }
+}
+
+// «Más» sheet
+.tab-bar__sheet-label {
+  margin-bottom: 4px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--content-secondary);
+}
+
+.tab-bar__sheet-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  list-style: none;
+}
+
+.tab-bar__sheet-link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: $touch-target;
+  padding: 0 12px;
+  font-weight: 600;
+  color: var(--content-primary);
+  border-radius: $radius;
+
+  // Current page: tint + link color, bolder, with an indicator bar.
+  &[aria-current='page'] {
+    font-weight: 700;
+    color: var(--content-link);
+    background: var(--surface-brand-subtle);
+
+    &::before {
+      position: absolute;
+      top: 12px;
+      bottom: 12px;
+      left: 0;
+      width: 3px;
+      content: '';
+      background: currentColor;
+      border-radius: $radius-pill;
+    }
+  }
+}
+
+.tab-bar__sheet-account {
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+// While typing on a phone the keyboard leaves little room: give it to the content.
+:global(:root:has(:is(input:is([type='search'], [type='text'], [type='tel'], [type='email'], [type='number'], :not([type])), textarea):focus))
+  .tab-bar {
+  display: none;
+}
+
+@media (hover: hover) {
+  .tab-bar__sheet-link:not([aria-current='page']):hover {
+    background: var(--surface-subtle);
+  }
+}
