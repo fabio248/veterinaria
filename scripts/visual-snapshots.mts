@@ -137,7 +137,8 @@ function shots(f: Fixtures): Shot[] {
         await page.getByLabel("Correo electrónico").fill(process.env.SEED_ADMIN_EMAIL!);
         await page.getByLabel("Contraseña", { exact: true }).fill("incorrecta-123");
         await page.getByRole("button", { name: "Iniciar sesión" }).click();
-        await page.getByRole("alert").first().waitFor();
+        // Not getByRole("alert"): the Next.js route announcer also has that role.
+        await page.getByText(/incorrectos|Demasiados intentos|No se pudo iniciar/).waitFor();
       },
     },
     { name: "auth-sin-acceso", url: "/sin-acceso" },
