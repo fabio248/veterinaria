@@ -45,6 +45,30 @@ function ok(version: number, status: "DRAFT" | "CLOSED" = "DRAFT"): Consultation
 const textbox = (name: string | RegExp) => screen.getByRole("textbox", { name });
 
 describe("structure and accessibility", () => {
+  it("keeps every control name of the single-column layout in the two-column layout (same form, CSS only)", () => {
+    render(<Harness options={editOptions()} />);
+    const form = document.querySelector("form")!;
+    const names = Array.from(form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input, textarea"), (control) => control.name);
+    const systems = ["piel_y_anexos", "ojos", "oidos", "cavidad_oral_y_dientes", "linfonodos", "cardiovascular", "respiratorio", "digestivo_abdomen", "urogenital", "musculoesqueletico", "nervioso"];
+    expect(names).toEqual([
+      ...["chiefComplaint", "subjective", "objective", "diagnosis", "plan"].map((key) => `t-${key}`),
+      ...["weightKg", "temperatureC", "heartRateBpm", "respiratoryRateRpm", "capillaryRefillSec"].map((key) => `t-${key}`),
+      ...systems.flatMap((key) => Array(3).fill(`t-exam-${key}`)),
+    ]);
+    // Vital signs and the exam share the second column; SOAP stays first in reading order.
+    const vitals = screen.getByRole("region", { name: "Signos vitales" });
+    const exam = screen.getByRole("region", { name: "Examen físico por sistemas" });
+    expect(vitals.parentElement).toBe(exam.parentElement);
+    expect(screen.getByRole("region", { name: "Motivo y notas SOAP" }).compareDocumentPosition(vitals) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("compact vital rows keep the decimal keypad and the spoken unit", () => {
+    render(<Harness options={editOptions()} />);
+    const weight = textbox("Peso");
+    expect(weight).toHaveAttribute("inputmode", "decimal");
+    expect(weight).toHaveAccessibleDescription(/en kilogramos/);
+  });
+
   it("renders the three labelled sections", () => {
     render(<Harness options={editOptions()} />);
     expect(screen.getByRole("region", { name: "Motivo y notas SOAP" })).toBeInTheDocument();

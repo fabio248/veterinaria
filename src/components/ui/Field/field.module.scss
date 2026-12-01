@@ -52,7 +52,7 @@
 .field--row {
   @include from($bp-desktop) {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 12rem);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 10rem);
     gap: 6px 12px;
     align-items: center;
 

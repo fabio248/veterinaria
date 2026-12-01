@@ -10,11 +10,10 @@
   width: 100%;
   max-width: 960px;
   margin: 0 auto;
-  padding: 20px 16px 32px;
+  padding: 24px 16px;
 
   @include from($bp-tablet) {
     gap: 20px;
-    padding: 32px 24px 48px;
   }
 }
 

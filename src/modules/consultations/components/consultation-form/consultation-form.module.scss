@@ -2,13 +2,14 @@
 @use '../../../../styles/mixins' as *;
 
 // Consultation form layout. Mobile first (one column); sections are shared Cards.
+// Two columns (SOAP | vital signs + exam) once the form itself is wide enough.
 
 .form {
   display: flex;
   flex-direction: column;
   gap: 16px;
   width: 100%;
-  max-width: 880px;
+  container-type: inline-size;
 }
 
 .fields {
@@ -19,6 +20,26 @@
   padding: 0;
   margin: 0;
   border: 0;
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+@container (min-width: 56rem) {
+  .fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+    align-items: start;
+  }
+
+  .side {
+    gap: 20px;
+  }
 }
 
 .sectionHeader {
@@ -42,6 +63,13 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr));
   gap: 16px;
+
+  // Compact rows (label | value + unit, Field layout="row"), one per vital sign.
+  @include from($bp-desktop) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    max-width: 36rem;
+  }
 }
 
 .systems {
@@ -49,8 +77,9 @@
   grid-template-columns: 1fr;
   gap: 20px;
 
+  // Compact one-line rows (see PhysicalExamStatusField), divided.
   @include from($bp-desktop) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
   }
 }
 
@@ -58,6 +87,10 @@
   min-width: 0;
   padding-bottom: 16px;
   border-bottom: 1px solid var(--border-subtle);
+
+  @include from($bp-desktop) {
+    padding-bottom: 12px;
+  }
 }
 
 .footer {

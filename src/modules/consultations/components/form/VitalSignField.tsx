@@ -21,12 +21,13 @@ export type VitalSignFieldProps = FieldBaseProps & {
  * decimal comma in some locales and changes on scroll) with the mobile numeric keypad, a
  * fixed unit suffix that screen readers announce, and the schema's messages as inline errors.
  * Values are optional and never blocked: out-of-range flags belong to a later stage.
+ * From desktop width the label and the input share one line (compact rows).
  */
 export function VitalSignField({ id, label, requirement, hint, errors, disabled, value, onChange, unit, unitName, integer = false }: VitalSignFieldProps) {
   const generatedId = useId();
   const controlId = id ?? generatedId;
   return (
-    <Field id={controlId} label={label} requirement={requirement} hint={hint} error={errors}>
+    <Field id={controlId} label={label} requirement={requirement} hint={hint} error={errors} layout="row">
       <Input
         name={controlId}
         type="text"
