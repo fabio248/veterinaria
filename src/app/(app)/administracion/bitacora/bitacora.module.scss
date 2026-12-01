@@ -1,3 +1,6 @@
+@use '../../../../styles/variables' as *;
+@use '../../../../styles/mixins' as *;
+
 .muted {
   color: var(--content-secondary);
 }
@@ -8,8 +11,12 @@
   color: var(--content-secondary);
 }
 
-.nowrap {
-  white-space: nowrap;
+// The row's time: the card's title on phones, a quiet single line in the table.
+.when {
+  @include from($bp-tablet) {
+    color: var(--content-secondary);
+    white-space: nowrap;
+  }
 }
 
 .link {
@@ -24,6 +31,16 @@
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 16px;
   align-items: end;
+}
+
+// Inside the phone sheet: one field per row, full-width actions.
+.filters--plain {
+  display: grid;
+  gap: 16px;
+
+  .filter-actions {
+    flex-direction: column;
+  }
 }
 
 .filter-actions {
@@ -66,4 +83,25 @@
 
 .record__name {
   font-weight: 600;
+}
+
+// Phones (Bitacora-movil): «Filtros», «Orden» and the applied-filter chips in one wrapping row.
+.phone-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+
+  @include from($bp-tablet) {
+    display: none;
+  }
+}
+
+// The filter card, from tablet up (phones use the sheet).
+.tablet-up {
+  display: none;
+
+  @include from($bp-tablet) {
+    display: block;
+  }
 }
