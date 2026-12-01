@@ -3,6 +3,7 @@
 import { useId, useRef, type ReactNode } from "react";
 import { PHYSICAL_EXAM_STATUS, type PhysicalExamStatus } from "../../constants";
 import { PHYSICAL_EXAM_STATUS_LABELS } from "../../ui/clinical-catalog";
+import { Button, Choice } from "@/components/ui";
 import { describedBy, fieldIds, hasErrors } from "./field-ids";
 import { FieldError } from "./FieldError";
 import styles from "./form.module.scss";
@@ -61,22 +62,21 @@ export function PhysicalExamStatusField({
       </legend>
       <div ref={optionsRef} className={styles.options}>
         {OPTIONS.map((option) => (
-          <label key={option} className={styles.option}>
-            <input
-              type="radio"
-              name={baseId}
-              value={option}
-              checked={value === option}
-              onChange={() => onChange(option)}
-            />
-            {PHYSICAL_EXAM_STATUS_LABELS[option]}
-          </label>
+          <Choice
+            key={option}
+            type="radio"
+            name={baseId}
+            value={option}
+            label={PHYSICAL_EXAM_STATUS_LABELS[option]}
+            checked={value === option}
+            onChange={() => onChange(option)}
+          />
         ))}
       </div>
       {value !== null && !disabled && (
-        <button type="button" className={styles.clear} onClick={clear} aria-describedby={legendId}>
+        <Button variant="text" size="sm" className={styles.clear} onClick={clear} aria-describedby={legendId}>
           Quitar selección
-        </button>
+        </Button>
       )}
       {showDetails && children}
       <FieldError id={ids.error} messages={errors} />

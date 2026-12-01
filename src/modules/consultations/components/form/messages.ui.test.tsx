@@ -18,7 +18,7 @@ describe("FieldError", () => {
     render(<FieldError id="plan-error" messages={["Escribe el plan.", "Máximo 50 000 caracteres."]} />);
     const message = screen.getByText("Escribe el plan. Máximo 50 000 caracteres.");
     expect(message.closest("p")).toHaveAttribute("id", "plan-error");
-    expect(screen.getByText("⚠")).toHaveAttribute("aria-hidden", "true");
+    expect(message.closest("p")!.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
   });
 });
 
@@ -28,15 +28,11 @@ describe("FormStatus", () => {
     expect(screen.getByRole("status")).toBeEmptyDOMElement();
   });
 
-  it.each([
-    ["info", "ℹ"],
-    ["success", "✓"],
-    ["warning", "⚠"],
-  ] as const)("announces a %s message politely, with icon and text", (tone, icon) => {
+  it.each(["info", "success", "warning"] as const)("announces a %s message politely, with icon and text", (tone) => {
     render(<FormStatus status={{ tone, message: "Borrador guardado a las 10:42." }} />);
     const region = screen.getByRole("status");
     expect(region).toHaveTextContent("Borrador guardado a las 10:42.");
-    expect(region).toHaveTextContent(icon);
+    expect(region.querySelector(`[data-tone="${tone}"] svg`)).toHaveAttribute("aria-hidden", "true");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
@@ -52,7 +48,7 @@ describe("FormStatus", () => {
     expect(screen.getByRole("status")).not.toContainElement(alert);
     expect(alert).toHaveTextContent("Hay cambios más recientes");
     expect(alert).toHaveTextContent("Otra persona guardó cambios.");
-    expect(alert).toHaveTextContent("✖");
+    expect(alert.querySelector('[data-tone="error"] svg')).toHaveAttribute("aria-hidden", "true");
     expect(screen.getByRole("button", { name: "Cargar versión actual" })).toBeInTheDocument();
   });
 

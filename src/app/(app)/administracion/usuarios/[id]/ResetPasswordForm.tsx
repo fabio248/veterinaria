@@ -1,9 +1,9 @@
 "use client";
 
 import { useActionState } from "react";
+import { Button, Field, PasswordInput } from "@/components/ui";
 import type { resetUserPassword } from "@/lib/users/actions";
 import type { ResetPasswordFormState } from "@/lib/users/types";
-import { FormField } from "../FormField";
 import { FormStatus } from "../FormStatus";
 import styles from "../users.module.scss";
 
@@ -24,18 +24,20 @@ export function ResetPasswordForm({ action }: ResetPasswordFormProps) {
 
   return (
     <form action={formAction} className={styles.form} noValidate>
-      <FormField
+      <Field
         id="password"
         label="Nueva contraseña temporal"
         hint="Mínimo 8 caracteres. Cerrará todas las sesiones abiertas de esta persona."
-        errors={state.fieldErrors?.password}
-        inputProps={{ type: "password", autoComplete: "new-password", required: true }}
-      />
+        error={state.fieldErrors?.password}
+        required
+      >
+        <PasswordInput name="password" autoComplete="new-password" />
+      </Field>
       <FormStatus state={state} />
       <div className={styles.actions}>
-        <button type="submit" className={styles.ghost} disabled={pending}>
+        <Button type="submit" variant="secondary" loading={pending}>
           {pending ? "Restableciendo…" : "Restablecer contraseña"}
-        </button>
+        </Button>
       </div>
     </form>
   );

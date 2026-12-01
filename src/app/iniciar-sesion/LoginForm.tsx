@@ -1,52 +1,39 @@
 "use client";
 
 import { useActionState } from "react";
+import { Alert, Button, Field, Input, PasswordInput } from "@/components/ui";
 import { login } from "./actions";
 import styles from "./page.module.scss";
 import type { LoginFormState } from "./types";
 
 const initialState: LoginFormState = {};
+const ERROR_ID = "login-error";
 
 export function LoginForm() {
   const [state, formAction, pending] = useActionState(login, initialState);
+  // One message for both fields: the server doesn't say which one was wrong.
+  const errorProps = state.error ? { "aria-invalid": true, "aria-describedby": ERROR_ID } : {};
 
   return (
     <form action={formAction} className={styles.form} noValidate>
-      <div className={styles.field}>
-        <label htmlFor="email">Correo electrónico</label>
-        <input
-          id="email"
-          name="email"
-          type="email"
-          autoComplete="username"
-          required
-          defaultValue={state.email}
-          aria-invalid={state.error ? true : undefined}
-          aria-describedby={state.error ? "login-error" : undefined}
-        />
-      </div>
-      <div className={styles.field}>
-        <label htmlFor="password">Contraseña</label>
-        <input
-          id="password"
-          name="password"
-          type="password"
-          autoComplete="current-password"
-          required
-          aria-invalid={state.error ? true : undefined}
-          aria-describedby={state.error ? "login-error" : undefined}
-        />
-      </div>
+      <Field id="email" label="Correo electrónico" required>
+        <Input name="email" type="email" autoComplete="username" defaultValue={state.email} {...errorProps} />
+      </Field>
+      <Field id="password" label="Contraseña" required>
+        <PasswordInput name="password" autoComplete="current-password" {...errorProps} />
+      </Field>
 
       {state.error && (
-        <p id="login-error" role="alert" className={styles.error}>
-          <span aria-hidden="true">⚠</span> {state.error}
-        </p>
+        <div id={ERROR_ID}>
+          <Alert tone="error" role="alert">
+            {state.error}
+          </Alert>
+        </div>
       )}
 
-      <button type="submit" className={styles.submit} disabled={pending}>
+      <Button type="submit" size="lg" fullWidth loading={pending}>
         {pending ? "Iniciando sesión…" : "Iniciar sesión"}
-      </button>
+      </Button>
     </form>
   );
 }

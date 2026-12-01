@@ -1,9 +1,7 @@
 "use client";
 
 import { useId } from "react";
-import { describedBy, fieldIds, hasErrors } from "./field-ids";
-import { FieldError } from "./FieldError";
-import styles from "./form.module.scss";
+import { Field, Textarea } from "@/components/ui";
 import type { FieldBaseProps } from "./TextField";
 
 export type TextAreaFieldProps = FieldBaseProps & {
@@ -15,63 +13,21 @@ export type TextAreaFieldProps = FieldBaseProps & {
   showCount?: boolean;
 };
 
-const numberFormat = new Intl.NumberFormat("es-SV");
-
 /** Controlled multi-line text field (SOAP sections), same wiring as TextField. */
-export function TextAreaField({
-  id,
-  label,
-  requirement,
-  hint,
-  errors,
-  disabled,
-  value,
-  onChange,
-  rows = 4,
-  maxLength,
-  showCount = false,
-}: TextAreaFieldProps) {
+export function TextAreaField({ id, label, requirement, hint, errors, disabled, value, onChange, rows = 4, maxLength, showCount = false }: TextAreaFieldProps) {
   const generatedId = useId();
   const controlId = id ?? generatedId;
-  const ids = fieldIds(controlId);
-  const invalid = hasErrors(errors);
-  const counted = showCount && maxLength !== undefined;
-
   return (
-    <div className={styles.field}>
-      <div className={styles.labelRow}>
-        <label htmlFor={controlId} className={styles.label}>
-          {label}
-        </label>
-        {requirement && (
-          <span id={ids.requirement} className={styles.requirement}>
-            {requirement}
-          </span>
-        )}
-      </div>
-      <textarea
-        id={controlId}
+    <Field id={controlId} label={label} requirement={requirement} hint={hint} error={errors}>
+      <Textarea
         name={controlId}
-        className={styles.control}
         value={value}
         onChange={(event) => onChange(event.target.value)}
         rows={rows}
         maxLength={maxLength}
+        showCount={showCount}
         disabled={disabled}
-        aria-invalid={invalid || undefined}
-        aria-describedby={describedBy(requirement && ids.requirement, hint && ids.hint, invalid && ids.error, counted && ids.counter)}
       />
-      {hint && (
-        <p id={ids.hint} className={styles.hint}>
-          {hint}
-        </p>
-      )}
-      {counted && (
-        <p id={ids.counter} className={styles.counter}>
-          {numberFormat.format(Array.from(value).length)} de {numberFormat.format(maxLength)} caracteres
-        </p>
-      )}
-      <FieldError id={ids.error} messages={errors} />
-    </div>
+    </Field>
   );
 }

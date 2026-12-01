@@ -106,7 +106,7 @@ describe("closed consultation", () => {
 
   it("links back to the patient's history without printing internal ids", () => {
     renderView(ok());
-    expect(screen.getByRole("link", { name: "← Historial clínico de Luna" })).toHaveAttribute("href", `/consultas/paciente/${FIXTURE_PATIENT}`);
+    expect(screen.getByRole("link", { name: "Historial clínico de Luna" })).toHaveAttribute("href", `/consultas/paciente/${FIXTURE_PATIENT}`);
     for (const id of [FIXTURE_PATIENT, FIXTURE_CONSULTATION, "vet-a"]) expect(document.body).not.toHaveTextContent(id);
   });
 });
@@ -145,7 +145,7 @@ describe("draft and partial data", () => {
   it("still renders without the patient header", () => {
     renderView(ok({}, null));
     expect(screen.queryByRole("region", { name: "Paciente" })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "← Historial clínico del paciente" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Historial clínico del paciente" })).toBeInTheDocument();
   });
 });
 

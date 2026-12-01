@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ButtonLink, EmptyState, PageContainer, PageHeader, Table } from "@/components/ui";
 import { CLINIC_TIME_ZONE, parseAuditLogFilters } from "@/lib/audit/filters";
 import { AUDIT_ACTION_LABELS, entityLabel } from "@/lib/audit/labels";
 import { listAuditActors, listAuditEntityTypes, listAuditLog, roleNamesById } from "@/lib/audit/queries";
@@ -49,73 +50,78 @@ export default async function AuditLogPage({ searchParams }: PageProps<"/adminis
   const canManageUsers = can(user, "users:manage");
 
   return (
-    <div className={styles.page}>
-      <div className={styles.heading}>
-        <h1>Bitácora</h1>
-        <p className={styles.muted}>Registro de cambios. Horas en hora de El Salvador.</p>
-      </div>
+    <PageContainer width="lg">
+      <PageHeader title="Bitácora" description="Registro de cambios. Horas en hora de El Salvador." />
 
       <AuditFilters filters={filters} actors={actors} entityTypes={entityTypes} />
 
       {page.entries.length === 0 ? (
-        <p className={styles.empty}>No hay registros con estos filtros.</p>
+        <EmptyState title="No hay registros con estos filtros." description="Cambia o limpia los filtros para ver más." />
       ) : (
-        <div className={styles.tableWrap}>
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                <th scope="col">Fecha y hora</th>
-                <th scope="col">Usuario</th>
-                <th scope="col">Acción</th>
-                <th scope="col">Registro</th>
-                <th scope="col">Detalle</th>
-              </tr>
-            </thead>
-            <tbody>
-              {page.entries.map((entry) => {
-                const href = entityHref(entry, canManageUsers);
-                return (
-                  <tr key={entry.id}>
-                    <td>
-                      <time dateTime={entry.createdAt.toISOString()}>{dateTimeFormat.format(entry.createdAt)}</time>
-                    </td>
-                    <td>{entry.actor?.name ?? <span className={styles.muted}>Sistema / sin sesión</span>}</td>
-                    <td>{AUDIT_ACTION_LABELS[entry.action]}</td>
-                    <td>
+        <Table caption="Registro de cambios" captionHidden alignTop stackOnPhone>
+          <thead role="rowgroup">
+            <tr role="row">
+              <th scope="col" role="columnheader">Fecha y hora</th>
+              <th scope="col" role="columnheader">Usuario</th>
+              <th scope="col" role="columnheader">Acción</th>
+              <th scope="col" role="columnheader">Registro</th>
+              <th scope="col" role="columnheader">Detalle</th>
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            {page.entries.map((entry) => {
+              const href = entityHref(entry, canManageUsers);
+              return (
+                <tr key={entry.id} role="row">
+                  <td role="cell" className={styles.nowrap}>
+                    <time dateTime={entry.createdAt.toISOString()}>{dateTimeFormat.format(entry.createdAt)}</time>
+                  </td>
+                  <td role="cell" data-label="Usuario">
+                    {entry.actor?.name ?? <span className={styles.muted}>Sistema / sin sesión</span>}
+                  </td>
+                  <td role="cell" data-label="Acción">
+                    {AUDIT_ACTION_LABELS[entry.action]}
+                  </td>
+                  <td role="cell" data-label="Registro">
+                    <span>
                       {entityLabel(entry.entityType)}{" "}
                       {href ? (
-                        <Link href={href}>{entry.entityId.slice(0, 8)}</Link>
+                        <Link href={href} className={styles.link}>
+                          {entry.entityId.slice(0, 8)}
+                        </Link>
                       ) : (
                         <span className={styles.mono}>{entry.entityId}</span>
                       )}
-                    </td>
-                    <td>
-                      <details>
-                        <summary>Ver cambios</summary>
-                        <ChangesDetail changes={entry.changes as AuditChanges} roleNames={roleNames} />
-                        {entry.ip && <p className={styles.muted}>IP: {entry.ip}</p>}
-                      </details>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                    </span>
+                  </td>
+                  <td role="cell" data-label="Detalle">
+                    <details className={styles.details}>
+                      <summary>Ver cambios</summary>
+                      <ChangesDetail changes={entry.changes as AuditChanges} roleNames={roleNames} />
+                      {entry.ip && <p className={styles.muted}>IP: {entry.ip}</p>}
+                    </details>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </Table>
       )}
 
-      <nav aria-label="Paginación" className={styles.pagination}>
-        {filters.cursor && (
-          <Link href={pageHref({ ...filters, cursor: undefined })} className={styles.ghost}>
-            ← Más recientes
-          </Link>
-        )}
-        {page.nextCursor && (
-          <Link href={pageHref(filters, page.nextCursor)} className={styles.ghost}>
-            Más antiguos →
-          </Link>
-        )}
-      </nav>
-    </div>
+      {filters.cursor || page.nextCursor ? (
+        <nav aria-label="Paginación" className={styles.pagination}>
+          {filters.cursor && (
+            <ButtonLink href={pageHref({ ...filters, cursor: undefined })} variant="ghost" size="sm" iconStart="arrow-left">
+              Más recientes
+            </ButtonLink>
+          )}
+          {page.nextCursor && (
+            <ButtonLink href={pageHref(filters, page.nextCursor)} variant="ghost" size="sm" iconEnd="arrow-right" className={styles.older}>
+              Más antiguos
+            </ButtonLink>
+          )}
+        </nav>
+      ) : null}
+    </PageContainer>
   );
 }

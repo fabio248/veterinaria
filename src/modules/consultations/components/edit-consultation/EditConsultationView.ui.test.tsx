@@ -22,7 +22,7 @@ describe("EditConsultationView", () => {
     expect(facts).toHaveTextContent("Borrador");
     expect(facts).toHaveTextContent("Dra. A"); // original responsible veterinarian
     expect(screen.getByRole("textbox", { name: "Motivo de consulta" })).toHaveValue("Cojera");
-    expect(screen.getAllByRole("link", { name: "← Ver consulta" })).toHaveLength(1);
+    expect(screen.getAllByRole("link", { name: "Ver consulta" })).toHaveLength(1);
   });
 
   it("inactive patient: the draft stays editable, with a notice", () => {

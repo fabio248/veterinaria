@@ -132,6 +132,19 @@ describe("VitalSignField", () => {
     expect(input).toHaveAccessibleDescription("en kilogramos Coma o punto decimal. El peso debe ser un número.");
   });
 
+  it("names the control after its id, or after the generated id when there is none", () => {
+    render(
+      <>
+        <VitalSignField id="weightKg" label="Peso" unit="kg" unitName="kilogramos" value="" onChange={() => {}} />
+        <VitalSignField label="Temperatura" unit="°C" unitName="grados Celsius" value="" onChange={() => {}} />
+      </>,
+    );
+    expect(screen.getByRole("textbox", { name: "Peso" })).toHaveAttribute("name", "weightKg");
+    const temperature = screen.getByRole("textbox", { name: "Temperatura" });
+    expect(temperature.getAttribute("name")).toBe(temperature.id);
+    expect(temperature.id).not.toBe("");
+  });
+
   it("is reachable with Tab in document order", async () => {
     render(
       <>

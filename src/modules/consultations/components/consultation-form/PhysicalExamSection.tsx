@@ -8,6 +8,7 @@ import { FieldError } from "../form/FieldError";
 import { PhysicalExamStatusField } from "../form/PhysicalExamStatusField";
 import { TextAreaField } from "../form/TextAreaField";
 import styles from "./consultation-form.module.scss";
+import { Card } from "@/components/ui";
 
 export type PhysicalExamSectionProps = {
   idPrefix: string;
@@ -52,7 +53,7 @@ export function PhysicalExamSection({ idPrefix, values, storedExam, errors, onSt
   const titleId = `${idPrefix}-exam-title`;
   const errorId = `${idPrefix}-exam-error`;
   return (
-    <section className={styles.section} aria-labelledby={titleId}>
+    <Card as="section" aria-labelledby={titleId}>
       <div className={styles.sectionHeader}>
         <h2 id={titleId} className={styles.sectionTitle}>
           Examen físico por sistemas
@@ -105,6 +106,6 @@ export function PhysicalExamSection({ idPrefix, values, storedExam, errors, onSt
           );
         })}
       </div>
-    </section>
+    </Card>
   );
 }

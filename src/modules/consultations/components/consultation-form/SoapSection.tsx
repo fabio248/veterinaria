@@ -6,6 +6,7 @@ import { SOAP_FIELDS } from "../../ui/clinical-catalog";
 import { TextAreaField } from "../form/TextAreaField";
 import { TextField } from "../form/TextField";
 import styles from "./consultation-form.module.scss";
+import { Card } from "@/components/ui";
 
 export type SoapSectionProps = {
   idPrefix: string;
@@ -24,7 +25,7 @@ export const REQUIRED_TO_CLOSE_NOTE = "Obligatorio para cerrar";
 export function SoapSection({ idPrefix, values, errors, onChange }: SoapSectionProps) {
   const titleId = `${idPrefix}-soap-title`;
   return (
-    <section className={styles.section} aria-labelledby={titleId}>
+    <Card as="section" aria-labelledby={titleId}>
       <div className={styles.sectionHeader}>
         <h2 id={titleId} className={styles.sectionTitle}>
           Motivo y notas SOAP
@@ -46,6 +47,6 @@ export function SoapSection({ idPrefix, values, errors, onChange }: SoapSectionP
         };
         return multiline ? <TextAreaField key={key} {...common} rows={key === "subjective" || key === "plan" ? 5 : 4} showCount /> : <TextField key={key} {...common} />;
       })}
-    </section>
+    </Card>
   );
 }

@@ -320,7 +320,7 @@ describe("uncertain and blocking results", () => {
     expect(actions.update).toHaveBeenCalledTimes(1);
     // Messages and navigation stay available.
     expect(screen.getByRole("link", { name: "Ver la consulta" })).toHaveAttribute("href", DETAIL_HREF);
-    expect(screen.getByRole("link", { name: "← Ver consulta" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ver consulta" })).toBeInTheDocument();
     // Nothing can be saved any more, so the way out isn't labelled as cancelling an edit.
     expect(screen.getByRole("link", { name: "Volver a la consulta" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Cancelar" })).not.toBeInTheDocument();
@@ -366,12 +366,12 @@ describe("read-only and leaving", () => {
   it("links back to the detail without asking when nothing changed", async () => {
     const confirm = vi.spyOn(window, "confirm");
     renderForm();
-    await userEvent.click(screen.getByRole("link", { name: "← Ver consulta" }));
+    await userEvent.click(screen.getByRole("link", { name: "Ver consulta" }));
     expect(confirm).not.toHaveBeenCalled();
     expect(navigation.visited).toEqual([DETAIL_HREF]);
   });
 
-  it.each(["← Ver consulta", "Cancelar"])("%s with changes asks first: reject stays, accept leaves", async (name) => {
+  it.each(["Ver consulta", "Cancelar"])("%s with changes asks first: reject stays, accept leaves", async (name) => {
     const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
     renderForm();
     await userEvent.type(textbox("P — Plan"), "x");
@@ -581,7 +581,7 @@ describe("leaving through the app shell's links (MANUAL-BUG-01)", () => {
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     renderWithHeader();
     await userEvent.type(textbox("P — Plan"), "Plan local");
-    await userEvent.click(screen.getByRole("link", { name: "← Ver consulta" }));
+    await userEvent.click(screen.getByRole("link", { name: "Ver consulta" }));
     expect(confirm).toHaveBeenCalledTimes(1);
     expect(navigation.visited).toEqual([]);
   });

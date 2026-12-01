@@ -631,7 +631,7 @@ describe("FIX-01: leaving while a close is unconfirmed", () => {
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     renderWithHeader();
     await closeAndConfirm();
-    await userEvent.click(screen.getByRole("link", { name: "← Ver consulta" }));
+    await userEvent.click(screen.getByRole("link", { name: "Ver consulta" }));
     expect(confirm).toHaveBeenCalledWith(EDIT_LEAVE_PROMPTS.uncertainClose);
     expect(navigation.visited).toEqual([DETAIL_HREF]);
   });

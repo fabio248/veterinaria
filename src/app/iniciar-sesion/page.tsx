@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { Card } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth/session";
 import { ROUTES } from "@/lib/routes";
 import { LoginForm } from "./LoginForm";
@@ -12,13 +13,16 @@ export default async function LoginPage() {
 
   return (
     <main className={styles.page}>
-      <section className={styles.card} aria-labelledby="login-title">
-        <h1 id="login-title" className={styles.title}>
-          Iniciar sesión
-        </h1>
-        <p className={styles.subtitle}>Ingresa con la cuenta que te asignó la administración.</p>
-        <LoginForm />
-      </section>
+      <Card as="section" padding="lg" aria-labelledby="login-title" className={styles.card}>
+        {/* Own spacing on an inner element: overriding the Card's gap would depend on stylesheet order. */}
+        <div className={styles.content}>
+          <div>
+            <h1 id="login-title">Iniciar sesión</h1>
+            <p className={styles.subtitle}>Ingresa con la cuenta que te asignó la administración.</p>
+          </div>
+          <LoginForm />
+        </div>
+      </Card>
     </main>
   );
 }

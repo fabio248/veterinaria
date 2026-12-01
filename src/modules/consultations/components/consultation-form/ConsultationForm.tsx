@@ -7,6 +7,7 @@ import { PhysicalExamSection } from "./PhysicalExamSection";
 import { SoapSection } from "./SoapSection";
 import type { ConsultationFormState } from "./useConsultationForm";
 import { VitalSignsSection } from "./VitalSignsSection";
+import { Alert, InlineMessage } from "@/components/ui";
 
 export type ConsultationFormProps = {
   form: ConsultationFormState;
@@ -27,6 +28,8 @@ export type ConsultationFormProps = {
   actions?: ReactNode;
   /** Extra content inside the status message, e.g. "Cargar versión actual" on a conflict. */
   statusActions?: ReactNode;
+  /** Text under the form status message (not buttons: those go in statusActions). */
+  statusDetails?: ReactNode;
 };
 
 /**
@@ -45,6 +48,7 @@ export function ConsultationForm({
   onSubmit,
   actions,
   statusActions,
+  statusDetails,
 }: ConsultationFormProps) {
   const disabled = form.readOnly || busy || disabledByScreen;
   return (
@@ -60,10 +64,9 @@ export function ConsultationForm({
       }}
     >
       {form.readOnly && (
-        <p className={styles.readOnlyNotice}>
-          <span aria-hidden="true">🔒</span>
+        <Alert tone="info" icon="lock">
           Consulta cerrada: solo lectura. No se puede modificar ni reabrir.
-        </p>
+        </Alert>
       )}
       {/* Unnamed on purpose: it only disables every control at once; each section is its own labelled region. */}
       <fieldset className={styles.fields} disabled={disabled}>
@@ -80,13 +83,14 @@ export function ConsultationForm({
       </fieldset>
       <div className={styles.footer}>
         {/* The only live region of the form: one announcement per save. */}
-        <FormStatus status={form.status}>{statusActions}</FormStatus>
+        <FormStatus status={form.status} details={statusDetails}>
+          {statusActions}
+        </FormStatus>
         {form.dirty && !form.readOnly && (
           // Static text, not announced on every keystroke.
-          <p className={styles.pending}>
-            <span aria-hidden="true">●</span>
+          <InlineMessage tone="neutral" icon="edit">
             Tienes cambios sin guardar.
-          </p>
+          </InlineMessage>
         )}
         {actions && <div className={styles.actions}>{actions}</div>}
       </div>

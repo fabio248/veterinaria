@@ -2,20 +2,7 @@
 @use '../../styles/mixins' as *;
 
 .shell-menu__button {
-  display: grid;
-  flex-shrink: 0;
   margin-left: auto;
-  place-items: center;
-  width: $touch-target;
-  height: $touch-target;
-  color: var(--content-on-brand);
-  border-radius: $radius-pill;
-}
-
-.shell-menu__icon {
-  width: 24px;
-  height: 24px;
-  fill: currentColor;
 }
 
 // Popover: overrides the UA's centered `inset: 0; margin: auto`.
@@ -68,16 +55,4 @@
   min-height: $touch-target;
   font-weight: 600;
   color: var(--content-link);
-}
-
-// Ghost button (design system: tertiary action, not red).
-.shell-menu__logout {
-  width: 100%;
-  min-height: $touch-target;
-  padding: 0 16px;
-  font-weight: 600;
-  color: var(--content-primary);
-  background: transparent;
-  border: 1px solid var(--border-default);
-  border-radius: $radius;
 }

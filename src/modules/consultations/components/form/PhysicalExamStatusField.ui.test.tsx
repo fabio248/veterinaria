@@ -88,7 +88,7 @@ describe("PhysicalExamStatusField", () => {
     expect(screen.getByRole("group", { name: "Ojos" })).toHaveAccessibleDescription(
       "El estado de cada sistema debe ser normal, abnormal o not_evaluated.",
     );
-    expect(screen.getByText("⚠")).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByText(/El estado de cada sistema/).closest("p")!.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
     // aria-invalid isn't supported by the radio role (jsx-a11y/role-supports-aria-props).
     for (const radio of screen.getAllByRole("radio")) expect(radio).not.toHaveAttribute("aria-invalid");
   });

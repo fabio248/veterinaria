@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { Alert, BackLink, Card, DescriptionList, PageHeader } from "@/components/ui";
 import { ROUTES } from "@/lib/routes";
 import type { EditLoadResult } from "../../loaders/edit.loader";
 import type { ConsultationDetail } from "../../types";
@@ -7,23 +7,24 @@ import clinical from "../clinical/clinical.module.scss";
 import { ConsultationStatusBadge } from "../clinical/ConsultationStatusBadge";
 import { PageMessage } from "../clinical/PageMessage";
 import { PatientClinicalHeaderCard } from "../clinical/PatientClinicalHeaderCard";
-import detail from "../detail/detail.module.scss";
 import { EditConsultationForm } from "./EditConsultationForm";
 
 function ConsultationFacts({ consultation }: { consultation: ConsultationDetail }) {
   return (
-    <dl className={detail.meta} aria-label="Datos de la consulta">
-      <dt>Estado</dt>
-      <dd>
-        <ConsultationStatusBadge status={consultation.status} />
-      </dd>
-      <dt>Fecha de atención</dt>
-      <dd>
-        <time dateTime={consultation.attendedAt.toISOString()}>{formatDateTime(consultation.attendedAt)}</time>
-      </dd>
-      <dt>Veterinario responsable</dt>
-      <dd>{consultation.veterinarian.name}</dd>
-    </dl>
+    <Card>
+      <DescriptionList
+        label="Datos de la consulta"
+        items={[
+          { key: "status", term: "Estado", detail: <ConsultationStatusBadge status={consultation.status} /> },
+          {
+            key: "attended",
+            term: "Fecha de atención",
+            detail: <time dateTime={consultation.attendedAt.toISOString()}>{formatDateTime(consultation.attendedAt)}</time>,
+          },
+          { key: "vet", term: "Veterinario responsable", detail: consultation.veterinarian.name },
+        ]}
+      />
+    </Card>
   );
 }
 
@@ -41,16 +42,10 @@ export function EditConsultationView({ result }: { result: Exclude<EditLoadResul
           detail={consultation}
           intro={
             <>
-              <div className={clinical.heading}>
-                <h1>Editar borrador</h1>
-                <p className={clinical.muted}>Guarda los cambios cuando termines. El veterinario responsable no cambia.</p>
-              </div>
+              <PageHeader title="Editar borrador" description="Guarda los cambios cuando termines. El veterinario responsable no cambia." />
               {patient && <PatientClinicalHeaderCard patient={patient} />}
               {patient && !patient.active && (
-                <p className={clinical.notice}>
-                  <span aria-hidden="true">ℹ</span>
-                  Paciente desactivado: puedes completar este borrador, pero no registrar consultas nuevas.
-                </p>
+                <Alert tone="info">Paciente desactivado: puedes completar este borrador, pero no registrar consultas nuevas.</Alert>
               )}
               <ConsultationFacts consultation={consultation} />
             </>
@@ -62,12 +57,8 @@ export function EditConsultationView({ result }: { result: Exclude<EditLoadResul
 
   return (
     <main className={clinical.page}>
-      <Link href={ROUTES.home} className={clinical.back}>
-        ← Inicio
-      </Link>
-      <div className={clinical.heading}>
-        <h1>Editar borrador</h1>
-      </div>
+      <BackLink href={ROUTES.home}>Inicio</BackLink>
+      <PageHeader title="Editar borrador" />
       {result.kind === "forbidden" ? (
         <PageMessage urgent icon="⛔" title="Acceso denegado" message="No tienes permiso para editar esta consulta." action={{ href: ROUTES.home, label: "Volver al inicio" }} />
       ) : result.kind === "not-found" ? (

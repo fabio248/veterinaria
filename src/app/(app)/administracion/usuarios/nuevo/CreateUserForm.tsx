@@ -1,11 +1,11 @@
 "use client";
 
 import { useActionState } from "react";
+import { Button, Field, Input, PasswordInput, Select } from "@/components/ui";
 import { createUser } from "@/lib/users/actions";
 import type { CreateUserFormState, RoleOption } from "@/lib/users/types";
-import { FormField } from "../FormField";
 import { FormStatus } from "../FormStatus";
-import { RoleSelect } from "../RoleSelect";
+import { RoleOptions } from "../RoleOptions";
 import styles from "../users.module.scss";
 
 export type CreateUserFormProps = { roles: RoleOption[] };
@@ -19,23 +19,31 @@ export function CreateUserForm({ roles }: CreateUserFormProps) {
 
   return (
     <form action={formAction} className={styles.form} noValidate>
-      <FormField id="name" label="Nombre completo" errors={errors.name} inputProps={{ defaultValue: values.name, autoComplete: "off", required: true }} />
-      <FormField id="email" label="Correo electrónico" errors={errors.email} inputProps={{ type: "email", defaultValue: values.email, autoComplete: "off", required: true }} />
-      <FormField id="roleId" label="Rol" errors={errors.roleId}>
-        <RoleSelect key={values.roleId ?? ""} roles={roles} defaultValue={values.roleId} invalid={Boolean(errors.roleId)} />
-      </FormField>
-      <FormField
+      <Field id="name" label="Nombre completo" error={errors.name} required>
+        <Input name="name" defaultValue={values.name} autoComplete="off" />
+      </Field>
+      <Field id="email" label="Correo electrónico" error={errors.email} required>
+        <Input name="email" type="email" defaultValue={values.email} autoComplete="off" />
+      </Field>
+      <Field id="roleId" label="Rol" error={errors.roleId} required>
+        <Select key={values.roleId ?? ""} name="roleId" defaultValue={values.roleId ?? ""}>
+          <RoleOptions roles={roles} />
+        </Select>
+      </Field>
+      <Field
         id="password"
         label="Contraseña temporal"
         hint="Mínimo 8 caracteres. Compártela con la persona por un medio seguro."
-        errors={errors.password}
-        inputProps={{ type: "password", autoComplete: "new-password", required: true }}
-      />
+        error={errors.password}
+        required
+      >
+        <PasswordInput name="password" autoComplete="new-password" />
+      </Field>
       <FormStatus state={state} />
       <div className={styles.actions}>
-        <button type="submit" className={styles.primary} disabled={pending}>
+        <Button type="submit" loading={pending}>
           {pending ? "Creando…" : "Crear usuario"}
-        </button>
+        </Button>
       </div>
     </form>
   );

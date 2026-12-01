@@ -1,0 +1,150 @@
+@use '../../../styles/variables' as *;
+@use '../../../styles/mixins' as *;
+
+.table-wrap {
+  overflow-x: auto;
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: $radius-lg;
+}
+
+.table-wrap--compact {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+
+  // Child selectors only: a Table nested in a cell (diff details) keeps its own density.
+  > thead > tr > th {
+    font-weight: 600;
+    color: var(--content-primary);
+    background: var(--surface-subtle);
+  }
+
+  > tbody > tr > * {
+    color: var(--content-primary);
+  }
+}
+
+.table--md {
+  > thead > tr > th,
+  > tbody > tr > * {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  > tbody > tr:last-child > * {
+    border-bottom: 0;
+  }
+}
+
+.table--compact {
+  font-size: 14px;
+
+  > thead > tr > th,
+  > tbody > tr > * {
+    padding: 6px 10px;
+    border: 1px solid var(--border-subtle);
+  }
+}
+
+.table--top > * > tr > * {
+  vertical-align: top;
+}
+
+// Mobile-first: rows are cards of «label: value» lines; from tablet up, a regular table.
+.table--stack {
+  > thead {
+    @include visually-hidden;
+  }
+
+  > tbody {
+    display: block;
+  }
+
+  > tbody > tr {
+    display: grid;
+    gap: 6px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border-subtle);
+
+    &:last-child {
+      border-bottom: 0;
+    }
+  }
+
+  > tbody > tr > * {
+    display: grid;
+    grid-template-columns: minmax(88px, 30%) minmax(0, 1fr);
+    gap: 8px;
+    padding: 0;
+    overflow-wrap: anywhere;
+    border: 0;
+  }
+
+  > tbody > tr > *[data-label]::before {
+    content: attr(data-label);
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--content-secondary);
+  }
+
+  // The cell without a label is the card's title line.
+  > tbody > tr > *:not([data-label]) {
+    display: block;
+    font-weight: 700;
+  }
+
+  @include from($bp-tablet) {
+    > thead {
+      position: static;
+      width: auto;
+      height: auto;
+      margin: 0;
+      overflow: visible;
+      clip-path: none;
+      white-space: normal;
+    }
+
+    > tbody {
+      display: table-row-group;
+    }
+
+    > tbody > tr {
+      display: table-row;
+      padding: 0;
+    }
+
+    > tbody > tr > *,
+    > tbody > tr > *:not([data-label]) {
+      display: table-cell;
+      padding: 12px 16px;
+      font-weight: inherit;
+      overflow-wrap: normal;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    > tbody > tr:last-child > * {
+      border-bottom: 0;
+    }
+
+    > tbody > tr > *[data-label]::before {
+      content: none;
+    }
+  }
+}
+
+.table__caption {
+  padding: 12px 16px;
+  font-weight: 700;
+  text-align: left;
+}
+
+.table__caption--hidden {
+  @include visually-hidden;
+}

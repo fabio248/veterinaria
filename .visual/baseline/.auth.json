@@ -1,0 +1,15 @@
+{
+  "cookies": [
+    {
+      "name": "better-auth.session_token",
+      "value": "8uo3Th4REQXNBhPnbqrjtbkohf2B71mA.wswpqLw0eBGP8Qn%2FYus5%2BizXqEFuvEmzGffiA7KTXtE%3D",
+      "domain": "localhost",
+      "path": "/",
+      "expires": 1796756622.400689,
+      "httpOnly": true,
+      "secure": false,
+      "sameSite": "Lax"
+    }
+  ],
+  "origins": []
+}

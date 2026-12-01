@@ -1,0 +1,43 @@
+# Deletes a PR's Neon preview database (preview/<branch>) when the PR is closed,
+# merged or not. The Free plan allows 10 Neon branches per project, so stale
+# previews would otherwise block new ones. See docs/deployment.md.
+#
+# Needs repository variable NEON_PROJECT_ID and secret NEON_API_KEY.
+name: Neon preview cleanup
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions: {}
+
+jobs:
+  delete-preview-branch:
+    # develop's database is the shared testing environment: a develop → main
+    # release PR must not delete it. main has no preview database.
+    if: github.head_ref != 'develop' && github.head_ref != 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+      NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+      BRANCH: preview/${{ github.head_ref }}
+    steps:
+      - name: Install Neon CLI
+        run: npm install --global --ignore-scripts neonctl@2.22.0
+
+      - name: Delete the preview branch if it exists
+        run: |
+          if [ -z "$NEON_API_KEY" ] || [ -z "$NEON_PROJECT_ID" ]; then
+            echo "::error::Set the NEON_API_KEY secret and the NEON_PROJECT_ID variable (docs/deployment.md)."
+            exit 1
+          fi
+          # Fails loudly on a bad key or project id, so the check below can't hide it.
+          neonctl projects get "$NEON_PROJECT_ID" --output json > /dev/null
+
+          if ! neonctl branches get "$BRANCH" --project-id "$NEON_PROJECT_ID" --output json > /dev/null 2>&1; then
+            echo "No Neon branch $BRANCH (no preview was deployed, or it's already gone). Nothing to delete."
+            exit 0
+          fi
+          neonctl branches delete "$BRANCH" --project-id "$NEON_PROJECT_ID"
+          echo "Deleted Neon branch $BRANCH."

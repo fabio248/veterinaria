@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Card, CardHeader, PageContainer, PageHeader } from "@/components/ui";
 import { requirePagePermission } from "@/lib/auth/authorize";
 import { ROUTES } from "@/lib/routes";
 import { resetUserPassword, setUserActive, updateUser } from "@/lib/users/actions";
 import { getUserDetail, listRoleOptions } from "@/lib/users/queries";
-import styles from "../users.module.scss";
+import { UserStatusBadge } from "../UserStatusBadge";
 import { ActiveToggleForm } from "./ActiveToggleForm";
 import { EditUserForm } from "./EditUserForm";
 import { ResetPasswordForm } from "./ResetPasswordForm";
@@ -19,45 +19,41 @@ export default async function EditUserPage({ params }: PageProps<"/administracio
   if (!user) notFound();
 
   return (
-    <div className={styles.page}>
-      <Link href={ROUTES.admin.users} className={styles.back}>
-        ← Usuarios
-      </Link>
-      <div className={styles.heading}>
-        <div>
-          <h1>{user.name}</h1>
-          <p className={styles.meta}>{user.email}</p>
-        </div>
-        <span className={styles.status} data-active={user.active}>
-          <span aria-hidden="true">{user.active ? "●" : "○"}</span>
-          {user.active ? "Activo" : "Inactivo"}
-        </span>
-      </div>
+    <PageContainer>
+      <PageHeader
+        back={{ href: ROUTES.admin.users, label: "Usuarios" }}
+        title={user.name}
+        description={user.email}
+        badges={<UserStatusBadge active={user.active} />}
+      />
 
-      <section className={styles.section} aria-labelledby="edit-title">
-        <h2 id="edit-title">Datos y rol</h2>
+      <Card as="section" aria-labelledby="edit-title">
+        <CardHeader titleId="edit-title" title="Datos y rol" />
         <EditUserForm user={user} roles={roles} action={updateUser.bind(null, user.id)} />
-      </section>
+      </Card>
 
-      <section className={styles.section} aria-labelledby="password-title">
-        <h2 id="password-title">Contraseña</h2>
+      <Card as="section" aria-labelledby="password-title">
+        <CardHeader titleId="password-title" title="Contraseña" />
         <ResetPasswordForm action={resetUserPassword.bind(null, user.id)} />
-      </section>
+      </Card>
 
-      <section className={styles.section} aria-labelledby="status-title">
-        <h2 id="status-title">{user.active ? "Desactivar cuenta" : "Reactivar cuenta"}</h2>
-        <p>
-          {user.active
-            ? "La persona dejará de tener acceso. Sus registros y su historial se conservan."
-            : "La persona podrá volver a iniciar sesión con su contraseña."}
-        </p>
+      <Card as="section" aria-labelledby="status-title">
+        <CardHeader
+          titleId="status-title"
+          title={user.active ? "Desactivar cuenta" : "Reactivar cuenta"}
+          description={
+            user.active
+              ? "La persona dejará de tener acceso. Sus registros y su historial se conservan."
+              : "La persona podrá volver a iniciar sesión con su contraseña."
+          }
+        />
         <ActiveToggleForm
           key={String(user.active)}
           userName={user.name}
           active={user.active}
           action={setUserActive.bind(null, user.id, !user.active)}
         />
-      </section>
-    </div>
+      </Card>
+    </PageContainer>
   );
 }
