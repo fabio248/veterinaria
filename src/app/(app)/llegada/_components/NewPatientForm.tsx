@@ -2,12 +2,23 @@
 
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useFormik, type FormikErrors } from 'formik'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 
-import { ChipGroup } from '@/components/form/ChipGroup'
-import { TextField } from '@/components/form/TextField'
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Choice,
+  ChoiceGroup,
+  Field,
+  IconButtonLink,
+  InlineMessage,
+  Input,
+  Stepper,
+  type Tone,
+} from '@/components/ui'
 import { PatientSex, PatientSpecies } from '@/generated/prisma/enums'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useElapsedFlag } from '@/hooks/useElapsedFlag'
@@ -80,7 +91,30 @@ type Values = {
   visit: VisitFieldsValue
 }
 
-type FieldErrors = Partial<Record<Exclude<keyof Values, 'visit'> | 'companionFirstNames' | 'companionPhone', string>>
+type ErrorField = Exclude<keyof Values, 'visit'> | 'companionFirstNames' | 'companionPhone'
+type FieldErrors = Partial<Record<ErrorField, string>>
+
+const STEP_NAMES = [copy.sections.pet, copy.sections.owner, copy.sections.today]
+const LAST_STEP = STEP_NAMES.length - 1
+
+/**
+ * The validated fields of each step, in on-screen order. «Siguiente» checks only its step's
+ * fields (with the same `validate` as the final submit); a failed submit or a server error opens
+ * the step holding the first problem.
+ */
+const STEP_FIELDS: readonly (readonly ErrorField[])[] = [
+  ['fileNumber', 'petName', 'species', 'speciesOther', 'sex', 'ageAmount', 'birthDate'],
+  ['ownerPhone', 'ownerFirstNames', 'ownerLastNames', 'ownerDui'],
+  ['companionFirstNames', 'companionPhone'],
+]
+const FIELD_ORDER = STEP_FIELDS.flat()
+
+function stepOf(field: ErrorField) {
+  return STEP_FIELDS.findIndex((fields) => fields.includes(field))
+}
+
+/** Where focus goes after the next render: a step's heading (step change) or a field to fix. */
+type FocusTarget = { kind: 'heading'; step: number } | { kind: 'field'; field: ErrorField }
 
 const INITIAL_VALUES: Values = {
   fileNumber: '',
@@ -120,11 +154,44 @@ export function NewPatientForm({ initialOwner }: { initialOwner: LinkedOwner | n
   const confirmNotDuplicate = useRef(false)
   const router = useRouter()
   const formRef = useRef<HTMLFormElement>(null)
+  const headingRefs = useRef<(HTMLHeadingElement | null)[]>([])
+  const headingId = useId()
   // Survives a reload: resubmitting the same registration after a lost response never creates it twice.
   const requestKey = useRequestKey('new-patient')
   /** false = keep the suggested number and let the server assign it (`fileNumber: null`). */
   const [fileNumberEdited, setFileNumberEdited] = useState(false)
   const [serverErrors, setServerErrors] = useState<FieldErrors>({})
+  /**
+   * The step on screen. The others stay mounted (only hidden), so nothing typed is lost and the
+   * one form still holds every field.
+   */
+  const [step, setStep] = useState(0)
+  /** Steps whose «Siguiente» was tried: their errors show without a blur. */
+  const [checkedSteps, setCheckedSteps] = useState<ReadonlySet<number>>(() => new Set())
+  const [focusTarget, setFocusTarget] = useState<FocusTarget | null>(null)
+
+  const goToStep = (next: number) => {
+    setStep(next)
+    setFocusTarget({ kind: 'heading', step: next })
+  }
+  const showField = (field: ErrorField) => {
+    setStep(stepOf(field))
+    setFocusTarget({ kind: 'field', field })
+  }
+
+  useEffect(() => {
+    if (!focusTarget) return
+    if (focusTarget.kind === 'heading') {
+      headingRefs.current[focusTarget.step]?.focus()
+      return
+    }
+    const form = formRef.current
+    const section = headingRefs.current[stepOf(focusTarget.field)]?.closest('section')
+    const control =
+      form?.querySelector<HTMLElement>(`[name="${focusTarget.field}"]`) ??
+      section?.querySelector<HTMLElement>('[aria-invalid="true"]')
+    control?.focus()
+  }, [focusTarget])
 
   const suggestion = useQuery({
     queryKey: ['next-file-number'],
@@ -161,7 +228,11 @@ export function NewPatientForm({ initialOwner }: { initialOwner: LinkedOwner | n
         setDuplicates({ kind: DUPLICATE_KIND.PERSON_DUI, candidates: [details.person as DuplicatePersonCandidate] })
       }
       const fieldErrors = error.code ? byCode[error.code] : undefined
-      if (fieldErrors) setServerErrors(fieldErrors)
+      if (!fieldErrors) return
+      setServerErrors(fieldErrors)
+      // Take the user to the step holding the field and focus it.
+      const first = FIELD_ORDER.find((field) => fieldErrors[field])
+      if (first) showField(first)
     },
   })
   const isSlow = useElapsedFlag(mutation.isPending, SLOW_AFTER_MS)
@@ -259,30 +330,52 @@ export function NewPatientForm({ initialOwner }: { initialOwner: LinkedOwner | n
   }
 
   const errors: FieldErrors = { ...(formik.errors as FieldErrors), ...serverErrors }
-  const errorFor = (field: keyof FieldErrors) =>
-    formik.submitCount > 0 || formik.touched[field as keyof Values] || serverErrors[field] ? errors[field] : undefined
+  const errorFor = (field: ErrorField) =>
+    formik.submitCount > 0 ||
+    checkedSteps.has(stepOf(field)) ||
+    formik.touched[field as keyof Values] ||
+    serverErrors[field]
+      ? errors[field]
+      : undefined
+  /** Chips don't blur: re-validate on change once their step has shown its errors. */
+  const revalidateChips = formik.submitCount > 0 || checkedSteps.has(step)
 
-  // After a failed submit, take the user to the first problem.
-  const failedSubmits = formik.submitCount
-  useEffect(() => {
-    if (failedSubmits === 0 || formik.isValid) return
-    formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
-  }, [failedSubmits, formik.isValid])
-  useEffect(() => {
-    if (Object.keys(serverErrors).length === 0) return
-    formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
-  }, [serverErrors])
-
-  const missingCount = formik.submitCount > 0 ? Object.keys(formik.errors).length : 0
   const takenByOther = availability.data && !availability.data.available ? availability.data : null
 
-  let fileNumberStatus: React.ReactNode = null
+  /** «Siguiente»: the same rules as the final submit, limited to this step's fields. */
+  const goNext = () => {
+    const allErrors = validate(values)
+    void formik.setErrors(allErrors as FormikErrors<Values>)
+    setCheckedSteps((current) => new Set(current).add(step))
+    const first = STEP_FIELDS[step].find((field) => allErrors[field] || (field === 'fileNumber' && takenByOther))
+    if (first) showField(first)
+    else goToStep(step + 1)
+  }
+
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault()
+    if (step < LAST_STEP) {
+      goNext()
+      return
+    }
+    // A problem left in an earlier step (or a reactivated rule): open that step first.
+    const allErrors = validate(values)
+    const first = FIELD_ORDER.find((field) => allErrors[field])
+    if (first) showField(first)
+    void formik.submitForm()
+  }
+
+  const stepChecked = formik.submitCount > 0 || checkedSteps.has(step)
+  const missingCount = stepChecked ? STEP_FIELDS[step].filter((field) => (formik.errors as FieldErrors)[field]).length : 0
+
+  let fileNumberStatus: { tone: Tone | 'neutral'; text: string } | null = null
   if (!fileNumberEdited) {
-    fileNumberStatus = suggestion.isPending ? copy.computing : suggestion.isError ? copy.autoLater : null
+    if (suggestion.isPending) fileNumberStatus = { tone: 'neutral', text: copy.computing }
+    else if (suggestion.isError) fileNumberStatus = { tone: 'neutral', text: copy.autoLater }
   } else if (manualNumber && isValidFileNumber(manualNumber)) {
-    if (availability.isFetching || manualNumber !== debouncedNumber) fileNumberStatus = copy.checking
-    else if (availability.isError) fileNumberStatus = copy.checkFailed
-    else if (availability.data?.available) fileNumberStatus = `✓ ${copy.available}`
+    if (availability.isFetching || manualNumber !== debouncedNumber) fileNumberStatus = { tone: 'neutral', text: copy.checking }
+    else if (availability.isError) fileNumberStatus = { tone: 'warning', text: copy.checkFailed }
+    else if (availability.data?.available) fileNumberStatus = { tone: 'success', text: copy.available }
   }
   const fileNumberError =
     errorFor('fileNumber') ??
@@ -296,248 +389,288 @@ export function NewPatientForm({ initialOwner }: { initialOwner: LinkedOwner | n
 
   const showBanner = mutation.isError && !Object.keys(serverErrors).length && !duplicates
 
+  const stepHeading = (index: number) => (
+    <h2
+      id={`${headingId}-${index}`}
+      ref={(element) => {
+        headingRefs.current[index] = element
+      }}
+      tabIndex={-1}
+      className={styles['new-patient-form__step-title']}
+    >
+      {STEP_NAMES[index]}
+    </h2>
+  )
+
   return (
-    <form ref={formRef} className={styles['new-patient-form']} onSubmit={formik.handleSubmit} noValidate>
+    <form ref={formRef} className={styles['new-patient-form']} onSubmit={submit} noValidate>
       <header className={styles['new-patient-form__header']}>
-        <Link href={ROUTES.arrival} className={styles['new-patient-form__back']}>
-          {copy.cancel}
-        </Link>
-        <h1 className={styles['new-patient-form__title']}>{copy.title}</h1>
+        <div className={styles['new-patient-form__title-row']}>
+          <IconButtonLink href={ROUTES.arrival} icon="close" label={copy.cancel} />
+          <h1 className={styles['new-patient-form__title']}>{copy.title}</h1>
+        </div>
         <p className={styles['new-patient-form__intro']}>{copy.intro}</p>
+        <Stepper steps={STEP_NAMES} current={step} label={copy.steps} />
       </header>
 
-      {missingCount > 0 ? (
-        <p role="alert" className={styles['new-patient-form__summary']}>
-          {formCopy.missing(missingCount)}
-        </p>
-      ) : null}
+      {missingCount > 0 ? <Alert tone="error" role="alert" title={formCopy.missing(missingCount)} /> : null}
 
-      <section className={`${styles['new-patient-form__section']} ${styles['new-patient-form__section--wide']}`}>
-        <h2 className={styles['new-patient-form__section-title']}>{copy.sections.fileNumber}</h2>
-        <TextField
-          label={copy.fileNumber}
-          required
-          name="fileNumber"
-          autoComplete="off"
-          autoCapitalize="characters"
-          maxLength={40}
-          value={fileNumberEdited ? values.fileNumber : (suggestion.data?.suggested ?? '')}
-          placeholder={suggestion.isPending ? copy.computing : undefined}
-          onChange={(event) => {
-            setFileNumberEdited(true)
-            setServerErrors(({ fileNumber, ...rest }) => (void fileNumber, rest))
-            void setFieldValue('fileNumber', event.target.value)
-          }}
-          onBlur={(event) => {
-            if (fileNumberEdited) void setFieldValue('fileNumber', canonicalFileNumber(event.target.value))
-            formik.handleBlur(event)
-          }}
-          error={fileNumberError}
-          hint={copy.fileNumberHint}
-          trailing={
-            <span className={styles['new-patient-form__file-status']}>
-              {!fileNumberEdited && suggestion.data ? (
-                <span className={styles['new-patient-form__badge']}>{copy.suggested}</span>
-              ) : null}
-              {fileNumberStatus ? <span>{fileNumberStatus}</span> : null}
-              {fileNumberEdited && suggestion.data ? (
-                <button
-                  type="button"
-                  className={styles['new-patient-form__link']}
-                  onClick={() => {
-                    setFileNumberEdited(false)
-                    void setFieldValue('fileNumber', '')
-                  }}
-                >
-                  {copy.useSuggested(suggestion.data.suggested)}
-                </button>
-              ) : null}
-            </span>
-          }
-        />
-      </section>
+      <section
+        hidden={step !== 0}
+        aria-labelledby={`${headingId}-0`}
+        className={styles['new-patient-form__step']}
+      >
+        {stepHeading(0)}
+        <Card variant="recessed" padding="sm" className={styles['new-patient-form__file-number']}>
+          <Field label={copy.fileNumber} required hint={copy.fileNumberHint} error={fileNumberError}>
+            <Input
+              name="fileNumber"
+              autoComplete="off"
+              autoCapitalize="characters"
+              maxLength={40}
+              value={fileNumberEdited ? values.fileNumber : (suggestion.data?.suggested ?? '')}
+              placeholder={suggestion.isPending ? copy.computing : undefined}
+              onChange={(event) => {
+                setFileNumberEdited(true)
+                setServerErrors(({ fileNumber, ...rest }) => (void fileNumber, rest))
+                void setFieldValue('fileNumber', event.target.value)
+              }}
+              onBlur={(event) => {
+                if (fileNumberEdited) void setFieldValue('fileNumber', canonicalFileNumber(event.target.value))
+                formik.handleBlur(event)
+              }}
+            />
+          </Field>
+          <div className={styles['new-patient-form__file-status']}>
+            {!fileNumberEdited && suggestion.data ? <Badge tone="info">{copy.suggested}</Badge> : null}
+            {fileNumberStatus ? (
+              <InlineMessage tone={fileNumberStatus.tone}>{fileNumberStatus.text}</InlineMessage>
+            ) : null}
+            {fileNumberEdited && suggestion.data ? (
+              <Button
+                variant="text"
+                size="sm"
+                onClick={() => {
+                  setFileNumberEdited(false)
+                  void setFieldValue('fileNumber', '')
+                }}
+              >
+                {copy.useSuggested(suggestion.data.suggested)}
+              </Button>
+            ) : null}
+          </div>
+        </Card>
 
-      <section className={styles['new-patient-form__section']}>
-        <h2 className={styles['new-patient-form__section-title']}>{copy.sections.pet}</h2>
-        <TextField
-          label={copy.petName}
-          required
-          name="petName"
-          autoComplete="off"
-          autoCapitalize="words"
-          maxLength={60}
-          value={values.petName}
-          onChange={formik.handleChange}
-          onBlur={formik.handleBlur}
-          error={errorFor('petName')}
-        />
-        <ChipGroup
-          legend={copy.species}
-          name="species"
-          required
-          options={SPECIES_OPTIONS}
-          value={values.species}
-          onChange={(next) => void setFieldValue('species', next)}
-          error={errorFor('species')}
-        />
-        {values.species === PatientSpecies.OTHER ? (
-          <TextField
-            label={copy.speciesOther}
-            required
-            name="speciesOther"
+        <Field label={copy.petName} required error={errorFor('petName')}>
+          <Input
+            name="petName"
             autoComplete="off"
-            maxLength={40}
-            value={values.speciesOther}
+            autoCapitalize="words"
+            maxLength={60}
+            value={values.petName}
             onChange={formik.handleChange}
             onBlur={formik.handleBlur}
-            error={errorFor('speciesOther')}
           />
-        ) : null}
-        <ChipGroup
-          legend={copy.sex}
-          name="sex"
-          required
-          options={SEX_OPTIONS}
-          value={values.sex}
-          onChange={(next) => void setFieldValue('sex', next)}
-          error={errorFor('sex')}
-        />
-        <ChipGroup
-          legend={copy.age}
-          name="ageMode"
-          options={AGE_MODE_OPTIONS}
-          value={values.ageMode}
-          onChange={(next) => void setFieldValue('ageMode', next)}
-        />
-        {values.ageMode === AGE_MODE.APPROX ? (
-          <div className={styles['new-patient-form__age']}>
-            <TextField
-              label={copy.ageAmount}
-              name="ageAmount"
-              inputMode="numeric"
-              pattern="[0-9]*"
+        </Field>
+        <ChoiceGroup legend={copy.species} error={errorFor('species')}>
+          {SPECIES_OPTIONS.map((option) => (
+            <Choice
+              key={option.value}
+              type="radio"
+              appearance="chip"
+              name="species"
+              value={option.value}
+              checked={values.species === option.value}
+              onChange={() => void setFieldValue('species', option.value, revalidateChips)}
+              label={option.label}
+            />
+          ))}
+        </ChoiceGroup>
+        {values.species === PatientSpecies.OTHER ? (
+          <Field label={copy.speciesOther} required error={errorFor('speciesOther')}>
+            <Input
+              name="speciesOther"
               autoComplete="off"
-              maxLength={2}
-              value={values.ageAmount}
+              maxLength={40}
+              value={values.speciesOther}
               onChange={formik.handleChange}
               onBlur={formik.handleBlur}
+            />
+          </Field>
+        ) : null}
+        <ChoiceGroup legend={copy.sex} error={errorFor('sex')}>
+          {SEX_OPTIONS.map((option) => (
+            <Choice
+              key={option.value}
+              type="radio"
+              appearance="chip"
+              name="sex"
+              value={option.value}
+              checked={values.sex === option.value}
+              onChange={() => void setFieldValue('sex', option.value, revalidateChips)}
+              label={option.label}
+            />
+          ))}
+        </ChoiceGroup>
+        <ChoiceGroup legend={copy.age} optional>
+          {AGE_MODE_OPTIONS.map((option) => (
+            <Choice
+              key={option.value}
+              type="radio"
+              appearance="chip"
+              name="ageMode"
+              value={option.value}
+              checked={values.ageMode === option.value}
+              onChange={() => void setFieldValue('ageMode', option.value)}
+              label={option.label}
+            />
+          ))}
+        </ChoiceGroup>
+        {values.ageMode === AGE_MODE.APPROX ? (
+          <div className={styles['new-patient-form__age']}>
+            <Field
+              label={copy.ageAmount}
               error={errorFor('ageAmount')}
               hint={values.ageUnit === AGE_UNIT.MONTHS ? `0 = ${copy.underOneMonth.toLowerCase()}` : undefined}
-            />
-            <ChipGroup
-              legend={copy.ageUnit}
-              name="ageUnit"
-              required
-              options={AGE_UNIT_OPTIONS}
-              value={values.ageUnit}
-              onChange={(next) => void setFieldValue('ageUnit', next)}
-            />
+            >
+              <Input
+                name="ageAmount"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                autoComplete="off"
+                maxLength={2}
+                value={values.ageAmount}
+                onChange={formik.handleChange}
+                onBlur={formik.handleBlur}
+              />
+            </Field>
+            <ChoiceGroup legend={copy.ageUnit}>
+              {AGE_UNIT_OPTIONS.map((option) => (
+                <Choice
+                  key={option.value}
+                  type="radio"
+                  appearance="chip"
+                  name="ageUnit"
+                  value={option.value}
+                  checked={values.ageUnit === option.value}
+                  onChange={() => void setFieldValue('ageUnit', option.value)}
+                  label={option.label}
+                />
+              ))}
+            </ChoiceGroup>
           </div>
         ) : (
-          <TextField
-            label={copy.ageDate}
-            name="birthDate"
-            type="date"
-            max={clinicToday()}
-            value={values.birthDate}
+          <Field label={copy.ageDate} error={errorFor('birthDate')}>
+            <Input
+              name="birthDate"
+              type="date"
+              max={clinicToday()}
+              value={values.birthDate}
+              onChange={formik.handleChange}
+              onBlur={formik.handleBlur}
+            />
+          </Field>
+        )}
+        <Field label={copy.breed} optional>
+          <Input
+            name="breed"
+            autoComplete="off"
+            autoCapitalize="words"
+            maxLength={60}
+            value={values.breed}
             onChange={formik.handleChange}
             onBlur={formik.handleBlur}
-            error={errorFor('birthDate')}
           />
-        )}
-        <TextField
-          label={copy.breed}
-          name="breed"
-          autoComplete="off"
-          autoCapitalize="words"
-          maxLength={60}
-          value={values.breed}
-          onChange={formik.handleChange}
-          onBlur={formik.handleBlur}
-        />
+        </Field>
       </section>
 
-      <section className={styles['new-patient-form__section']}>
-        <h2 className={styles['new-patient-form__section-title']}>{copy.sections.owner}</h2>
+      <section
+        hidden={step !== 1}
+        aria-labelledby={`${headingId}-1`}
+        className={styles['new-patient-form__step']}
+      >
+        {stepHeading(1)}
         {linkedOwner ? (
-          <div className={styles['new-patient-form__owner-card']}>
+          <Card variant="recessed" padding="sm" className={styles['new-patient-form__owner-card']}>
             <span>
               <span className={styles['new-patient-form__owner-label']}>{copy.ownerLinked}: </span>
               <strong>{linkedOwner.displayName}</strong>
               {linkedOwner.phoneMasked ? ` · ${linkedOwner.phoneMasked}` : null}
             </span>
-            <button type="button" onClick={() => setLinkedOwner(null)} className={styles['new-patient-form__link']}>
+            <Button variant="text" size="sm" onClick={() => setLinkedOwner(null)}>
               {copy.changeOwner}
-            </button>
-          </div>
+            </Button>
+          </Card>
         ) : (
           <>
-            <TextField
-              label={copy.ownerPhone}
-              name="ownerPhone"
-              type="tel"
-              inputMode="tel"
-              autoComplete="off"
-              maxLength={20}
-              value={values.ownerPhone}
-              onChange={formik.handleChange}
-              onBlur={formik.handleBlur}
-              error={errorFor('ownerPhone')}
-              hint={copy.ownerPhoneHint}
-            />
+            <Field label={copy.ownerPhone} optional hint={copy.ownerPhoneHint} error={errorFor('ownerPhone')}>
+              <Input
+                name="ownerPhone"
+                type="tel"
+                inputMode="tel"
+                autoComplete="off"
+                maxLength={20}
+                value={values.ownerPhone}
+                onChange={formik.handleChange}
+                onBlur={formik.handleBlur}
+              />
+            </Field>
             <div className={styles['new-patient-form__pair']}>
-              <TextField
-                label={copy.ownerFirstNames}
-                required
-                name="ownerFirstNames"
-                autoComplete="off"
-                autoCapitalize="words"
-                maxLength={80}
-                value={values.ownerFirstNames}
-                onChange={formik.handleChange}
-                onBlur={formik.handleBlur}
-                error={errorFor('ownerFirstNames')}
-              />
-              <TextField
-                label={copy.ownerLastNames}
-                required
-                name="ownerLastNames"
-                autoComplete="off"
-                autoCapitalize="words"
-                maxLength={80}
-                value={values.ownerLastNames}
-                onChange={formik.handleChange}
-                onBlur={formik.handleBlur}
-                error={errorFor('ownerLastNames')}
-              />
+              <Field label={copy.ownerFirstNames} required error={errorFor('ownerFirstNames')}>
+                <Input
+                  name="ownerFirstNames"
+                  autoComplete="off"
+                  autoCapitalize="words"
+                  maxLength={80}
+                  value={values.ownerFirstNames}
+                  onChange={formik.handleChange}
+                  onBlur={formik.handleBlur}
+                />
+              </Field>
+              <Field label={copy.ownerLastNames} required error={errorFor('ownerLastNames')}>
+                <Input
+                  name="ownerLastNames"
+                  autoComplete="off"
+                  autoCapitalize="words"
+                  maxLength={80}
+                  value={values.ownerLastNames}
+                  onChange={formik.handleChange}
+                  onBlur={formik.handleBlur}
+                />
+              </Field>
             </div>
-            <TextField
-              label={copy.dui}
-              name="ownerDui"
-              inputMode="numeric"
-              autoComplete="off"
-              placeholder="00000000-0"
-              maxLength={12}
-              value={values.ownerDui}
-              onChange={(event) => {
-                setServerErrors(({ ownerDui, ...rest }) => (void ownerDui, rest))
-                formik.handleChange(event)
-              }}
-              onBlur={formik.handleBlur}
-              error={errorFor('ownerDui')}
-            />
+            <Field label={copy.dui} optional error={errorFor('ownerDui')}>
+              <Input
+                name="ownerDui"
+                inputMode="numeric"
+                autoComplete="off"
+                placeholder="00000000-0"
+                maxLength={12}
+                value={values.ownerDui}
+                onChange={(event) => {
+                  setServerErrors(({ ownerDui, ...rest }) => (void ownerDui, rest))
+                  formik.handleChange(event)
+                }}
+                onBlur={formik.handleBlur}
+              />
+            </Field>
           </>
         )}
       </section>
 
-      <section className={`${styles['new-patient-form__section']} ${styles['new-patient-form__section--wide']}`}>
-        <h2 className={styles['new-patient-form__section-title']}>{copy.sections.today}</h2>
+      <section
+        hidden={step !== 2}
+        aria-labelledby={`${headingId}-2`}
+        className={styles['new-patient-form__step']}
+      >
+        {stepHeading(2)}
         <TodayVisitFields
           sex={values.sex}
           ownerName={linkedOwner?.displayName}
+          ownerPhoneMasked={linkedOwner?.phoneMasked}
           value={values.visit}
           errors={{ companionFirstNames: errorFor('companionFirstNames'), companionPhone: errorFor('companionPhone') }}
-          onChange={(next) => void setFieldValue('visit', next, formik.submitCount > 0)}
+          onChange={(next) => void setFieldValue('visit', next, formik.submitCount > 0 || checkedSteps.has(2))}
         />
       </section>
 
@@ -549,6 +682,8 @@ export function NewPatientForm({ initialOwner }: { initialOwner: LinkedOwner | n
             setLinkedOwner({ id: person.id, displayName: person.displayName, phoneMasked: person.phoneMasked })
             setServerErrors({})
             setDuplicates(null)
+            // Show the owner step with the chosen person in place of the typed one.
+            goToStep(1)
           }}
           onConfirmNew={() => {
             confirmNotDuplicate.current = true
@@ -559,20 +694,28 @@ export function NewPatientForm({ initialOwner }: { initialOwner: LinkedOwner | n
 
       <div className={styles['new-patient-form__footer']}>
         {showBanner ? (
-          <p role="alert" className={styles['new-patient-form__error']}>
+          <InlineMessage tone="error" role="alert">
             {errorMessage(mutation.error)}
-          </p>
+          </InlineMessage>
         ) : null}
-        {mutation.isPaused ? <p className={styles['new-patient-form__status']}>{formCopy.pending}</p> : null}
-        {isSlow && !mutation.isPaused ? <p className={styles['new-patient-form__status']}>{formCopy.slow}</p> : null}
-        <button
-          type="submit"
-          disabled={mutation.isPending}
-          onPointerDown={keepFocus}
-          className={styles['new-patient-form__submit']}
-        >
-          {mutation.isPending ? copy.submitting : copy.submit}
-        </button>
+        {mutation.isPaused ? <InlineMessage tone="warning">{formCopy.pending}</InlineMessage> : null}
+        {isSlow && !mutation.isPaused ? <InlineMessage tone="warning">{formCopy.slow}</InlineMessage> : null}
+        <div className={styles['new-patient-form__actions']}>
+          {step > 0 ? (
+            <Button variant="secondary" size="lg" iconStart="arrow-left" onClick={() => goToStep(step - 1)}>
+              {copy.back}
+            </Button>
+          ) : null}
+          {step < LAST_STEP ? (
+            <Button key="next" type="submit" size="lg" iconEnd="arrow-right" onPointerDown={keepFocus}>
+              {copy.next(STEP_NAMES[step + 1])}
+            </Button>
+          ) : (
+            <Button key="submit" type="submit" size="lg" loading={mutation.isPending} onPointerDown={keepFocus}>
+              {mutation.isPending ? copy.submitting : copy.submit}
+            </Button>
+          )}
+        </div>
       </div>
     </form>
   )

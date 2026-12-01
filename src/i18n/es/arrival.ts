@@ -75,16 +75,20 @@ export const TODAY_STATUS_LABEL = {
 export const visitFieldsCopy = {
   whoBrings: { FEMALE: '¿Quién la trae hoy?', MALE: '¿Quién lo trae hoy?', UNKNOWN: '¿Quién lo trae hoy?' },
   owner: 'El propietario',
-  ownerNamed: (name: string) => `${name} (propietario)`,
+  ownerRole: 'Propietario',
+  companionBefore: 'Lo trajo antes',
   otherPerson: 'Otra persona',
+  otherPersonHint: 'Escribe su nombre y teléfono',
   firstNames: 'Nombres',
   lastNames: 'Apellidos',
   phone: 'Teléfono',
   companionRequired: 'Escribe el nombre de quien lo trae',
   emergency: 'Emergencia',
+  emergencyOff: 'Actívala si necesita atención inmediata.',
   emergencyOn: 'Irá al inicio de la cola.',
   reasons: 'Motivo',
   note: 'Nota',
+  noteHint: 'Visible para el médico en la cola.',
   notePlaceholder: 'Ej.: vomita desde ayer',
 } as const
 
@@ -103,7 +107,10 @@ export const attachCopy = {
 export const newPatientCopy = {
   title: 'Nuevo paciente',
   intro: 'Solo lo básico; el resto se completa en el expediente.',
-  sections: { fileNumber: 'Expediente', pet: 'Mascota', owner: 'Propietario', today: 'Hoy' },
+  sections: { pet: 'Mascota', owner: 'Propietario', today: 'Hoy' },
+  steps: 'Pasos del registro',
+  next: (step: string) => `Siguiente: ${step}`,
+  back: 'Atrás',
   fileNumber: 'Nº de expediente',
   fileNumberHint: '¿Ya tiene expediente en papel? Escribe ese número.',
   suggested: 'Sugerido',
