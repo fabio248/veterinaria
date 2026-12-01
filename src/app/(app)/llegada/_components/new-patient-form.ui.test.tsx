@@ -1,13 +1,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
-import userEvent, { type UserEvent } from '@testing-library/user-event'
+import { act, render, screen, within } from '@testing-library/react'
+import userEvent, { PointerEventsCheckLevel, type UserEvent } from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { API_FAILURE, ApiRequestError } from '@/lib/http/api-client'
 import { ERROR_CODE } from '@/lib/errors'
 import { API_ROUTES } from '@/lib/routes'
 
-import { NewPatientForm } from './NewPatientForm'
+import { NewPatientForm, SUBMIT_ARM_MS } from './NewPatientForm'
 
 const post = vi.fn()
 const replace = vi.fn()
@@ -53,6 +53,18 @@ function renderForm() {
 
 const next = () => screen.getByRole('button', { name: /^Siguiente/ })
 const currentStep = () => screen.getByRole('list', { name: 'Pasos del registro' }).querySelector('[aria-current="step"]')
+
+const saveButton = () => screen.getByRole('button', { name: 'Guardar y agregar a la cola' })
+
+/** Step 3 has been on screen long enough for «Guardar» to accept a tap. */
+async function waitForSaveArmed() {
+  await act(() => new Promise((resolve) => setTimeout(resolve, SUBMIT_ARM_MS + 50)))
+}
+
+async function save(user: UserEvent) {
+  await waitForSaveArmed()
+  await user.click(saveButton())
+}
 
 async function fillPet(user: UserEvent) {
   await user.type(screen.getByLabelText('Nombre'), 'Kira')
@@ -149,7 +161,7 @@ describe('NewPatientForm steps', () => {
     expect(screen.getAllByRole('button', { name: /Guardar y agregar a la cola/ })).toHaveLength(1)
     expect(post).not.toHaveBeenCalled()
 
-    await user.click(screen.getByRole('button', { name: 'Guardar y agregar a la cola' }))
+    await save(user)
     expect(post).toHaveBeenCalledTimes(1)
     expect(post).toHaveBeenCalledWith(API_ROUTES.arrivalsNewPatient, {
       confirmNotDuplicate: false,
@@ -182,7 +194,7 @@ describe('NewPatientForm steps', () => {
     await fillOwner(user)
     await user.click(next())
 
-    await user.click(screen.getByRole('button', { name: 'Guardar y agregar a la cola' }))
+    await save(user)
     const fileNumber = await screen.findByLabelText('Nº de expediente')
     await vi.waitFor(() => expect(fileNumber).toHaveFocus())
     expect(currentStep()).toHaveTextContent('1 · Mascota')
@@ -203,12 +215,81 @@ describe('NewPatientForm steps', () => {
     await user.click(next())
     await fillOwner(user)
     await user.click(next())
-    await user.click(screen.getByRole('button', { name: 'Guardar y agregar a la cola' }))
+    await save(user)
 
     const panel = await screen.findByRole('region', { name: '¿Es alguno de estos?' })
     await user.click(within(panel).getByRole('button', { name: 'Usar a María Elena López' }))
     expect(screen.getByRole('heading', { level: 2, name: 'Propietario' })).toHaveFocus()
     expect(screen.getByText('Propietario:')).toBeVisible()
     expect(screen.queryByLabelText('Nombres')).not.toBeInTheDocument()
+  })
+
+  it('focuses the companion’s name, then a bad companion phone, when saving fails on step 3', async () => {
+    const user = userEvent.setup()
+    renderForm()
+    await screen.findByText('Sugerido')
+    await fillPet(user)
+    await user.click(next())
+    await fillOwner(user)
+    await user.click(next())
+    await user.click(screen.getByRole('radio', { name: /Otra persona/ }))
+
+    const step3 = screen.getByRole('heading', { level: 2, name: 'Hoy' }).closest('section') as HTMLElement
+    const companionName = within(step3).getByLabelText('Nombres')
+    const companionPhone = within(step3).getByLabelText(/Teléfono/)
+
+    await save(user)
+    expect(companionName).toHaveFocus()
+    expect(companionName).toHaveAccessibleDescription(/Escribe el nombre de quien lo trae/)
+    expect(post).not.toHaveBeenCalled()
+
+    await user.type(companionName, 'Luis')
+    await user.type(companionPhone, '12')
+    await user.click(saveButton())
+    await vi.waitFor(() => expect(companionPhone).toHaveFocus())
+    expect(companionPhone).toHaveAttribute('aria-invalid', 'true')
+    expect(post).not.toHaveBeenCalled()
+  })
+
+  it('ignores the second tap of a double tap on «Siguiente: Hoy», and saves on a tap once step 3 is seen', async () => {
+    const user = userEvent.setup()
+    post.mockResolvedValue({ entry: { id: 'e1' } })
+    renderForm()
+    await screen.findByText('Sugerido')
+    await fillPet(user)
+    await user.click(next())
+    await fillOwner(user)
+
+    // Both taps land on the same spot: «Siguiente: Hoy», then «Guardar» right where it was.
+    await user.click(screen.getByRole('button', { name: 'Siguiente: Hoy' }))
+    // A browser sends that tap past the button (pointer-events: none)…
+    expect(getComputedStyle(saveButton()).pointerEvents).toBe('none')
+    // …and even a click delivered to it anyway doesn't save.
+    await userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never }).click(saveButton())
+    expect(post).not.toHaveBeenCalled()
+    expect(screen.getByRole('heading', { level: 2, name: 'Hoy' })).toBeVisible()
+
+    await save(user)
+    expect(post).toHaveBeenCalledTimes(1)
+  })
+
+  it('arms «Guardar» anew each time step 3 appears', async () => {
+    const user = userEvent.setup()
+    post.mockResolvedValue({ entry: { id: 'e1' } })
+    renderForm()
+    await screen.findByText('Sugerido')
+    await fillPet(user)
+    await user.click(next())
+    await fillOwner(user)
+    await user.click(next())
+    await waitForSaveArmed()
+
+    expect(getComputedStyle(saveButton()).pointerEvents).not.toBe('none')
+
+    await user.click(screen.getByRole('button', { name: 'Atrás' }))
+    await user.click(next())
+    expect(getComputedStyle(saveButton()).pointerEvents).toBe('none')
+    await userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never }).click(saveButton())
+    expect(post).not.toHaveBeenCalled()
   })
 })

@@ -117,7 +117,9 @@ export function TodayVisitFields({
       {value.broughtBy === BROUGHT_BY_OTHER ? (
         <div className={styles['today-visit-fields__companion']}>
           <Field label={copy.firstNames} required error={errors.companionFirstNames}>
+            {/* data-field, not name: a name would add keys to the form's data. */}
             <Input
+              data-field="companionFirstNames"
               autoComplete="off"
               autoCapitalize="words"
               value={value.companionFirstNames}
@@ -134,6 +136,7 @@ export function TodayVisitFields({
           </Field>
           <Field label={copy.phone} optional error={errors.companionPhone}>
             <Input
+              data-field="companionPhone"
               type="tel"
               inputMode="tel"
               autoComplete="off"

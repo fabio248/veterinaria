@@ -58,6 +58,8 @@ import {
 
 const AVAILABILITY_DEBOUNCE_MS = 400
 const SLOW_AFTER_MS = 4_000
+/** How long step 3 must be on screen before «Guardar» accepts a tap (longer than a double tap). */
+export const SUBMIT_ARM_MS = 500
 
 const AGE_MODE = { APPROX: 'approx', DATE: 'date' } as const
 type AgeMode = (typeof AGE_MODE)[keyof typeof AGE_MODE]
@@ -170,28 +172,37 @@ export function NewPatientForm({ initialOwner }: { initialOwner: LinkedOwner | n
   const [checkedSteps, setCheckedSteps] = useState<ReadonlySet<number>>(() => new Set())
   const [focusTarget, setFocusTarget] = useState<FocusTarget | null>(null)
 
-  const goToStep = (next: number) => {
+  /** The focus target already handled, so a later re-run (errors arriving) doesn't move focus again. */
+  const focusedTarget = useRef<FocusTarget | null>(null)
+  /** Bumped on every step change: «Guardar» arms anew each time step 3 appears. */
+  const [stepVisit, setStepVisit] = useState(0)
+  const [armedVisit, setArmedVisit] = useState(-1)
+
+  const changeStep = (next: number) => {
+    if (next !== step) setStepVisit((visit) => visit + 1)
     setStep(next)
+  }
+  const goToStep = (next: number) => {
+    changeStep(next)
     setFocusTarget({ kind: 'heading', step: next })
   }
   const showField = (field: ErrorField) => {
-    setStep(stepOf(field))
+    changeStep(stepOf(field))
     setFocusTarget({ kind: 'field', field })
   }
 
+  /*
+   * «Siguiente: Hoy» and «Guardar» share a spot, so a double tap on step 2 would save with step
+   * 3's defaults (no emergency, no reason) unseen. «Guardar» ignores taps until step 3 has been on
+   * screen for SUBMIT_ARM_MS; meanwhile it doesn't take pointer events, so a test runner's
+   * actionability wait (or a deliberate tap a moment later) simply lands once it's armed.
+   */
   useEffect(() => {
-    if (!focusTarget) return
-    if (focusTarget.kind === 'heading') {
-      headingRefs.current[focusTarget.step]?.focus()
-      return
-    }
-    const form = formRef.current
-    const section = headingRefs.current[stepOf(focusTarget.field)]?.closest('section')
-    const control =
-      form?.querySelector<HTMLElement>(`[name="${focusTarget.field}"]`) ??
-      section?.querySelector<HTMLElement>('[aria-invalid="true"]')
-    control?.focus()
-  }, [focusTarget])
+    if (step !== LAST_STEP) return
+    const timer = setTimeout(() => setArmedVisit(stepVisit), SUBMIT_ARM_MS)
+    return () => clearTimeout(timer)
+  }, [step, stepVisit])
+  const submitArmed = step === LAST_STEP && armedVisit === stepVisit
 
   const suggestion = useQuery({
     queryKey: ['next-file-number'],
@@ -358,12 +369,34 @@ export function NewPatientForm({ initialOwner }: { initialOwner: LinkedOwner | n
       goNext()
       return
     }
+    // The second tap of a double tap on «Siguiente: Hoy»: step 3 hasn't been seen yet.
+    if (!submitArmed) return
     // A problem left in an earlier step (or a reactivated rule): open that step first.
     const allErrors = validate(values)
     const first = FIELD_ORDER.find((field) => allErrors[field])
     if (first) showField(first)
     void formik.submitForm()
   }
+
+  // After a step change, focus the step's heading; after an error, the field to fix. A field's
+  // error can render after this runs (Formik validates asynchronously), so a target whose control
+  // isn't found yet stays pending and is retried when the errors change.
+  useEffect(() => {
+    if (!focusTarget || focusedTarget.current === focusTarget) return
+    if (focusTarget.kind === 'heading') {
+      headingRefs.current[focusTarget.step]?.focus()
+      focusedTarget.current = focusTarget
+      return
+    }
+    const { field } = focusTarget
+    const section = headingRefs.current[stepOf(field)]?.closest('section')
+    const control =
+      formRef.current?.querySelector<HTMLElement>(`[name="${field}"], [data-field="${field}"]`) ??
+      section?.querySelector<HTMLElement>('[aria-invalid="true"]')
+    if (!control) return
+    control.focus()
+    focusedTarget.current = focusTarget
+  }, [focusTarget, formik.errors])
 
   const stepChecked = formik.submitCount > 0 || checkedSteps.has(step)
   const missingCount = stepChecked ? STEP_FIELDS[step].filter((field) => (formik.errors as FieldErrors)[field]).length : 0
@@ -711,7 +744,14 @@ export function NewPatientForm({ initialOwner }: { initialOwner: LinkedOwner | n
               {copy.next(STEP_NAMES[step + 1])}
             </Button>
           ) : (
-            <Button key="submit" type="submit" size="lg" loading={mutation.isPending} onPointerDown={keepFocus}>
+            <Button
+              key="submit"
+              type="submit"
+              size="lg"
+              loading={mutation.isPending}
+              onPointerDown={keepFocus}
+              className={submitArmed ? undefined : styles['new-patient-form__submit--arming']}
+            >
               {mutation.isPending ? copy.submitting : copy.submit}
             </Button>
           )}

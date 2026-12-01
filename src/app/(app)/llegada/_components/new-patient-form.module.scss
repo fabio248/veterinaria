@@ -140,3 +140,9 @@
     }
   }
 }
+
+// Step 3 just appeared: «Guardar» doesn't take taps yet (see SUBMIT_ARM_MS). No visual change,
+// so a deliberate tap a moment later isn't met by a flashing disabled state.
+.new-patient-form__submit--arming {
+  pointer-events: none;
+}
