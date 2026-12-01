@@ -15,7 +15,8 @@
   }
 }
 
-.arrival-search--active {
+.arrival-search--active,
+.arrival-search--with-dashboard {
   padding-top: 0;
 }
 
@@ -45,6 +46,37 @@
   }
 }
 
+.arrival-search--with-dashboard .arrival-search__intro {
+  text-align: left;
+
+  @include from($bp-desktop) {
+    flex-flow: row wrap;
+    gap: 12px;
+    align-items: flex-end;
+    justify-content: space-between;
+  }
+}
+
+.arrival-search__heading {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+// Desktop puts the register CTA next to the title; phones keep it at the bottom.
+.arrival-search__header-cta {
+  display: none;
+
+  @include from($bp-desktop) {
+    display: block;
+  }
+}
+
+.arrival-search__idle-hint {
+  font-size: 14px;
+  color: var(--content-secondary);
+}
+
 .arrival-search__title {
   font-size: 28px;
 
@@ -55,6 +87,10 @@
 
 .arrival-search__hint {
   color: var(--content-secondary);
+
+  strong {
+    color: var(--content-primary);
+  }
 }
 
 .arrival-search__banner {
@@ -159,6 +195,11 @@
   min-height: 20px;
   font-size: 14px;
   color: var(--content-secondary);
+}
+
+// Empty box with the dashboard: nothing to announce yet, so no reserved line.
+.arrival-search__helper--idle {
+  min-height: 0;
 }
 
 .arrival-search__slow {
@@ -322,6 +363,23 @@
 
   @include from($bp-tablet) {
     width: fit-content;
+    margin-left: auto;
+  }
+}
+
+.arrival-search__register--idle {
+  display: flex;
+
+  @include from($bp-desktop) {
+    display: none;
+  }
+}
+
+.arrival-search__register-idle-link {
+  flex: 1;
+
+  @include from($bp-tablet) {
+    flex: 0 0 auto;
     margin-left: auto;
   }
 }

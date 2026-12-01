@@ -1,3 +1,5 @@
+import { QueueStatus } from '@/generated/prisma/enums'
+
 export const arrivalSearchCopy = {
   title: 'Registrar llegada',
   intro: 'Busca primero, así evitamos duplicar pacientes.',
@@ -28,6 +30,44 @@ export const arrivalSearchCopy = {
   todayEntry: (label: string, turn: number) => `${label} · Turno ${turn}`,
   fileNumber: 'Expediente',
 } as const
+
+/** The «today» dashboard under the search when the box is empty. */
+export const arrivalTodayCopy = {
+  nextTurn: 'Próximo turno',
+  emergencies: (count: number) => (count === 1 ? '1 emergencia en espera' : `${count} emergencias en espera`),
+  emergencyDetail: (pet: string, turn: number, time: string) => `${pet} · Turno ${turn} · desde las ${time}`,
+  statsTitle: 'Hoy en la clínica',
+  waiting: 'En espera',
+  inAttention: 'En atención',
+  attended: 'Atendidos',
+  longestWait: 'Espera más larga:',
+  nobodyWaiting: 'Nadie en espera ahora.',
+  arrivalsTitle: 'Llegadas de hoy',
+  viewQueue: 'Ver cola',
+  moreInQueue: (count: number) => (count === 1 ? 'Y 1 más en la cola.' : `Y ${count} más en la cola.`),
+  emptyTitle: 'Aún no llega nadie hoy',
+  emptyDescription: (turn: number) => `El primer paciente que registres recibirá el turno ${turn}.`,
+  turn: 'Turno',
+  emergency: 'Emergencia',
+  recentTitle: 'Atendidos recientemente',
+  recentDescription: 'Agrégalos a la cola de hoy sin buscarlos.',
+  addToQueue: (pet: string) => `Agregar a ${pet} a la cola`,
+  openConsultations: (count: number) =>
+    count === 1
+      ? '1 consulta de días anteriores sigue sin cerrar'
+      : `${count} consultas de días anteriores siguen sin cerrar`,
+  registerNew: 'Registrar nuevo paciente',
+} as const
+
+/** Status badge text on a «Llegadas de hoy» row. */
+export const TODAY_STATUS_LABEL = {
+  [QueueStatus.WAITING]: 'En espera',
+  [QueueStatus.CALLED]: 'Llamado',
+  [QueueStatus.IN_CONSULTATION]: 'En atención',
+  [QueueStatus.DONE]: 'Atendido',
+  [QueueStatus.NO_SHOW]: 'No se presentó',
+  [QueueStatus.CANCELLED]: 'Cancelado',
+} satisfies Record<QueueStatus, string>
 
 /** «¿Quién la trae hoy?» follows the pet's sex; neutral when unknown. */
 export const visitFieldsCopy = {

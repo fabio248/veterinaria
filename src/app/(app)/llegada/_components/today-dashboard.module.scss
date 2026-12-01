@@ -1,0 +1,49 @@
+@use '../../../../styles/variables' as *;
+@use '../../../../styles/mixins' as *;
+
+// Phones and tablets: one column in reading order (alerts, counts, arrivals, recent, open
+// consultations). Desktop: arrivals and recent on the left, alerts and counts on the right.
+.today-dashboard {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 8px;
+
+  @include from($bp-desktop) {
+    display: grid;
+    grid-auto-flow: row dense;
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+    gap: 20px 24px;
+    align-items: start;
+  }
+}
+
+.today-dashboard__emergency,
+.today-dashboard__stats,
+.today-dashboard__open {
+  @include from($bp-desktop) {
+    grid-column: 2;
+  }
+}
+
+.today-dashboard__arrivals,
+.today-dashboard__recent {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  @include from($bp-desktop) {
+    grid-column: 1;
+  }
+}
+
+.today-dashboard__arrivals {
+  @include from($bp-desktop) {
+    grid-row: span 3;
+  }
+}
+
+.today-dashboard__more {
+  font-size: 14px;
+  color: var(--content-secondary);
+}

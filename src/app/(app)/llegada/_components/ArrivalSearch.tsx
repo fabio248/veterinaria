@@ -2,7 +2,7 @@
 
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
-import { useId, useRef, useState } from 'react'
+import { useId, useRef, useState, type ReactNode } from 'react'
 
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useElapsedFlag } from '@/hooks/useElapsedFlag'
@@ -19,6 +19,7 @@ import type { SearchResult } from '@/modules/arrival/schema/search.schema'
 import styles from './arrival-search.module.scss'
 import { rememberArrivalQuery } from './handoff'
 import { SearchResultRow } from './SearchResultRow'
+import { RegisterNewPatientLink } from './RegisterNewPatientLink'
 
 const DEBOUNCE_MS = 250
 const SKELETON_AFTER_MS = 300
@@ -42,11 +43,19 @@ function mostRepeatedName(result: SearchResult): { name: string; count: number }
   return best && best.count >= SAME_NAME_HINT_MIN ? best : null
 }
 
-export function ArrivalSearch() {
+type ArrivalSearchProps = {
+  /** Line under the title («mar, 1 dic · Próximo turno 12»). Without it, the intro hint shows there. */
+  subtitle?: ReactNode
+  /** Shown under the search while the box is empty («today» dashboard); typing replaces it with results. */
+  dashboard?: ReactNode
+}
+
+export function ArrivalSearch({ subtitle, dashboard }: ArrivalSearchProps = {}) {
   const [query, setQuery] = useState('')
   const [focused, setFocused] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
   const helperId = useId()
+  const hintId = useId()
   const resultsId = useId()
   const online = useOnlineStatus()
 
@@ -67,6 +76,9 @@ export function ArrivalSearch() {
 
   const active = focused || query.length > 0
   const trimmed = query.trim()
+  // Empty box: the dashboard and its register CTA. Any text: search results, exactly as before.
+  const idle = trimmed.length === 0
+  const showDashboard = idle && dashboard !== undefined
   const tooShort = trimmed.length > 0 && !isSearchable(trimmed)
   const result = searchable ? search.data : undefined
   const isRefining = search.isFetching && search.isPlaceholderData
@@ -89,10 +101,23 @@ export function ArrivalSearch() {
   }
 
   return (
-    <section className={`${styles['arrival-search']} ${active ? styles['arrival-search--active'] : ''}`}>
+    <section
+      className={[
+        styles['arrival-search'],
+        active ? styles['arrival-search--active'] : '',
+        dashboard !== undefined ? styles['arrival-search--with-dashboard'] : '',
+      ].join(' ')}
+    >
       <header className={styles['arrival-search__intro']}>
-        <h1 className={styles['arrival-search__title']}>{copy.title}</h1>
-        <p className={styles['arrival-search__hint']}>{copy.intro}</p>
+        <div className={styles['arrival-search__heading']}>
+          <h1 className={styles['arrival-search__title']}>{copy.title}</h1>
+          <p className={styles['arrival-search__hint']}>{subtitle ?? copy.intro}</p>
+        </div>
+        {showDashboard ? (
+          <div className={styles['arrival-search__header-cta']}>
+            <RegisterNewPatientLink />
+          </div>
+        ) : null}
       </header>
 
       {!online ? (
@@ -120,7 +145,7 @@ export function ArrivalSearch() {
             autoComplete="off"
             autoCorrect="off"
             spellCheck={false}
-            aria-describedby={helperId}
+            aria-describedby={subtitle !== undefined && idle ? `${hintId} ${helperId}` : helperId}
             aria-controls={resultsId}
             className={styles['arrival-search__input']}
           />
@@ -146,7 +171,17 @@ export function ArrivalSearch() {
         ) : null}
       </form>
 
-      <p id={helperId} className={styles['arrival-search__helper']} aria-live="polite">
+      {subtitle !== undefined && idle ? (
+        <p id={hintId} className={styles['arrival-search__idle-hint']}>
+          {copy.intro}
+        </p>
+      ) : null}
+
+      <p
+        id={helperId}
+        className={`${styles['arrival-search__helper']} ${showDashboard ? styles['arrival-search__helper--idle'] : ''}`}
+        aria-live="polite"
+      >
         {tooShort
           ? copy.tooShort
           : resultIsCurrent
@@ -213,6 +248,15 @@ export function ArrivalSearch() {
           </div>
         ) : null}
       </div>
+
+      {showDashboard ? (
+        <>
+          {dashboard}
+          <div className={`${styles['arrival-search__register']} ${styles['arrival-search__register--idle']}`}>
+            <RegisterNewPatientLink raised className={styles['arrival-search__register-idle-link']} />
+          </div>
+        </>
+      ) : null}
 
       {active && trimmed.length > 0 ? (
         <div className={styles['arrival-search__register']}>
