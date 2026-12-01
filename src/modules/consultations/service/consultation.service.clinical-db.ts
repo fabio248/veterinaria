@@ -13,10 +13,10 @@
  */
 import { randomUUID } from "node:crypto";
 import { afterAll, describe, expect, it, vi } from "vitest";
-import { ConsultationStatus, PatientSpecies } from "@/generated/prisma/enums";
-import type { PermissionKey, SessionUser } from "@/lib/auth/types";
-import { normalizeText } from "@/lib/text/normalize";
-import { assertServerDatabase, assertTestDatabaseUrl } from "@/test/test-db-guard";
+import { ConsultationStatus } from "@/generated/prisma/enums";
+import type { SessionUser } from "@/lib/auth/types";
+import { assertConnectedToClinicalTestDatabase, seedClinicalBase, sessionUser } from "@/test/clinical-fixtures";
+import { assertTestDatabaseUrl } from "@/test/test-db-guard";
 import type { TransactionOf } from "@/test/prisma-test-transaction";
 import { CONSULTATION_PAGE_SIZE, CONSULTATION_PREVIEW_LENGTH } from "../constants";
 import {
@@ -51,11 +51,7 @@ const { getConsultationById, listPatientConsultations } = await import("./consul
 
 afterAll(() => prisma.$disconnect());
 
-const [server] = await prisma.$queryRaw<{ db: string }[]>`SELECT current_database() AS db`;
-if (server?.db !== EXPECTED_DATABASE) {
-  await prisma.$disconnect();
-  assertServerDatabase(server?.db, EXPECTED_DATABASE);
-}
+await assertConnectedToClinicalTestDatabase(prisma, EXPECTED_DATABASE);
 
 /** The interactive transaction client of the (extended) app client. */
 type Tx = TransactionOf<typeof prisma>;
@@ -71,43 +67,16 @@ type Fixtures = {
   deactivatedPatient: string;
 };
 
-function sessionUser(id: string, name: string, permissions: PermissionKey[]): SessionUser {
-  return { id, name, email: `${id}@test.invalid`, active: true, role: { key: "test", name: "Prueba" }, permissions };
-}
-
 async function seed(tx: Tx): Promise<Fixtures> {
-  const tag = randomUUID();
-  const role = await tx.role.create({ data: { key: `test-${tag}`, name: "Rol de prueba" } });
-  const vet = await tx.user.create({ data: { name: "Dra. Prueba", email: `vet-${tag}@test.invalid`, roleId: role.id } });
-  const owner = await tx.person.create({
-    data: {
-      firstNames: "Propietario",
-      lastNames: "De Prueba",
-      nameNorm: normalizeText("Propietario De Prueba"),
-      email: `owner-${tag}@test.invalid`,
-      phone: "00000000",
-      createdById: vet.id,
-    },
-  });
-  // fileNumber: synthetic, canonical (uppercase) and unique per patient of this fixture.
-  let fileSeq = 0;
-  const patient = (name: string, deletedAt: Date | null = null) =>
-    tx.patient.create({
-      data: {
-        fileNumber: `T-${tag.slice(0, 8).toUpperCase()}-${++fileSeq}`,
-        name,
-        nameNorm: normalizeText(name),
-        species: PatientSpecies.DOG,
-        ownerId: owner.id,
-        createdById: vet.id,
-        deletedAt,
-      },
-      select: { id: true },
-    });
-  const [active, other, deactivated] = [await patient("Activo"), await patient("Otro"), await patient("Desactivado", new Date())];
+  const { users, patient } = await seedClinicalBase(tx, { vet: "Dra. Prueba" });
+  const [active, other, deactivated] = [
+    await patient("Activo"),
+    await patient("Otro"),
+    await patient("Desactivado", { deletedAt: new Date() }),
+  ];
   return {
-    reader: sessionUser(vet.id, vet.name, ["consultations:read"]),
-    vet: { id: vet.id, name: vet.name },
+    reader: sessionUser(users.vet.id, users.vet.name, ["consultations:read"]),
+    vet: { id: users.vet.id, name: users.vet.name },
     activePatient: active.id,
     otherPatient: other.id,
     deactivatedPatient: deactivated.id,

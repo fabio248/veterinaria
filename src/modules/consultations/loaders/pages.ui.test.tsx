@@ -48,11 +48,11 @@ beforeEach(() => {
 describe("edit page", () => {
   const params = () => ({ params: Promise.resolve({ consultationId: CONSULTATION }) });
 
-  it("checks consultations:write on the server before loading the consultation", async () => {
+  it("checks consultations:write and consultations:read on the server before loading the consultation", async () => {
     render(await EditConsultationPage(params()));
-    expect(auth.requirePagePermission).toHaveBeenCalledWith("consultations:write");
+    expect(auth.requirePagePermission.mock.calls).toEqual([["consultations:write"], ["consultations:read"]]);
     expect(loaders.loadConsultationEdit).toHaveBeenCalledWith(user, CONSULTATION);
-    expect(auth.requirePagePermission.mock.invocationCallOrder[0]).toBeLessThan(loaders.loadConsultationEdit.mock.invocationCallOrder[0]);
+    expect(auth.requirePagePermission.mock.invocationCallOrder[1]).toBeLessThan(loaders.loadConsultationEdit.mock.invocationCallOrder[0]);
     expect(screen.getByRole("alert")).toHaveTextContent("Consulta no encontrada");
   });
 
@@ -77,16 +77,25 @@ describe("edit page", () => {
 });
 
 describe("new consultation page", () => {
-  it("checks consultations:write on the server before loading the patient", async () => {
+  it("checks consultations:write and consultations:read on the server before loading the patient", async () => {
     render(await NewConsultationPage({ params: Promise.resolve({ patientId: PATIENT }) }));
-    expect(auth.requirePagePermission).toHaveBeenCalledWith("consultations:write");
+    expect(auth.requirePagePermission.mock.calls).toEqual([["consultations:write"], ["consultations:read"]]);
     expect(loaders.loadNewConsultation).toHaveBeenCalledWith(user, PATIENT);
-    expect(auth.requirePagePermission.mock.invocationCallOrder[0]).toBeLessThan(loaders.loadNewConsultation.mock.invocationCallOrder[0]);
+    expect(auth.requirePagePermission.mock.invocationCallOrder[1]).toBeLessThan(loaders.loadNewConsultation.mock.invocationCallOrder[0]);
     expect(screen.getByRole("alert")).toHaveTextContent("Paciente no encontrado");
   });
 
   it("loads nothing when the permission check redirects", async () => {
     auth.requirePagePermission.mockRejectedValue(new RedirectSignal("NEXT_REDIRECT"));
+    await expect(NewConsultationPage({ params: Promise.resolve({ patientId: PATIENT }) })).rejects.toBeInstanceOf(RedirectSignal);
+    expect(loaders.loadNewConsultation).not.toHaveBeenCalled();
+  });
+
+  it("loads nothing for a user with write but without read (sin acceso)", async () => {
+    auth.requirePagePermission.mockImplementation(async (permission: string) => {
+      if (permission === "consultations:read") throw new RedirectSignal("NEXT_REDIRECT");
+      return user;
+    });
     await expect(NewConsultationPage({ params: Promise.resolve({ patientId: PATIENT }) })).rejects.toBeInstanceOf(RedirectSignal);
     expect(loaders.loadNewConsultation).not.toHaveBeenCalled();
   });

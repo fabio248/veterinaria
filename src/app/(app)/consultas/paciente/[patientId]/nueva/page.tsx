@@ -8,9 +8,14 @@ export const metadata: Metadata = { title: "Nueva consulta · Veterinaria" };
 
 type NewConsultationPageProps = { params: Promise<{ patientId: string }> };
 
-/** New draft for a patient. consultations:write is checked on the server before loading anything. */
+/**
+ * New draft for a patient. consultations:write and consultations:read are
+ * checked on the server before loading anything: a write returns the full
+ * clinical record, so the service requires both.
+ */
 export default async function NewConsultationPage({ params }: NewConsultationPageProps) {
   const user = await requirePagePermission(CONSULTATION_PERMISSIONS.write);
+  await requirePagePermission(CONSULTATION_PERMISSIONS.read);
   const { patientId } = await params;
   const result = await loadNewConsultation(user, patientId);
   return <NewConsultationView result={result} patientId={patientId} />;

@@ -85,7 +85,7 @@ function detail(overrides: Record<string, unknown> = {}) {
 }
 
 function lockedRow(overrides: Record<string, unknown> = {}) {
-  return { id: CONSULTATION, status: "DRAFT", version: 1, deletedAt: null, chiefComplaint: null, diagnosis: null, plan: null, ...overrides };
+  return { id: CONSULTATION, status: "DRAFT", version: 1, deletedAt: null, ...overrides };
 }
 
 const storedFields = {
@@ -151,6 +151,16 @@ describe("session and permission", () => {
     expect(audit.runAudited).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["create", () => createConsultationDraftAction({ patientId: PATIENT })],
+    ["update", () => updateConsultationDraftAction({ id: CONSULTATION, expectedVersion: 1, plan: "x" })],
+    ["close", () => closeConsultationAction({ id: CONSULTATION, expectedVersion: 1 })],
+  ])("%s returns FORBIDDEN without writing for a user with write but without read", async (_label, run) => {
+    auth.requirePermission.mockResolvedValue(actorWith("consultations:write"));
+    await expect(run()).resolves.toMatchObject({ ok: false, code: "FORBIDDEN" });
+    expect(audit.runAudited).not.toHaveBeenCalled();
+  });
+
   it("returns FORBIDDEN if the service's own check fails (permission changed mid-request)", async () => {
     auth.requirePermission.mockResolvedValue(actorWith("consultations:read"));
     await expect(createConsultationDraftAction({ patientId: PATIENT })).resolves.toMatchObject({ ok: false, code: "FORBIDDEN" });
@@ -213,7 +223,8 @@ describe("successful writes", () => {
   });
 
   it("close saves the last changes and closes in one call", async () => {
-    repository.lockForWrite.mockResolvedValue(lockedRow({ chiefComplaint: "Vómito" }));
+    // The closing rule reads the stored fields of the locked row (findEditableFields).
+    repository.findEditableFields.mockResolvedValue({ ...storedFields, chiefComplaint: "Vómito" });
     repository.findDetailInTx.mockResolvedValue(detail({ status: "CLOSED" }));
     const result = await closeConsultationAction({ id: CONSULTATION, expectedVersion: 1, diagnosis: "Provisional", plan: "Control" });
     expect(audit.auditedUpdate).toHaveBeenCalledTimes(1);

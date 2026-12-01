@@ -32,7 +32,7 @@ const closedEntry = entry({
 });
 
 function ok(overrides: Partial<Extract<HistoryLoadResult, { kind: "ok" }>> = {}): HistoryLoadResult {
-  return { kind: "ok", patient, page: { entries: [entry(), closedEntry], nextCursor: null }, filter: "todas", cursor: undefined, canCreate: true, ...overrides };
+  return { kind: "ok", patientId: PATIENT, patient, page: { entries: [entry(), closedEntry], nextCursor: null }, filter: "todas", cursor: undefined, canCreate: true, ...overrides };
 }
 
 const renderView = (result: HistoryLoadResult) => render(<ConsultationHistoryView result={result} patientId={PATIENT} />);
@@ -133,6 +133,13 @@ describe("empty and inactive", () => {
   it("explains an empty filter", () => {
     renderView(ok({ filter: "borradores", page: { entries: [], nextCursor: null } }));
     expect(screen.getByText("Este paciente no tiene borradores pendientes.")).toBeInTheDocument();
+  });
+
+  it("without the patient header (no patients:read): the history and its links still work", () => {
+    renderView(ok({ patient: null, canCreate: false, page: { entries: [closedEntry], nextCursor: "CURSOR_2" } }));
+    expect(screen.queryByText("Luna")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Nueva consulta" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Más antiguas →" })).toHaveAttribute("href", `/consultas/paciente/${PATIENT}?cursor=CURSOR_2`);
   });
 
   it("shows a deactivated patient's history with a notice and no new consultation", () => {

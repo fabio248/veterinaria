@@ -20,9 +20,6 @@ export type LockedConsultation = {
   status: ConsultationStatus;
   version: number;
   deletedAt: Date | null;
-  chiefComplaint: string | null;
-  diagnosis: string | null;
-  plan: string | null;
 };
 
 /**
@@ -37,8 +34,8 @@ export const consultationRepository = {
    * be deactivated (an UPDATE) between this check and the consultation insert.
    * Read-only on the patients table.
    */
-  async lockPatientForShare(tx: AuditTx, patientId: string): Promise<{ id: string; deletedAt: Date | null } | null> {
-    const rows = await tx.$queryRaw<{ id: string; deletedAt: Date | null }[]>`
+  async lockPatientForShare(tx: AuditTx, patientId: string): Promise<PatientState | null> {
+    const rows = await tx.$queryRaw<PatientState[]>`
       SELECT "id", "deletedAt" FROM "patients" WHERE "id" = ${patientId} FOR SHARE`;
     return rows[0] ?? null;
   },
@@ -46,11 +43,11 @@ export const consultationRepository = {
   /**
    * Locks the consultation row FOR UPDATE and returns the state a write is
    * decided on. Concurrent writers wait, so the checks made on this state
-   * (status, version, closing fields) hold for the row that gets updated.
+   * (status, version) hold for the row that gets updated.
    */
   async lockForWrite(tx: AuditTx, id: string): Promise<LockedConsultation | null> {
     const rows = await tx.$queryRaw<LockedConsultation[]>`
-      SELECT "id", "status", "version", "deletedAt", "chiefComplaint", "diagnosis", "plan"
+      SELECT "id", "status", "version", "deletedAt"
       FROM "consultations" WHERE "id" = ${id} FOR UPDATE`;
     return rows[0] ?? null;
   },
