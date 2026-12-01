@@ -139,6 +139,64 @@
   }
 }
 
+// Sortable column header (SortableHeader): the button fills the cell so its text lines up with
+// the cells below (8px cell padding + 8px button padding = the 16px of a regular cell), and the
+// cell keeps room for the focus ring inside the scroll wrapper (which would clip it).
+.table > thead > tr > th.table__sort-header {
+  padding: 6px 8px;
+}
+
+.table--compact > thead > tr > th.table__sort-header {
+  padding: 4px;
+}
+
+.table__sort-button {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  min-height: $touch-target;
+  padding: 0 8px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--content-secondary);
+  text-align: left;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: $radius-sm;
+
+  @include fine-pointer {
+    min-height: $touch-target-fine;
+  }
+
+  .table--compact & {
+    min-height: $touch-target-fine;
+    padding: 0 6px;
+  }
+}
+
+// The arrow (not the color alone) says which column is active and in which direction.
+.table__sort-button--active {
+  color: var(--content-primary);
+}
+
+// Phones: a stacked table hides its header row, and the «Orden» chip (SortSheet) takes over.
+// visibility keeps the hidden buttons out of the tab order; the <th> keeps its aria-label.
+.table--stack .table__sort-button {
+  visibility: hidden;
+
+  @include from($bp-tablet) {
+    visibility: visible;
+  }
+}
+
+@media (hover: hover) {
+  .table__sort-button:hover {
+    color: var(--content-primary);
+    background: var(--surface-brand-subtle);
+  }
+}
+
 .table__caption {
   padding: 12px 16px;
   font-weight: 700;

@@ -26,3 +26,31 @@ export function clinicYear(now: Date = new Date()): number {
 export function dateOnly(isoDate: string): Date {
   return new Date(`${isoDate}T00:00:00Z`)
 }
+
+const ZONE_PARTS = new Intl.DateTimeFormat('en-US', {
+  timeZone: CLINIC_TIME_ZONE,
+  hourCycle: 'h23',
+  year: 'numeric',
+  month: 'numeric',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: 'numeric',
+  second: 'numeric',
+})
+
+/** Milliseconds the clinic's wall clock is ahead of UTC at `at` (negative west of Greenwich). */
+function clinicOffsetMs(at: Date): number {
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    Number(ZONE_PARTS.formatToParts(at).find((p) => p.type === type)?.value)
+  const wallClockAsUtc = Date.UTC(part('year'), part('month') - 1, part('day'), part('hour'), part('minute'), part('second'))
+  return wallClockAsUtc - Math.floor(at.getTime() / 1000) * 1000
+}
+
+/**
+ * The instant a clinic-local `YYYY-MM-DD` day starts, for comparing timestamp columns
+ * («created before today»). `@db.Date` columns compare with `dateOnly` instead.
+ */
+export function clinicDayStart(isoDate: string): Date {
+  const utcMidnight = dateOnly(isoDate)
+  return new Date(utcMidnight.getTime() - clinicOffsetMs(utcMidnight))
+}

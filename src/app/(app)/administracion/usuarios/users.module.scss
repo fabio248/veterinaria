@@ -1,3 +1,6 @@
+@use '../../../../styles/variables' as *;
+@use '../../../../styles/mixins' as *;
+
 .form {
   display: flex;
   flex-direction: column;
@@ -24,4 +27,82 @@
   flex-wrap: wrap;
   gap: 8px;
   justify-content: flex-end;
+}
+
+// Search box and status filter above the list: side by side from tablet, stacked on phones.
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+
+.toolbar__search {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+// Phones: the three options share the full width (Usuarios-movil).
+.toolbar__status {
+  flex: 1 1 100%;
+
+  > * {
+    flex: 1 1 0;
+    justify-content: center;
+  }
+
+  @include from($bp-tablet) {
+    flex: 0 0 auto;
+
+    > * {
+      flex: 0 0 auto;
+    }
+  }
+}
+
+.person {
+  display: inline-flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.person__name {
+  font-weight: 600;
+}
+
+.secondary {
+  color: var(--content-secondary);
+}
+
+.visually-hidden {
+  @include visually-hidden;
+}
+
+// Main action full width on phones (Usuario-nuevo-movil), side by side from tablet.
+.form-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  @include from($bp-tablet) {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+}
+
+// Edit page: «Datos del usuario» next to the password and access cards on desktop.
+.edit-layout {
+  display: grid;
+  gap: 20px;
+  align-items: start;
+
+  @include from($bp-desktop) {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+}
+
+.edit-layout__side {
+  display: grid;
+  gap: 20px;
 }

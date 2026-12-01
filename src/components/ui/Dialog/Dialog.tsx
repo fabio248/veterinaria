@@ -19,6 +19,11 @@ type DialogProps = {
   actions?: ReactNode
   /** `sm` 420px (confirmations, default) · `md` 560px (forms, summaries). */
   size?: 'sm' | 'md'
+  /**
+   * `center` (default): a card in the middle of the screen. `sheet`: docked to the bottom edge on
+   * phones (menus, pickers, «Más»), centered like `center` from the tablet breakpoint.
+   */
+  placement?: 'center' | 'sheet'
   /** Close on backdrop click and show a close button. Off for confirmations that need an explicit choice. */
   dismissible?: boolean
   /**
@@ -27,6 +32,12 @@ type DialogProps = {
    * Enter can't confirm.
    */
   initialFocusRef?: RefObject<HTMLElement | null>
+  /**
+   * Element focused after the dialog closes, usually the button that opened it. Pass it whenever
+   * there is one: Safari doesn't focus a tapped button, so the browser's own focus return lands
+   * on <body>. Focus moves only after `close()`, once the page is no longer inert.
+   */
+  returnFocusRef?: RefObject<HTMLElement | null>
   className?: string
 }
 
@@ -42,8 +53,10 @@ export function Dialog({
   children,
   actions,
   size = 'sm',
+  placement = 'center',
   dismissible = false,
   initialFocusRef,
+  returnFocusRef,
   className,
 }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -57,15 +70,18 @@ export function Dialog({
       dialog.showModal()
       initialFocusRef?.current?.focus()
     }
-    if (!open && dialog.open) dialog.close()
-  }, [open, initialFocusRef])
+    if (!open && dialog.open) {
+      dialog.close()
+      returnFocusRef?.current?.focus()
+    }
+  }, [open, initialFocusRef, returnFocusRef])
 
   return (
     <dialog
       ref={ref}
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
-      className={cx(styles.dialog, styles[`dialog--${size}`], className)}
+      className={cx(styles.dialog, styles[`dialog--${size}`], styles[`dialog--${placement}`], className)}
       onCancel={(event) => {
         event.preventDefault()
         onClose()

@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react'
+import Link from 'next/link'
+import type { ComponentProps, ReactNode } from 'react'
 
 import { cx } from '../cx'
 import { Icon, type IconName } from '../Icon/Icon'
@@ -37,6 +38,30 @@ export function Alert({ tone, title, children, actions, icon, raised = false, ro
         {actions ? <div className={styles.alert__actions}>{actions}</div> : null}
       </div>
     </div>
+  )
+}
+
+/**
+ * A whole banner that navigates («1 emergencia en espera» → the queue): same look as `Alert`,
+ * plus a trailing chevron. The title and message are the link's accessible name.
+ */
+export function AlertLink({
+  tone,
+  title,
+  children,
+  icon,
+  className,
+  ...props
+}: Omit<AlertProps, 'actions' | 'raised' | 'role'> & Omit<ComponentProps<typeof Link>, 'children' | 'className' | 'title'>) {
+  return (
+    <Link data-tone={tone} className={cx(styles.alert, styles[`alert--${tone}`], styles['alert--link'], className)} {...props}>
+      <Icon name={icon ?? TONE_ICONS[tone]} className={styles.alert__icon} />
+      <span className={styles.alert__body}>
+        {title ? <span className={styles.alert__title}>{title}</span> : null}{' '}
+        {children ? <span className={styles.alert__message}>{children}</span> : null}
+      </span>
+      <Icon name="chevron-right" className={styles.alert__chevron} />
+    </Link>
   )
 }
 

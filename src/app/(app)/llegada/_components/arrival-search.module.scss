@@ -15,7 +15,8 @@
   }
 }
 
-.arrival-search--active {
+.arrival-search--active,
+.arrival-search--with-dashboard {
   padding-top: 0;
 }
 
@@ -45,6 +46,37 @@
   }
 }
 
+.arrival-search--with-dashboard .arrival-search__intro {
+  text-align: left;
+
+  @include from($bp-desktop) {
+    flex-flow: row wrap;
+    gap: 12px;
+    align-items: flex-end;
+    justify-content: space-between;
+  }
+}
+
+.arrival-search__heading {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+// Desktop puts the register CTA next to the title; phones keep it at the bottom.
+.arrival-search__header-cta {
+  display: none;
+
+  @include from($bp-desktop) {
+    display: block;
+  }
+}
+
+.arrival-search__idle-hint {
+  font-size: 14px;
+  color: var(--content-secondary);
+}
+
 .arrival-search__title {
   font-size: 28px;
 
@@ -55,6 +87,10 @@
 
 .arrival-search__hint {
   color: var(--content-secondary);
+
+  strong {
+    color: var(--content-primary);
+  }
 }
 
 .arrival-search__banner {
@@ -67,7 +103,8 @@
 
 .arrival-search__bar {
   position: sticky;
-  top: calc(#{$shell-header-height} + env(safe-area-inset-top));
+  // Below the sticky phone header; the top of the viewport once the sidebar replaces it.
+  top: var(--shell-sticky-top);
   z-index: 1;
   display: flex;
   align-items: center;
@@ -160,6 +197,11 @@
   color: var(--content-secondary);
 }
 
+// Empty box with the dashboard: nothing to announce yet, so no reserved line.
+.arrival-search__helper--idle {
+  min-height: 0;
+}
+
 .arrival-search__slow {
   font-size: 14px;
   font-weight: 600;
@@ -203,53 +245,46 @@
   animation: arrival-search-pulse 1.2s ease-in-out infinite;
 }
 
-.arrival-search__error {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 16px;
-  // Soft alert pattern: feedback-error text on feedback-error-subtle.
-  font-weight: 600;
-  color: var(--feedback-error);
-  background: var(--feedback-error-subtle);
-  border-radius: $radius;
-}
-
-.arrival-search__retry {
-  min-height: $touch-target;
-  padding: 0 20px;
-  font-weight: 700;
-  color: var(--content-on-action);
-  background: var(--action-primary);
-  border-radius: $radius;
-}
-
-.arrival-search__same-name {
-  padding: 12px 16px;
-  font-weight: 600;
-  color: var(--feedback-info);
-  background: var(--feedback-info-subtle);
-  border-radius: $radius;
-}
-
 .arrival-search__person {
   list-style: none;
 }
 
 .arrival-search__person-link {
   display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: $touch-target-primary;
+  padding: 12px 14px;
+  border: 1px dashed var(--border-default);
+  border-radius: $radius-lg;
+
+  @include fine-pointer {
+    &:hover {
+      background: var(--surface-subtle);
+    }
+  }
+}
+
+.arrival-search__person-icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--content-primary);
+  background: var(--surface-subtle);
+  border-radius: $radius-pill;
+}
+
+.arrival-search__person-text {
+  display: flex;
   flex-direction: column;
   gap: 2px;
-  min-height: $touch-target-primary;
-  padding: 12px 16px;
-  border: 1.5px dashed var(--border-input);
-  border-radius: $radius;
+  min-width: 0;
 }
 
 .arrival-search__person-title {
-  font-weight: 700;
-  color: var(--content-link);
+  font-weight: 600;
 }
 
 .arrival-search__person-meta {
@@ -290,37 +325,27 @@
 }
 
 .arrival-search__register-button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: $touch-target-primary;
-  padding: 0 24px;
-  font-size: 17px;
-  font-weight: 700;
-  color: var(--content-on-action);
-  background: var(--action-primary);
-  border-radius: $radius;
-  box-shadow: var(--shadow-raised);
-
-  // Box-shadows don't stack: keep the focus ring's inner ring with the elevation.
-  &:focus-visible {
-    box-shadow:
-      0 0 0 var(--focus-ring-gap) var(--focus-ring-inner),
-      var(--shadow-raised);
-  }
-
-  &:active {
-    background: var(--action-primary-active);
-  }
-
-  @include fine-pointer {
-    &:hover {
-      background: var(--action-primary-hover);
-    }
-  }
+  width: 100%;
 
   @include from($bp-tablet) {
     width: fit-content;
+    margin-left: auto;
+  }
+}
+
+.arrival-search__register--idle {
+  display: flex;
+
+  @include from($bp-desktop) {
+    display: none;
+  }
+}
+
+.arrival-search__register-idle-link {
+  flex: 1;
+
+  @include from($bp-tablet) {
+    flex: 0 0 auto;
     margin-left: auto;
   }
 }

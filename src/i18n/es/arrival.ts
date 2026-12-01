@@ -1,3 +1,5 @@
+import { QueueStatus } from '@/generated/prisma/enums'
+
 export const arrivalSearchCopy = {
   title: 'Registrar llegada',
   intro: 'Busca primero, así evitamos duplicar pacientes.',
@@ -29,20 +31,64 @@ export const arrivalSearchCopy = {
   fileNumber: 'Expediente',
 } as const
 
+/** The «today» dashboard under the search when the box is empty. */
+export const arrivalTodayCopy = {
+  nextTurn: 'Próximo turno',
+  emergencies: (count: number) => (count === 1 ? '1 emergencia en espera' : `${count} emergencias en espera`),
+  emergencyDetail: (pet: string, turn: number, time: string) => `${pet} · Turno ${turn} · desde las ${time}`,
+  statsTitle: 'Hoy en la clínica',
+  waiting: 'En espera',
+  inAttention: 'En atención',
+  attended: 'Atendidos',
+  longestWait: 'Espera más larga:',
+  nobodyWaiting: 'Nadie en espera ahora.',
+  arrivalsTitle: 'Llegadas de hoy',
+  viewQueue: 'Ver cola',
+  moreInQueue: (count: number) => (count === 1 ? 'Y 1 más en la cola.' : `Y ${count} más en la cola.`),
+  emptyTitle: 'Aún no llega nadie hoy',
+  emptyDescription: (turn: number) => `El primer paciente que registres recibirá el turno ${turn}.`,
+  turn: 'Turno',
+  emergency: 'Emergencia',
+  recentTitle: 'Atendidos recientemente',
+  recentDescription: 'Agrégalos a la cola de hoy sin buscarlos.',
+  addToQueue: (pet: string) => `Agregar a ${pet} a la cola`,
+  openConsultations: (count: number) =>
+    count === 1
+      ? '1 consulta de días anteriores sigue sin cerrar'
+      : `${count} consultas de días anteriores siguen sin cerrar`,
+  registerNew: 'Registrar nuevo paciente',
+  loading: 'Cargando el resumen de hoy…',
+  loadFailed: 'No se pudo cargar el resumen de hoy. La búsqueda funciona igual.',
+} as const
+
+/** Status badge text on a «Llegadas de hoy» row. */
+export const TODAY_STATUS_LABEL = {
+  [QueueStatus.WAITING]: 'En espera',
+  [QueueStatus.CALLED]: 'Llamado',
+  [QueueStatus.IN_CONSULTATION]: 'En atención',
+  [QueueStatus.DONE]: 'Atendido',
+  [QueueStatus.NO_SHOW]: 'No se presentó',
+  [QueueStatus.CANCELLED]: 'Cancelado',
+} satisfies Record<QueueStatus, string>
+
 /** «¿Quién la trae hoy?» follows the pet's sex; neutral when unknown. */
 export const visitFieldsCopy = {
   whoBrings: { FEMALE: '¿Quién la trae hoy?', MALE: '¿Quién lo trae hoy?', UNKNOWN: '¿Quién lo trae hoy?' },
   owner: 'El propietario',
-  ownerNamed: (name: string) => `${name} (propietario)`,
+  ownerRole: 'Propietario',
+  companionBefore: 'Lo trajo antes',
   otherPerson: 'Otra persona',
+  otherPersonHint: 'Escribe su nombre y teléfono',
   firstNames: 'Nombres',
   lastNames: 'Apellidos',
   phone: 'Teléfono',
   companionRequired: 'Escribe el nombre de quien lo trae',
   emergency: 'Emergencia',
+  emergencyOff: 'Actívala si necesita atención inmediata.',
   emergencyOn: 'Irá al inicio de la cola.',
   reasons: 'Motivo',
   note: 'Nota',
+  noteHint: 'Visible para el médico en la cola.',
   notePlaceholder: 'Ej.: vomita desde ayer',
 } as const
 
@@ -61,7 +107,10 @@ export const attachCopy = {
 export const newPatientCopy = {
   title: 'Nuevo paciente',
   intro: 'Solo lo básico; el resto se completa en el expediente.',
-  sections: { fileNumber: 'Expediente', pet: 'Mascota', owner: 'Propietario', today: 'Hoy' },
+  sections: { pet: 'Mascota', owner: 'Propietario', today: 'Hoy' },
+  steps: 'Pasos del registro',
+  next: (step: string) => `Siguiente: ${step}`,
+  back: 'Atrás',
   fileNumber: 'Nº de expediente',
   fileNumberHint: '¿Ya tiene expediente en papel? Escribe ese número.',
   suggested: 'Sugerido',
@@ -120,8 +169,11 @@ export const ticketCopy = {
   tellPerson: (turn: number) => `Dile a la persona: turno ${turn}`,
   fileNumber: (value: string, isNew: boolean) => `Expediente ${value}${isNew ? ' (nuevo)' : ''}`,
   emergency: 'Emergencia: va al inicio de la cola',
-  broughtBy: (name: string) => `Lo trae: ${name}`,
-  nextArrival: 'Siguiente llegada',
+  arrived: (time: string) => `llegó ${time}`,
+  patient: 'Paciente',
+  broughtBy: 'Lo trae',
+  reasons: 'Motivo',
+  nextArrival: 'Registrar otra llegada',
   viewQueue: 'Ver la cola',
   undo: 'Deshacer',
   undoing: 'Deshaciendo…',

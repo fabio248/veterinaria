@@ -1,24 +1,24 @@
-.toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  align-items: center;
-  justify-content: space-between;
-}
+@use '../../../../styles/variables' as *;
 
 .list {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
   padding: 0;
   margin: 0;
   list-style: none;
 }
 
+// Anchor for the heading link's ::after, which makes the whole card the link's tap target.
+.entry {
+  position: relative;
+}
+
 .item {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
+  padding: 2px;
 }
 
 .itemHeader {
@@ -27,18 +27,57 @@
   gap: 8px;
   align-items: center;
   justify-content: space-between;
+}
 
-  h3 {
-    font-family: var(--font-sans);
-    font-size: 17px;
-    font-weight: 700;
-  }
+.itemDate {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 600;
+}
 
-  a {
-    color: var(--content-link);
-    text-decoration: underline;
-    text-underline-offset: 3px;
+.itemLink {
+  color: var(--content-secondary);
+
+  &::after {
+    position: absolute;
+    inset: 0;
+    content: '';
+    border-radius: inherit;
   }
+}
+
+.reason {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--content-primary);
+  overflow-wrap: anywhere;
+}
+
+.diagnosis {
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--content-primary);
+  overflow-wrap: anywhere;
+}
+
+.itemFooter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 8px;
+  font-size: 14px;
+  color: var(--content-secondary);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.cta {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  font-weight: 600;
+  color: var(--content-link);
 }
 
 .pagination {
@@ -46,4 +85,15 @@
   flex-wrap: wrap;
   gap: 12px;
   justify-content: space-between;
+}
+
+@media (hover: hover) {
+  .entry:hover {
+    background: var(--surface-subtle);
+  }
+
+  .entry:hover .itemLink {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }

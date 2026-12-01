@@ -68,6 +68,13 @@ h3.card-header__title {
   font-weight: 700;
 }
 
+.card-header__title.card-header__title--sm {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--content-secondary);
+}
+
 .card-header__description {
   color: var(--content-secondary);
 }

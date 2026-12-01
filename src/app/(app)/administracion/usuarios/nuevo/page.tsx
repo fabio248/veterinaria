@@ -12,8 +12,12 @@ export default async function NewUserPage() {
   const roles = await listRoleOptions();
 
   return (
-    <PageContainer>
-      <PageHeader back={{ href: ROUTES.admin.users, label: "Usuarios" }} title="Nuevo usuario" />
+    <PageContainer width="sm">
+      <PageHeader
+        back={{ href: ROUTES.admin.users, label: "Usuarios" }}
+        title="Nuevo usuario"
+        description="Entrégale la contraseña temporal en persona."
+      />
       <Card as="section" aria-label="Datos del usuario">
         <CreateUserForm roles={roles} />
       </Card>

@@ -24,6 +24,7 @@ Type: headings and body both use Figtree (`--font-sans`, loaded with `next/font`
 
 - `<html data-theme="light">` / `"dark"` forces a theme; no attribute = follow the OS (`prefers-color-scheme`).
 - In Next.js use `next-themes` with `attribute="data-theme"`, `defaultTheme="system"`, `enableSystem`, and `suppressHydrationWarning` on `<html>`.
+- `<meta name="theme-color">` (`BROWSER_THEME_COLOR` in `src/lib/theme.ts`) mirrors `surface-card` in both themes; keep it in sync.
 - Arco components follow automatically through `arco-bridge.css`. Never toggle Arco's own dark mode.
 
 ## Which token to use
@@ -37,7 +38,7 @@ Type: headings and body both use Figtree (`--font-sans`, loaded with `next/font`
 | `content-disabled` | Text/icons of **disabled controls only**. Never for placeholders or helper text (exempt from contrast, so it's too faint for real content) | any surface |
 | `content-on-action` | Label/icon inside a primary button | `action-primary` (+ `-hover`, `-active`) only |
 | `content-on-action-secondary` | Label/icon inside a secondary button | `action-secondary` (+ `-hover`) only |
-| `content-on-brand` | Text/icons on brand-colored areas (header, crimson banners) | `surface-brand` only |
+| `content-on-brand` | Text/icons on brand-colored areas (login brand tile, crimson banners) | `surface-brand` only |
 | `content-on-feedback` | Text on a **solid** feedback fill (solid badges, toasts) | `feedback-success/warning/error/info` only |
 | `content-brand` | The logo mark (brand icon) on neutral surfaces. A graphic, validated at 3:1: never for text, links or actions | `surface-page`, `surface-subtle`, `surface-card`, `surface-raised` |
 
@@ -47,10 +48,10 @@ Type: headings and body both use Figtree (`--font-sans`, loaded with `next/font`
 | Token | Use for |
 |---|---|
 | `surface-page` | App/page background |
-| `surface-subtle` | Recessed areas: sidebars, section bands, table header rows, code blocks, hero bands |
-| `surface-card` | Containers: cards, panels, modals, inputs |
+| `surface-subtle` | Recessed areas: section bands, table header rows, code blocks, hero bands |
+| `surface-card` | Containers: cards, panels, inputs, the app header and the navigation sidebar |
 | `surface-raised` | Floating UI above cards: bottom sheets, menus, popovers, dropdowns, sticky action bars. Always with `shadow-raised` (in light it is white and the shadow does the lifting; in dark it is a lighter surface) |
-| `surface-brand` | Crimson fill for strong brand moments (crimson banners, the current header). The container **must** have `data-surface="brand"` (inverts the focus ring) and its content uses `content-on-brand` |
+| `surface-brand` | Crimson fill for strong brand moments (the login brand tile, crimson banners). The container **must** have `data-surface="brand"` (inverts the focus ring) and its content uses `content-on-brand` |
 | `surface-brand-subtle` | The selected tint (teal): highlighted/selected rows, pressed toggles, callouts, active nav item background |
 | `surface-scrim` | Translucent backdrop behind a modal sheet or dialog. Never a text background |
 | `shadow-raised` | Not a color: the `box-shadow` of floating UI (sheets, sticky actions), paired with `surface-raised`. Re-add the focus inner ring when the element is focusable (see Focus ring) |

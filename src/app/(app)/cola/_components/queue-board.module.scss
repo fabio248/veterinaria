@@ -35,36 +35,22 @@
   font-size: 26px;
 }
 
-.queue-board__date {
-  font-family: var(--font-sans);
-  font-size: 18px;
-  font-weight: 600;
-  color: var(--content-secondary);
-}
-
-.queue-board__summary {
-  font-weight: 600;
-}
-
 .queue-board__freshness {
   display: flex;
   flex-wrap: wrap;
+  gap: 0 6px;
   align-items: center;
-  gap: 8px;
   font-size: 14px;
   color: var(--content-secondary);
 }
 
-.queue-board__freshness--stale {
+// Stale data: icon + text, not color alone.
+.queue-board__stale {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
   font-weight: 600;
   color: var(--feedback-warning);
-}
-
-.queue-board__refresh {
-  min-height: $touch-target;
-  font-weight: 700;
-  color: var(--content-link);
-  text-decoration: underline;
 }
 
 .queue-board__banner {
@@ -75,47 +61,29 @@
   border-radius: $radius;
 }
 
-// Horizontal scroll on narrow phones rather than wrapping into several rows.
 .queue-board__views {
   display: flex;
-  gap: 8px;
-  padding-bottom: 4px;
-  margin: 0 -16px;
-  padding-inline: 16px;
-  overflow-x: auto;
-  scrollbar-width: none;
+  flex-direction: column;
+  gap: 4px;
 
   @include from($bp-tablet) {
-    flex-wrap: wrap;
-    margin: 0;
-    padding-inline: 0;
-    overflow: visible;
+    max-width: 520px;
   }
 }
 
-.queue-board__view {
-  display: inline-flex;
-  flex-shrink: 0;
+.queue-board__more-views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 4px;
   align-items: center;
-  gap: 6px;
-  min-height: $touch-target;
-  padding: 0 14px;
-  font-weight: 600;
-  white-space: nowrap;
-  background: var(--surface-card);
-  border: 1.5px solid var(--border-input);
-  border-radius: $radius-pill;
-
-  &[aria-pressed='true'] {
-    color: var(--content-on-action);
-    background: var(--action-primary);
-    border-color: var(--action-primary);
-  }
+  font-size: 14px;
+  color: var(--content-secondary);
 }
 
-.queue-board__count {
-  font-variant-numeric: tabular-nums;
-  opacity: 0.85;
+.queue-board__more-view {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
 }
 
 // Phone: sticks above the tab bar, after the list in reading order.
@@ -135,14 +103,9 @@
   }
 }
 
+// The shared primary Button; on phones it floats over the list (raised), from tablet it sits
+// flat at the top of the list.
 .queue-board__call-button {
-  min-height: $touch-target-primary;
-  padding: 0 20px;
-  font-size: 17px;
-  font-weight: 700;
-  color: var(--content-on-action);
-  background: var(--action-primary);
-  border-radius: $radius;
   box-shadow: var(--shadow-raised);
 
   // Box-shadows don't stack: keep the focus ring's inner ring with the elevation.
@@ -153,15 +116,34 @@
   }
 
   &:disabled {
-    color: var(--content-secondary);
-    background: var(--surface-subtle);
     box-shadow: none;
   }
 
   @include from($bp-tablet) {
     align-self: flex-start;
     box-shadow: none;
+
+    &:focus-visible {
+      box-shadow: 0 0 0 var(--focus-ring-gap) var(--focus-ring-inner);
+    }
   }
+}
+
+.queue-board__call-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+}
+
+.queue-board__call-title {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.queue-board__call-detail {
+  font-size: 14px;
+  font-weight: 500;
 }
 
 .queue-board__conflict {
@@ -181,19 +163,6 @@
   gap: 8px;
 }
 
-.queue-board__plain-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: $touch-target;
-  padding: 0 16px;
-  font-weight: 700;
-  color: var(--content-link);
-  background: var(--surface-card);
-  border: 1.5px solid var(--border-input);
-  border-radius: $radius;
-}
-
 .queue-board__error {
   font-weight: 600;
   color: var(--feedback-error);
@@ -210,7 +179,9 @@
 }
 
 .queue-board__group-title {
-  font-family: var(--font-sans);
+  display: flex;
+  gap: 6px;
+  align-items: center;
   font-size: 15px;
   font-weight: 700;
   color: var(--content-secondary);
@@ -259,7 +230,8 @@
     max(16px, env(safe-area-inset-left));
   overflow-y: auto;
   overscroll-behavior: contain;
-  background: var(--surface-card);
+  // Phone/tablet: a bottom sheet (floating UI). Desktop resets it to an in-page card below.
+  background: var(--surface-raised);
   border-radius: $radius-lg $radius-lg 0 0;
   box-shadow: var(--shadow-raised);
 
@@ -272,13 +244,13 @@
 
   @include from($bp-desktop) {
     position: sticky;
-    top: calc(#{$shell-header-height} + 16px);
+    top: calc(var(--shell-sticky-top) + 16px);
     right: auto;
     bottom: auto;
     left: auto;
     z-index: auto;
     width: auto;
-    max-height: calc(100dvh - #{$shell-header-height} - 32px);
+    max-height: calc(100dvh - var(--shell-sticky-top) - 32px);
     transform: none;
     background: var(--surface-card);
     border: 1px solid var(--border-default);

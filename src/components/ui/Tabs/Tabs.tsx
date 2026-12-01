@@ -13,8 +13,12 @@ type SegmentedControlProps<T extends string> = {
   /** Selected option; null while unknown (e.g. before hydration), so none is pressed. */
   value: T | null
   onChange: (value: T) => void
-  /** `pills` (default): separate rounded buttons · `segmented`: joined, for 2–3 short settings. */
-  appearance?: 'pills' | 'segmented'
+  /**
+   * `pills` (default): separate rounded buttons · `segmented`: joined, for 2–3 short settings ·
+   * `stats`: equal tiles in a recessed track with a large count over the label, for 2–4 views
+   * that each show a count («4 En espera»). The label stays first in the accessible name.
+   */
+  appearance?: 'pills' | 'segmented' | 'stats'
   className?: string
 }
 
@@ -40,8 +44,8 @@ export function SegmentedControl<T extends string>({
           onClick={() => onChange(option.value)}
           className={styles.tabs__item}
         >
-          {option.label}
-          {option.count !== undefined ? <span className={styles.tabs__count}>{option.count}</span> : null}
+          <span className={styles.tabs__label}>{option.label}</span>
+          {option.count !== undefined ? <> <span className={styles.tabs__count}>{option.count}</span></> : null}
         </button>
       ))}
     </div>

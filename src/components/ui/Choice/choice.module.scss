@@ -80,6 +80,32 @@
   }
 }
 
+.choice--row {
+  display: flex;
+  min-height: $touch-target-primary;
+  padding: 0 12px;
+  border: 1.5px solid transparent;
+  border-radius: $radius;
+
+  // Tint + border + the checked radio: never color alone.
+  &:has(.choice__input:checked) {
+    font-weight: 600;
+    background: var(--surface-brand-subtle);
+    border-color: var(--action-primary);
+  }
+}
+
+// Same rule as Button size="sm": dense only with a mouse, never below 48px on touch.
+.choice--sm.choice--tile,
+.choice--sm.choice--chip {
+  @include fine-pointer {
+    gap: 8px;
+    min-height: $touch-target-fine;
+    padding: 4px 12px;
+    font-size: 15px;
+  }
+}
+
 .choice-group {
   display: flex;
   flex-direction: column;
@@ -96,6 +122,10 @@
   padding: 0;
   font-weight: 600;
   color: var(--content-primary);
+}
+
+.choice-group__legend--hidden {
+  @include visually-hidden;
 }
 
 .choice-group__optional {
@@ -124,7 +154,8 @@
 
 @media (hover: hover) {
   .choice--tile:not(:has(.choice__input:checked, .choice__input:disabled)):hover,
-  .choice--chip:not(:has(.choice__input:checked, .choice__input:disabled)):hover {
+  .choice--chip:not(:has(.choice__input:checked, .choice__input:disabled)):hover,
+  .choice--row:not(:has(.choice__input:checked, .choice__input:disabled)):hover {
     background: var(--surface-subtle);
   }
 }

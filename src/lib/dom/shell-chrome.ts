@@ -1,5 +1,5 @@
 /**
- * The app shell's persistent chrome (skip link, brand header, tab bars). A modal sheet
+ * The app shell's persistent chrome (skip link, header, sidebar, tab bar). A modal sheet
  * makes it inert together with the page content, so keyboard and screen-reader users
  * can't reach controls hidden under the scrim.
  */

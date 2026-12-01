@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { QueueStatus } from '@/generated/prisma/enums'
 
-import { canTransition } from './constants'
+import { canTransition, nextTurnNumber } from './constants'
 
 describe('canTransition', () => {
   it('lets a waiting entry be cancelled and restored', () => {
@@ -16,5 +16,13 @@ describe('canTransition', () => {
 
   it('does not cancel an entry already in consultation', () => {
     expect(canTransition(QueueStatus.IN_CONSULTATION, QueueStatus.CANCELLED)).toBe(false)
+  })
+})
+
+describe('nextTurnNumber', () => {
+  it('starts the day at 1 and follows the last turn handed out', () => {
+    expect(nextTurnNumber(undefined)).toBe(1)
+    expect(nextTurnNumber(0)).toBe(1)
+    expect(nextTurnNumber(11)).toBe(12)
   })
 })
