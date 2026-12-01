@@ -2,12 +2,14 @@
 
 import { useActionState } from "react";
 import { Alert, Button, Field, Input, PasswordInput } from "@/components/ui";
+import { authCopy } from "@/i18n/es/auth";
 import { login } from "./actions";
 import styles from "./page.module.scss";
 import type { LoginFormState } from "./types";
 
 const initialState: LoginFormState = {};
 const ERROR_ID = "login-error";
+const copy = authCopy.login;
 
 export function LoginForm() {
   const [state, formAction, pending] = useActionState(login, initialState);
@@ -15,11 +17,11 @@ export function LoginForm() {
   const errorProps = state.error ? { "aria-invalid": true, "aria-describedby": ERROR_ID } : {};
 
   return (
-    <form action={formAction} className={styles.form} noValidate>
-      <Field id="email" label="Correo electrónico" required>
+    <form action={formAction} className={styles["login__form"]} noValidate>
+      <Field id="email" label={copy.email} required>
         <Input name="email" type="email" autoComplete="username" defaultValue={state.email} {...errorProps} />
       </Field>
-      <Field id="password" label="Contraseña" required>
+      <Field id="password" label={copy.password} required>
         <PasswordInput name="password" autoComplete="current-password" {...errorProps} />
       </Field>
 
@@ -32,7 +34,7 @@ export function LoginForm() {
       )}
 
       <Button type="submit" size="lg" fullWidth loading={pending}>
-        {pending ? "Iniciando sesión…" : "Iniciar sesión"}
+        {pending ? copy.submitting : copy.submit}
       </Button>
     </form>
   );
