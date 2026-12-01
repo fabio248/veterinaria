@@ -18,6 +18,21 @@ describe('Field', () => {
     expect(input).toBeRequired()
   })
 
+  it('keeps the label linked when the id is set on the Field or on the control', () => {
+    render(
+      <>
+        <Field id="email" label="Correo">
+          <Input />
+        </Field>
+        <Field label="Clave">
+          <PasswordInput id="password" />
+        </Field>
+      </>,
+    )
+    expect(screen.getByRole('textbox', { name: 'Correo' })).toHaveAttribute('id', 'email')
+    expect(screen.getByLabelText('Clave')).toBeInTheDocument()
+  })
+
   it('leaves a control without an error valid', () => {
     render(
       <Field label="Nombre">

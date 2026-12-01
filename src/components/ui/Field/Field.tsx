@@ -50,7 +50,7 @@ type FieldProps = {
   requirement?: ReactNode
   /** Visually hides the label (it stays the accessible name). Only when the context makes it obvious. */
   hideLabel?: boolean
-  /** Id of the control. Generated when omitted. */
+  /** Id of the control (set it here, not on the control: the control takes the Field's id). Generated when omitted. */
   id?: string
   className?: string
 }

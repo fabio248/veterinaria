@@ -22,7 +22,8 @@ type AriaProps = {
 export function useControlAria(props: AriaProps, ...extraDescribedBy: Array<string | undefined>) {
   const field = useFieldControl()
   return {
-    id: props.id ?? field?.id,
+    // Inside a Field the label points at the Field's id, so it wins: pass `id` to <Field>.
+    id: field?.id ?? props.id,
     'aria-describedby': joinIds(field?.describedBy, props['aria-describedby'], ...extraDescribedBy),
     'aria-invalid': props['aria-invalid'] ?? (field?.invalid || undefined),
     'aria-required': props['aria-required'] ?? (field?.required || undefined),
