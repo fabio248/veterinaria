@@ -10,6 +10,15 @@ import { clearLoginFailures, isLoginBlocked, recordLoginFailure } from "./login-
 
 const SIGN_IN_PATH = "/sign-in/email";
 
+/**
+ * Origins of the current Vercel deployment: its unique URL and its branch URL.
+ * Preview URLs change with every deploy, so they can't be set in BETTER_AUTH_URL.
+ * Empty outside Vercel.
+ */
+const vercelOrigins = [process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL]
+  .filter((host): host is string => Boolean(host))
+  .map((host) => `https://${host}`);
+
 /** Rate-limit key for the client IP. */
 function ipKey(headers: Headers | undefined) {
   return clientIp(headers) ?? "unknown";
@@ -21,6 +30,9 @@ function signInEmail(body: unknown) {
 }
 
 export const auth = betterAuth({
+  // Production and local dev set BETTER_AUTH_URL; Vercel previews fall back to their own URL.
+  baseURL: process.env.BETTER_AUTH_URL ?? vercelOrigins[0],
+  trustedOrigins: vercelOrigins,
   database: prismaAdapter(prisma, { provider: "postgresql" }),
   emailAndPassword: {
     enabled: true,

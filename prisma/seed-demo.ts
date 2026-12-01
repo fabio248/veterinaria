@@ -4,7 +4,7 @@
  * ages, and hand-typed paper expediente numbers — including `<year>-3`, which the
  * auto allocator must skip.
  *
- * Called by prisma/seed.ts after the roles and dev users exist (never in production).
+ * Called by prisma/seed.ts after the roles and dev users exist (never in production; Vercel previews are allowed).
  * Skips itself when the database already has patients.
  */
 import { PatientSex, PatientSpecies } from '@/generated/prisma/enums'
