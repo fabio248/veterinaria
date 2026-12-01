@@ -12,7 +12,7 @@ export type ButtonStyleProps = {
   /**
    * - `primary`: the one main action of a view or section.
    * - `secondary`: outlined, for the other actions next to a primary.
-   * - `accent`: teal secondary CTA (design system `action-secondary`). Rare.
+   * - `accent`: filled neutral secondary CTA (design system `action-secondary`). Rare.
    * - `ghost`: low emphasis, toolbars and destructive actions (never red: see design system).
    * - `text`: looks like a link; for inline or tertiary actions.
    */

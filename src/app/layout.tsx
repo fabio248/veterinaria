@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next'
-import { Figtree, Fraunces } from 'next/font/google'
+import { Figtree } from 'next/font/google'
 
 import { shellCopy } from '@/i18n/es/shell'
 import { BROWSER_THEME_COLOR } from '@/lib/theme'
@@ -12,12 +12,6 @@ import { Providers } from './providers'
 const figtree = Figtree({
   subsets: ['latin'],
   variable: '--font-figtree',
-  display: 'swap',
-})
-
-const fraunces = Fraunces({
-  subsets: ['latin'],
-  variable: '--font-fraunces',
   display: 'swap',
 })
 
@@ -48,7 +42,7 @@ export default function RootLayout({
 }>) {
   return (
     // next-themes sets data-theme before hydration, hence suppressHydrationWarning.
-    <html lang="es-SV" className={`${figtree.variable} ${fraunces.variable}`} suppressHydrationWarning>
+    <html lang="es-SV" className={figtree.variable} suppressHydrationWarning>
       <body>
         <Providers>{children}</Providers>
       </body>
