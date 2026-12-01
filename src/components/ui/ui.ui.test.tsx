@@ -28,6 +28,7 @@ import {
   SortableHeader,
   SortSheet,
   StatGroup,
+  Stepper,
   Table,
   Textarea,
   type SortField,
@@ -585,5 +586,41 @@ describe('ActionRowList', () => {
     )
     expect(screen.getAllByRole('link')).toHaveLength(1)
     expect(screen.getByRole('link', { name: 'Agregar a Toby a la cola' })).toHaveAttribute('href', '/llegada/paciente/p1')
+  })
+})
+
+describe('Stepper', () => {
+  const STEPS = ['Mascota', 'Propietario', 'Hoy']
+
+  it('marks the current step with aria-current and says «Paso N de M»', () => {
+    render(<Stepper steps={STEPS} current={1} />)
+    const list = screen.getByRole('list', { name: 'Pasos' })
+    const items = within(list).getAllByRole('listitem')
+    expect(items.map((item) => item.getAttribute('aria-current'))).toEqual([null, 'step', null])
+    expect(items[1]).toHaveTextContent('2 · Propietario')
+    expect(screen.getByText(/Paso 2 de 3/)).toHaveTextContent('Paso 2 de 3: Propietario')
+  })
+
+  it('marks completed steps with an icon and a text, not color alone', () => {
+    render(<Stepper steps={STEPS} current={2} />)
+    const [first, second, third] = screen.getAllByRole('listitem')
+    for (const done of [first, second]) {
+      expect(done).toHaveTextContent('(completado)')
+      expect(done.querySelector('svg[aria-hidden="true"]')).not.toBeNull()
+    }
+    expect(third).not.toHaveTextContent('completado')
+    expect(third.querySelector('svg')).toBeNull()
+    expect(third).toHaveAttribute('aria-current', 'step')
+  })
+
+  it('announces the step change politely, unless the page does it', () => {
+    const { rerender } = render(<Stepper steps={STEPS} current={0} />)
+    const count = screen.getByText(/Paso 1 de 3/)
+    expect(count).toHaveAttribute('aria-live', 'polite')
+    rerender(<Stepper steps={STEPS} current={1} />)
+    expect(count).toHaveTextContent('Paso 2 de 3: Propietario')
+
+    rerender(<Stepper steps={STEPS} current={1} announce={false} />)
+    expect(screen.getByText(/Paso 2 de 3/)).not.toHaveAttribute('aria-live')
   })
 })

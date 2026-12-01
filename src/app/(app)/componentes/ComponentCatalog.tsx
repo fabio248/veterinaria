@@ -41,6 +41,7 @@ import {
   SortSheet,
   sortRows,
   StatGroup,
+  Stepper,
   Switch,
   Table,
   TabNav,
@@ -66,6 +67,7 @@ const SECTIONS = [
   ['cards', 'Card y DescriptionList'],
   ['stats', 'StatGroup'],
   ['rows', 'ActionRow y ActionRowList'],
+  ['stepper', 'Stepper'],
   ['navigation', 'PageHeader, tabs y Pagination'],
   ['table', 'Table'],
   ['sorting', 'SortableHeader y SortSheet'],
@@ -124,6 +126,7 @@ export function ComponentCatalog() {
   const [dialog, setDialog] = useState<'confirm' | 'form' | 'sheet' | null>(null)
   const [sort, setSort] = useState<SortValue<DemoSortKey>>({ key: 'name', direction: 'asc' })
   const sortedRows = sortRows(DEMO_SORT_ROWS, sort, (row, key) => row[key])
+  const [step, setStep] = useState(0)
   const [status, setStatus] = useState<LiveAlertMessage | null>({ tone: 'success', message: 'Borrador guardado.' })
 
   return (
@@ -594,6 +597,28 @@ export function ComponentCatalog() {
                 trailing={<IconButtonLink href={ROUTES.arrival} icon="plus" variant="tint" label="Agregar a Toby a la cola" />}
               />
             </ActionRowList>
+          </Demo>
+        </div>
+      </Section>
+
+      <Section
+        id="stepper"
+        title="Stepper"
+        description="Indicador de pasos de un formulario largo («Paso 1 de 3»). El paso actual lleva aria-current; los completados, ícono y texto. El formulario maneja el paso, los botones y el foco."
+      >
+        <div className={styles.grid}>
+          <Demo code='<Stepper steps={["Mascota", "Propietario", "Hoy"]} current={step} />' wide>
+            <div className={styles.stack}>
+              <Stepper steps={['Mascota', 'Propietario', 'Hoy']} current={step} />
+              <div className={styles.row}>
+                <Button variant="secondary" iconStart="arrow-left" disabled={step === 0} onClick={() => setStep((value) => value - 1)}>
+                  Atrás
+                </Button>
+                <Button iconEnd="arrow-right" disabled={step === 2} onClick={() => setStep((value) => value + 1)}>
+                  Siguiente
+                </Button>
+              </div>
+            </div>
           </Demo>
         </div>
       </Section>

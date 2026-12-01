@@ -36,6 +36,7 @@ demo) rather than styling a one-off.
 | Tappable list row | `ActionRowButton` / `ActionRowLink` | `accent="alert"` for emergencies; `labelMeta` for a file number on the title line |
 | Rows grouped in one card with dividers | `ActionRowList` (+ `ActionRowNumber` for a turn tile) | Each child becomes a list item |
 | Row whose action is a trailing button/link | `ActionRowStatic` | Keeps the row text out of the link name |
+| Form split into steps («Paso 1 de 3») | `Stepper` | Indicator only: the form keeps one `<form>`, hides the other steps' groups and moves focus to the step heading |
 | Screen title | `PageHeader` (+ `BackLink`), `PageContainer` | One h1 per page |
 | Switch views on the page | `SegmentedControl` (`pills` / `segmented`) | aria-pressed buttons |
 | Filter links (URL) | `TabNav` | aria-current="page" |

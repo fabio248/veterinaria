@@ -31,6 +31,7 @@ export {
 } from './sort'
 export { SortSheet } from './SortSheet/SortSheet'
 export { StatGroup, type Stat } from './StatGroup/StatGroup'
+export { Stepper } from './Stepper/Stepper'
 export { Switch } from './Switch/Switch'
 export { SortableHeader } from './Table/SortableHeader'
 export { Table } from './Table/Table'
