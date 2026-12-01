@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useRef } from "react";
+import { useActionState, useState } from "react";
+import { Button, Dialog } from "@/components/ui";
 import type { setUserActive } from "@/lib/users/actions";
 import type { UserFormState } from "@/lib/users/types";
 import { FormStatus } from "../FormStatus";
@@ -20,16 +21,16 @@ const initialState: UserFormState = {};
 /** Deactivate (with confirmation) or reactivate a user. */
 export function ActiveToggleForm({ userName, active, action }: ActiveToggleFormProps) {
   const [state, formAction, pending] = useActionState(action, initialState);
-  const dialogRef = useRef<HTMLDialogElement>(null);
+  const [confirming, setConfirming] = useState(false);
 
   if (!active) {
     return (
       <form action={formAction} className={styles.form}>
         <FormStatus state={state} />
         <div className={styles.actions}>
-          <button type="submit" className={styles.ghost} disabled={pending}>
+          <Button type="submit" variant="ghost" loading={pending}>
             Reactivar usuario
-          </button>
+          </Button>
         </div>
       </form>
     );
@@ -39,22 +40,23 @@ export function ActiveToggleForm({ userName, active, action }: ActiveToggleFormP
     <div className={styles.form}>
       <FormStatus state={state} />
       <div className={styles.actions}>
-        <button type="button" className={styles.ghost} onClick={() => dialogRef.current?.showModal()}>
+        <Button variant="ghost" onClick={() => setConfirming(true)}>
           Desactivar usuario
-        </button>
+        </Button>
       </div>
-      <dialog ref={dialogRef} className={styles.dialog} aria-labelledby="deactivate-title">
-        <h2 id="deactivate-title">¿Desactivar a {userName}?</h2>
-        <p>No podrá iniciar sesión y se cerrarán sus sesiones abiertas. Puedes reactivarlo después.</p>
-        <form action={formAction} onSubmit={() => dialogRef.current?.close()} className={styles.actions}>
-          <button type="submit" className={styles.ghost} disabled={pending}>
+      <Dialog
+        open={confirming}
+        onClose={() => setConfirming(false)}
+        title={`¿Desactivar a ${userName}?`}
+        description="No podrá iniciar sesión y se cerrarán sus sesiones abiertas. Puedes reactivarlo después."
+      >
+        <form action={formAction} onSubmit={() => setConfirming(false)} className={styles["dialog-actions"]}>
+          <Button type="submit" variant="ghost" disabled={pending}>
             Sí, desactivar
-          </button>
-          <button type="button" className={styles.primary} onClick={() => dialogRef.current?.close()}>
-            Cancelar
-          </button>
+          </Button>
+          <Button onClick={() => setConfirming(false)}>Cancelar</Button>
         </form>
-      </dialog>
+      </Dialog>
     </div>
   );
 }
