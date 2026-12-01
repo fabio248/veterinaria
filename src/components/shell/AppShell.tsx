@@ -4,51 +4,59 @@ import { shellCopy } from '@/i18n/es/shell'
 import { ROUTES } from '@/lib/routes'
 
 import styles from './app-shell.module.scss'
-import { ShellMenuButton, ShellMenuPanel, type ShellLink } from './ShellMenu'
-import { ShellNav } from './ShellNav'
+import { BrandMark } from './BrandMark'
+import { ShellAccountButton, ShellAccountPanel } from './ShellAccount'
+import { ShellAccountDetails } from './ShellAccountDetails'
+import { ShellFrame } from './ShellFrame'
+import { ShellSidebar } from './ShellSidebar'
+import { ShellTabBar } from './ShellTabBar'
+import type { ShellNavItem } from './nav'
+import type { SidebarState } from './sidebar-cookie'
 
 const MAIN_ID = 'contenido'
 
 type AppShellProps = {
-  /** The signed-in user, shown in the «⋯» menu. */
+  /** The signed-in user, shown in the account menu and the sidebar. */
   user: { name: string; roleName: string }
-  /** Administration pages this user may open (already filtered by permission). */
-  adminLinks: ShellLink[]
+  /** Destinations this user may open (already filtered by permission; see buildShellNav). */
+  navItems: ShellNavItem[]
+  /** Sidebar state read from the per-user cookie, so the first render is already right. */
+  sidebarState: SidebarState
+  sidebarCookieName: string
   children: React.ReactNode
 }
 
 /**
- * Mobile-first chrome: brand header + bottom tab bar on phones; from the tablet
- * breakpoint the tabs move into the header. One component tree, CSS-only adaptation.
+ * Mobile-first chrome on neutral surfaces. Phones: header (brand + account) and a bottom tab bar
+ * with «Más». Tablets: an icon rail on the left. Desktop: a sidebar the user can expand (icon +
+ * label) or collapse (rail). One component tree, CSS-only adaptation.
  */
-export function AppShell({ user, adminLinks, children }: AppShellProps) {
+export function AppShell({ user, navItems, sidebarState, sidebarCookieName, children }: AppShellProps) {
+  const account = <ShellAccountDetails user={user} />
+
   return (
-    <div className={styles['app-shell']}>
+    <ShellFrame initialSidebarState={sidebarState} sidebarCookieName={sidebarCookieName} className={styles['app-shell']}>
       <a href={`#${MAIN_ID}`} className={styles['app-shell__skip']} data-shell-chrome>
         {shellCopy.skipToContent}
       </a>
 
-      <header className={styles['app-shell__header']} data-surface="brand" data-shell-chrome>
+      <header className={styles['app-shell__header']} data-shell-chrome>
         <Link href={ROUTES.arrival} className={styles['app-shell__brand']}>
-          <svg viewBox="0 0 24 24" aria-hidden="true" className={styles['app-shell__brand-mark']}>
-            <circle cx="7" cy="7.5" r="2" />
-            <circle cx="12" cy="5.5" r="2" />
-            <circle cx="17" cy="7.5" r="2" />
-            <path d="M12 10.5c-3 0-5.5 2.2-5.5 5 0 1.9 1.4 3 3.1 3 1 0 1.6-.5 2.4-.5s1.4.5 2.4.5c1.7 0 3.1-1.1 3.1-3 0-2.8-2.5-5-5.5-5Z" />
-          </svg>
+          <BrandMark className={styles['app-shell__brand-mark']} />
           <span>{shellCopy.appShortName}</span>
         </Link>
-        <ShellNav placement="top" />
-        <ShellMenuButton />
+        <ShellAccountButton name={user.name} />
       </header>
 
-      <ShellMenuPanel user={user} adminLinks={adminLinks} />
+      <ShellSidebar items={navItems} user={user} />
+
+      <ShellAccountPanel>{account}</ShellAccountPanel>
 
       <main id={MAIN_ID} className={styles['app-shell__main']}>
         {children}
       </main>
 
-      <ShellNav placement="bottom" />
-    </div>
+      <ShellTabBar items={navItems} account={account} />
+    </ShellFrame>
   )
 }

@@ -21,13 +21,14 @@ demo) rather than styling a one-off.
 | Decorative or labelled icon | `Icon` | Decorative unless `label` is given |
 | Labelled form control | `Field` + `Input` / `PasswordInput` / `Textarea` / `Select` / `SearchInput` | `Field` wires id, aria-describedby, aria-invalid |
 | Number with unit (vitals) | `Input suffix="kg" suffixLabel="en kilogramos"` | Use `inputMode="decimal"`, not `type="number"` |
-| Radios / checkboxes | `ChoiceGroup` + `Choice` (`tile`, `chip`, `plain`) | `chip` for short thumb picks, `tile` for forms |
+| Radios / checkboxes | `ChoiceGroup` + `Choice` (`tile`, `chip`, `plain`, `row`) | `chip` for short thumb picks, `tile` for forms, `row` for pickers in a sheet |
 | On/off | `Switch` (`tone="alert"` for emergency) | |
 | Page or section banner | `Alert` | Pass `role` only when it appears after a user action |
 | Form-level status that changes | `LiveAlert` | Polite status region, errors as `role="alert"` |
 | One-line toned text (saved ✓) | `InlineMessage` | |
 | Undo / confirmation after an action | `Toast` | Caller owns timing and placement |
 | Status label | `Badge` (`pill` / `square`, tones, `solid`) | Text must say the status |
+| Person's initials next to their name | `Avatar` (`sm` / `md` / `lg`) | Decorative (aria-hidden): always write the name beside it |
 | Container | `Card` (+ `CardHeader`) | `recessed` for panels inside a card or page |
 | Key/value facts | `DescriptionList` (`stacked` / `inline`) | |
 | Tappable list row | `ActionRowButton` / `ActionRowLink` | `accent="alert"` for emergencies |
@@ -36,9 +37,12 @@ demo) rather than styling a one-off.
 | Filter links (URL) | `TabNav` | aria-current="page" |
 | Pages of results | `Pagination` | |
 | Data table | `Table` | Plain thead/tbody inside; `density="compact"` for nested |
+| Sortable columns (tablet and up) | `SortableHeader` in the table's header row | Controlled `SortValue` (`{ key, direction }`) + `SortField`s; sort client-side with `sortRows` |
+| Sorting on phones («Orden» chip + «Ordenar por» sheet) | `SortSheet` (`phoneOnly` next to a `stackOnPhone` table) | Same `fields` / `value` / `onChange` as the headers, so one state drives both |
 | Empty, not found, no access, failed | `EmptyState` | |
 | Loading | `LoadingState`, `Skeleton` | |
-| Confirmation or small form in a modal | `Dialog` | Replaces `window.confirm` |
+| Confirmation or small form in a modal | `Dialog` | Replaces `window.confirm`; pass `returnFocusRef` (the opener) so focus comes back after closing, Safari included |
+| Bottom sheet on phones (menus, pickers, «Más») | `Dialog placement="sheet"` | Docked to the bottom edge on phones, centered from tablet |
 
 ## Normalized decisions
 

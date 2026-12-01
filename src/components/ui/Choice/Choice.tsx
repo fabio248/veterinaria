@@ -17,8 +17,9 @@ type ChoiceProps = Omit<ComponentProps<'input'>, 'type' | 'children'> & {
    * - `tile`: bordered box with the native control visible (default; long labels, forms).
    * - `chip`: pill that fills when checked, control hidden (short options picked by thumb).
    * - `plain`: control and label only (dense settings, builder toolbars).
+   * - `row`: full-width list row with the control visible, tinted when checked (pickers in a sheet).
    */
-  appearance?: 'tile' | 'chip' | 'plain'
+  appearance?: 'tile' | 'chip' | 'plain' | 'row'
 }
 
 /** One checkbox or radio with its label. Group several in a <ChoiceGroup>. */
@@ -43,6 +44,8 @@ type ChoiceGroupProps = {
   optional?: boolean
   /** `row` wraps options side by side (default) · `column` stacks them. */
   layout?: 'row' | 'column'
+  /** Keep the legend for screen readers only (when a visible heading already names the group). */
+  legendHidden?: boolean
   className?: string
 }
 
@@ -50,12 +53,21 @@ type ChoiceGroupProps = {
  * Fieldset + legend around a set of Choice controls. The error is linked with
  * aria-describedby (aria-invalid isn't supported on a group, so it isn't set here).
  */
-export function ChoiceGroup({ legend, children, hint, error, optional = false, layout = 'row', className }: ChoiceGroupProps) {
+export function ChoiceGroup({
+  legend,
+  children,
+  hint,
+  error,
+  optional = false,
+  layout = 'row',
+  legendHidden = false,
+  className,
+}: ChoiceGroupProps) {
   const id = useId()
   const invalid = errorList(error).length > 0
   return (
     <fieldset className={cx(styles['choice-group'], className)} aria-describedby={joinIds(hint && `${id}-hint`, invalid && `${id}-error`)}>
-      <legend className={styles['choice-group__legend']}>
+      <legend className={cx(styles['choice-group__legend'], legendHidden && styles['choice-group__legend--hidden'])}>
         {legend}
         {optional ? <>{' '}<span className={styles['choice-group__optional']}>{formCopy.optional}</span></> : null}
       </legend>

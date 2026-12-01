@@ -17,6 +17,8 @@ const PATHS = {
   'arrow-up': <path d="M12 19V5m-6 6 6-6 6 6" />,
   'arrow-down': <path d="M12 5v14m6-6-6 6-6-6" />,
   'chevron-down': <path d="m6 9 6 6 6-6" />,
+  /** Up and down arrows: a sortable column that isn't the active sort, the «Orden» chip. */
+  sort: <path d="M7 4v16M3 8l4-4 4 4m6 12V4m-4 12 4 4 4-4" />,
   check: <path d="m5 12.5 4.5 4.5L19 7.5" />,
   plus: <path d="M12 5v14M5 12h14" />,
   edit: <path d="M4 20h4L19 9l-4-4L4 16v4Zm9-13 4 4" />,
@@ -74,6 +76,23 @@ const PATHS = {
       <circle cx="5" cy="12" r="1.75" fill="currentColor" stroke="none" />
       <circle cx="12" cy="12" r="1.75" fill="currentColor" stroke="none" />
       <circle cx="19" cy="12" r="1.75" fill="currentColor" stroke="none" />
+    </>
+  ),
+  /** Arrow entering a door frame: registering an arrival. */
+  arrival: <path d="M4 12h12m-5-5 5 5-5 5M20 5v14" />,
+  /** Bulleted list: the waiting queue. */
+  queue: <path d="M8 6h12M8 12h12M8 18h12M4 6h.5M4 12h.5M4 18h.5" />,
+  user: (
+    <>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 20c0-4 4-6 8-6s8 2 8 6" />
+    </>
+  ),
+  /** Panel with a side column: collapse or expand the sidebar. */
+  sidebar: (
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="3" />
+      <path d="M9 4v16" />
     </>
   ),
 } as const

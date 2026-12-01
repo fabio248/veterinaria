@@ -2,6 +2,7 @@ import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { startOfClinicDay, startOfNextClinicDay } from "./filters";
+import { auditOrderBy, DEFAULT_AUDIT_SORT, type AuditSort } from "./sort";
 import { auditLogSelect, type AuditActorOption, type AuditLogFilters, type AuditLogPage } from "./types";
 
 export const AUDIT_PAGE_SIZE = 25;
@@ -21,18 +22,19 @@ function whereFor(filters: AuditLogFilters): Prisma.AuditLogWhereInput {
 }
 
 /**
- * One page of the bitácora, newest first. Ordered by (createdAt, id) so
- * pagination stays stable when rows share a timestamp; `cursor` is the id
- * of the last row of the previous page. Callers must have checked `audit:read`.
+ * One page of the bitácora, newest first unless `sort` says otherwise (an allowlisted key, see
+ * `auditOrderBy`). The order always ends with `id`, so pagination stays stable when rows share a
+ * value; `cursor` is the id of the last row of the previous page in the same sort and filters.
+ * Callers must have checked `audit:read`.
  */
 export async function listAuditLog(
   filters: AuditLogFilters,
-  pageSize: number = AUDIT_PAGE_SIZE,
+  { sort = DEFAULT_AUDIT_SORT, pageSize = AUDIT_PAGE_SIZE }: { sort?: AuditSort; pageSize?: number } = {},
 ): Promise<AuditLogPage> {
   const rows = await prisma.auditLog.findMany({
     where: whereFor(filters),
     select: auditLogSelect,
-    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    orderBy: auditOrderBy(sort),
     take: pageSize + 1,
     ...(filters.cursor && { cursor: { id: filters.cursor }, skip: 1 }),
   });

@@ -6,6 +6,7 @@ import {
   ActionRowButton,
   ActionRowLink,
   Alert,
+  Avatar,
   Badge,
   Button,
   ButtonLink,
@@ -31,13 +32,19 @@ import {
   SegmentedControl,
   Select,
   Skeleton,
+  SortableHeader,
+  SortSheet,
+  sortRows,
   Switch,
   Table,
   TabNav,
   Textarea,
   Toast,
   type LiveAlertMessage,
+  type SortField,
+  type SortValue,
 } from '@/components/ui'
+import { uiCopy } from '@/i18n/es/ui'
 import { SpeciesIcon } from '@/components/SpeciesIcon'
 import { ROUTES } from '@/lib/routes'
 
@@ -49,14 +56,29 @@ const SECTIONS = [
   ['fields', 'Field e inputs'],
   ['choices', 'Choice, ChoiceGroup y Switch'],
   ['feedback', 'Alert, InlineMessage y Toast'],
-  ['badges', 'Badge'],
+  ['badges', 'Badge y Avatar'],
   ['cards', 'Card y DescriptionList'],
   ['rows', 'ActionRow'],
   ['navigation', 'PageHeader, tabs y Pagination'],
   ['table', 'Table'],
+  ['sorting', 'SortableHeader y SortSheet'],
   ['states', 'EmptyState, LoadingState y Skeleton'],
   ['dialog', 'Dialog'],
 ] as const
+
+type DemoSortKey = 'name' | 'species' | 'arrivedAt'
+
+const DEMO_SORT_FIELDS: SortField<DemoSortKey>[] = [
+  { key: 'name', label: 'Paciente' },
+  { key: 'species', label: 'Especie' },
+  { key: 'arrivedAt', label: 'Llegada', defaultDirection: 'desc', directionLabels: uiCopy.sort.chronological },
+]
+
+const DEMO_SORT_ROWS = [
+  { id: 1, name: 'Luna', species: 'Felino', arrivedAt: '08:10' },
+  { id: 2, name: 'Ámbar', species: 'Canino', arrivedAt: '09:45' },
+  { id: 3, name: 'Coco', species: 'Canino', arrivedAt: '08:55' },
+]
 
 function Section({ id, title, description, children }: { id: string; title: string; description: ReactNode; children: ReactNode }) {
   return (
@@ -92,7 +114,9 @@ export function ComponentCatalog() {
   const [theme, setTheme] = useState<'light' | 'system' | 'dark'>('system')
   const [pressed, setPressed] = useState(true)
   const [selectedRow, setSelectedRow] = useState(1)
-  const [dialog, setDialog] = useState<'confirm' | 'form' | null>(null)
+  const [dialog, setDialog] = useState<'confirm' | 'form' | 'sheet' | null>(null)
+  const [sort, setSort] = useState<SortValue<DemoSortKey>>({ key: 'name', direction: 'asc' })
+  const sortedRows = sortRows(DEMO_SORT_ROWS, sort, (row, key) => row[key])
   const [status, setStatus] = useState<LiveAlertMessage | null>({ tone: 'success', message: 'Borrador guardado.' })
 
   return (
@@ -326,6 +350,12 @@ export function ComponentCatalog() {
               <Choice type="checkbox" appearance="plain" label="Retirada" disabled />
             </ChoiceGroup>
           </Demo>
+          <Demo code='appearance="row" layout="column" legendHidden'>
+            <ChoiceGroup legend="Turno" layout="column" legendHidden>
+              <Choice type="radio" name="demo-shift" appearance="row" label="Mañana" defaultChecked />
+              <Choice type="radio" name="demo-shift" appearance="row" label="Tarde" />
+            </ChoiceGroup>
+          </Demo>
           <Demo code='<Switch tone="alert" onDescription>'>
             <Switch label="Emergencia" onDescription="Pasa al frente de la cola." tone="alert" checked={emergency} onChange={setEmergency} />
           </Demo>
@@ -392,8 +422,15 @@ export function ComponentCatalog() {
         </div>
       </Section>
 
-      <Section id="badges" title="Badge" description="Etiqueta corta de estado o categoría. El texto dice el estado; el color solo lo refuerza.">
+      <Section id="badges" title="Badge / Avatar" description="Etiqueta corta de estado o categoría. El texto dice el estado; el color solo lo refuerza.">
         <div className={styles.grid}>
+          <Demo code='<Avatar name="Médico Dev" size="sm | md | lg" />'>
+            <div className={styles.row}>
+              <Avatar name="Médico Dev" size="sm" />
+              <Avatar name="Admin Dev" />
+              <Avatar name="Practicante" size="lg" />
+            </div>
+          </Demo>
           <Demo code='shape="pill"' wide>
             <div className={styles.row}>
               <Badge>En espera</Badge>
@@ -586,6 +623,40 @@ export function ComponentCatalog() {
         </Table>
       </Section>
 
+      <Section
+        id="sorting"
+        title="SortableHeader / SortSheet"
+        description="Orden controlado: un mismo SortValue mueve los encabezados (tableta y escritorio) y el chip «Orden» con su hoja (teléfono). Ordena en el cliente con sortRows o en el servidor con el mismo valor."
+      >
+        <p className={styles.section__description}>
+          Aquí se ven los dos a la vez; en una pantalla real, <code>stackOnPhone</code> oculta los encabezados en el teléfono y{' '}
+          <code>SortSheet phoneOnly</code> oculta el chip desde 768px.
+        </p>
+        <SortSheet fields={DEMO_SORT_FIELDS} value={sort} onChange={setSort} />
+        <Table caption="Pacientes en espera" captionHidden stackOnPhone>
+          <thead role="rowgroup">
+            <tr role="row">
+              {DEMO_SORT_FIELDS.map((field) => (
+                <SortableHeader key={field.key} field={field} value={sort} onChange={setSort} />
+              ))}
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            {sortedRows.map((row) => (
+              <tr key={row.id} role="row">
+                <td role="cell">{row.name}</td>
+                <td role="cell" data-label="Especie">
+                  {row.species}
+                </td>
+                <td role="cell" data-label="Llegada">
+                  {row.arrivedAt}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </Table>
+      </Section>
+
       <Section id="states" title="EmptyState / LoadingState / Skeleton" description="Regiones sin contenido: vacío, sin resultados, no encontrado, sin acceso, cargando.">
         <div className={styles.grid}>
           <Demo code="<EmptyState action>">
@@ -611,6 +682,9 @@ export function ComponentCatalog() {
           </Button>
           <Button variant="secondary" onClick={() => setDialog('form')}>
             Publicar formulario
+          </Button>
+          <Button variant="ghost" onClick={() => setDialog('sheet')}>
+            Abrir hoja inferior
           </Button>
         </div>
         <Dialog
@@ -646,6 +720,21 @@ export function ComponentCatalog() {
           <Field label="Nota de la versión" optional>
             <Textarea rows={3} />
           </Field>
+        </Dialog>
+        <Dialog
+          open={dialog === 'sheet'}
+          onClose={() => setDialog(null)}
+          dismissible
+          placement="sheet"
+          title="Ordenar por"
+          description='placement="sheet": hoja inferior en teléfonos (menús, selectores, «Más»); centrado desde tableta.'
+        >
+          <Button variant="ghost" fullWidth onClick={() => setDialog(null)}>
+            Nombre, A–Z
+          </Button>
+          <Button variant="ghost" fullWidth onClick={() => setDialog(null)}>
+            Nombre, Z–A
+          </Button>
         </Dialog>
       </Section>
     </div>

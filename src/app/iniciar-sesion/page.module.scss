@@ -1,30 +1,178 @@
-.page {
+@use '../../styles/variables' as *;
+@use '../../styles/mixins' as *;
+
+// Phones: photo band on top, form on a card sheet that overlaps it with rounded top corners.
+// From the tablet breakpoint: photo on the left half, form centered on the right half.
+$login-band-height: 260px;
+$login-sheet-overlap: 20px;
+
+.login {
   display: flex;
   flex: 1;
+  flex-direction: column;
+  background: var(--surface-card);
+
+  @include from($bp-tablet) {
+    flex-direction: row;
+  }
+}
+
+.login__hero {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  gap: 16px;
+  align-items: flex-start;
+  justify-content: space-between;
+  height: $login-band-height;
+  // The bottom padding keeps the caption clear of the overlapping sheet.
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+    calc(#{$login-sheet-overlap} + 16px) max(16px, env(safe-area-inset-left));
+  overflow: hidden;
+  background: var(--surface-subtle);
+
+  @include from($bp-tablet) {
+    // The photo is 500px wide: never let it span more than half the viewport.
+    flex: 0 0 50%;
+    height: auto;
+    padding: 40px;
+  }
+}
+
+// Keeps the puppy's face in frame in both the short phone band and the tall half-page crop.
+.login__photo {
+  object-fit: cover;
+  object-position: 58% 25%;
+}
+
+.login__brand,
+.login__caption {
+  position: relative; // above the photo
+  color: var(--content-on-brand);
+  background: var(--surface-brand);
+  border-radius: $radius-md;
+}
+
+.login__brand {
+  display: inline-flex;
+  gap: 8px;
   align-items: center;
+  min-height: 40px;
+  padding: 6px 14px 6px 10px;
+  font-size: 17px;
+  font-weight: 700;
+
+  @include from($bp-tablet) {
+    min-height: 44px;
+    font-size: 18px;
+  }
+}
+
+.login__brand-mark {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+
+.login__caption {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  // Narrow on phones so the caption stays on the gloved hand, clear of the puppy's face.
+  max-width: 220px;
+  padding: 10px 14px;
+
+  @include from($bp-tablet) {
+    max-width: 440px;
+    padding: 20px 24px;
+    border-radius: $radius-lg;
+  }
+}
+
+.login__tagline {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.2;
+
+  @include from($bp-tablet) {
+    font-size: 28px;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+  }
+
+  @include from($bp-desktop) {
+    font-size: 32px;
+  }
+}
+
+// The phone band has room for the headline only (as in the mobile artboard).
+.login__tagline-detail {
+  display: none;
+  line-height: 1.5;
+
+  @include from($bp-tablet) {
+    display: block;
+  }
+}
+
+.login__panel {
+  position: relative;
+  display: flex;
+  flex: 1;
   justify-content: center;
-  padding: 24px 16px;
-  background: var(--surface-page);
+  margin-top: -$login-sheet-overlap;
+  padding: 28px max(20px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom))
+    max(20px, env(safe-area-inset-left));
+  background: var(--surface-card);
+  border-radius: $radius-lg $radius-lg 0 0;
+
+  @include from($bp-tablet) {
+    flex: 1 1 50%;
+    align-items: center;
+    margin-top: 0;
+    padding: 48px 24px;
+    border-radius: 0;
+  }
 }
 
-.card {
-  width: 100%;
-  max-width: 400px;
-}
-
-.content {
+.login__content {
   display: flex;
   flex-direction: column;
   gap: 24px;
+  width: 100%;
+  max-width: 380px;
 }
 
-.subtitle {
-  margin-top: 8px;
+.login__heading {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.login__title {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+
+  @include from($bp-tablet) {
+    font-size: 30px;
+  }
+}
+
+.login__subtitle {
+  line-height: 1.5;
   color: var(--content-secondary);
 }
 
-.form {
+.login__form {
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+.login__note {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--content-secondary);
 }

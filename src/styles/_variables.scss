@@ -26,6 +26,8 @@ $touch-target-fine: 36px;
 // App shell
 $shell-header-height: 56px;
 $shell-tabbar-height: 64px;
+$shell-sidebar-width: 248px; // desktop sidebar, expanded (icon + label)
+$shell-sidebar-rail-width: 72px; // icons only: tablets, and desktop when collapsed
 
 // Layering
 $z-shell: 10;

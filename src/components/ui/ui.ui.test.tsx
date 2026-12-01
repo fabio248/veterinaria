@@ -1,9 +1,31 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useRef, useState } from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { Button, Choice, ChoiceGroup, Dialog, Field, IconButton, Input, LiveAlert, PasswordInput, SearchInput, Select, Table, Textarea } from '.'
+import { emulateModalDialog } from '@/test/modal-dialog'
+
+import {
+  Avatar,
+  Button,
+  Choice,
+  ChoiceGroup,
+  Dialog,
+  Field,
+  IconButton,
+  initials,
+  Input,
+  LiveAlert,
+  PasswordInput,
+  SearchInput,
+  Select,
+  SortableHeader,
+  SortSheet,
+  Table,
+  Textarea,
+  type SortField,
+  type SortValue,
+} from '.'
 
 describe('Field', () => {
   it('names the control by its label and describes it with the hint and the error', () => {
@@ -128,6 +150,22 @@ describe('SearchInput', () => {
   })
 })
 
+describe('Avatar', () => {
+  it('takes the initials of the first and last words, accents and case kept readable', () => {
+    expect(initials('Médico Dev')).toBe('MD')
+    expect(initials('  maría   josé   ávila ')).toBe('MÁ')
+    expect(initials('Practicante')).toBe('PR')
+    expect(initials('   ')).toBe('?')
+  })
+
+  it('is decorative: hidden from assistive technology', () => {
+    const { container } = render(<Avatar name="Admin Dev" size="lg" />)
+    const avatar = container.firstElementChild
+    expect(avatar).toHaveTextContent('AD')
+    expect(avatar).toHaveAttribute('aria-hidden', 'true')
+  })
+})
+
 describe('Button', () => {
   it('is disabled and busy while loading', async () => {
     const user = userEvent.setup()
@@ -217,6 +255,71 @@ describe('Dialog', () => {
     render(<Confirm />)
     expect(screen.getByRole('button', { name: 'Cancelar' })).toHaveFocus()
   })
+
+  it('docks to the bottom edge with placement="sheet" and closes from its close button', async () => {
+    const user = userEvent.setup()
+    HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+      this.setAttribute('open', '')
+    }
+    const onClose = vi.fn()
+    render(
+      <Dialog open onClose={onClose} title="Ordenar por" placement="sheet" dismissible>
+        <Button variant="ghost">Nombre, A–Z</Button>
+      </Dialog>,
+    )
+    const sheet = screen.getByRole('dialog', { name: 'Ordenar por' })
+    expect(sheet).toHaveClass('dialog--sheet')
+    await user.click(screen.getByRole('button', { name: 'Cerrar' }))
+    expect(onClose).toHaveBeenCalledOnce()
+  })
+})
+
+describe('Dialog returnFocusRef', () => {
+  let modal: ReturnType<typeof emulateModalDialog>
+  beforeEach(() => {
+    modal = emulateModalDialog()
+  })
+  afterEach(() => modal.restore())
+
+  function Opener({ withReturnFocus = true }: { withReturnFocus?: boolean }) {
+    const [open, setOpen] = useState(false)
+    const openerRef = useRef<HTMLButtonElement>(null)
+    return (
+      <>
+        <Button ref={openerRef} onClick={() => setOpen(true)}>
+          Abrir
+        </Button>
+        <Dialog
+          open={open}
+          onClose={() => setOpen(false)}
+          title="Opciones"
+          dismissible
+          returnFocusRef={withReturnFocus ? openerRef : undefined}
+        />
+      </>
+    )
+  }
+
+  it('focuses the opener only after the dialog element is closed', async () => {
+    const user = userEvent.setup()
+    render(<Opener />)
+    const opener = screen.getByRole('button', { name: 'Abrir' })
+    await user.click(opener)
+    expect(screen.getByRole('button', { name: 'Cerrar' })).toHaveFocus()
+    modal.trackFocus(opener, 'opener')
+
+    await user.click(screen.getByRole('button', { name: 'Cerrar' }))
+    expect(modal.log).toEqual(['showModal', 'close', 'focus opener'])
+    expect(opener).toHaveFocus()
+  })
+
+  it('leaves focus to the browser without it', async () => {
+    const user = userEvent.setup()
+    render(<Opener withReturnFocus={false} />)
+    await user.click(screen.getByRole('button', { name: 'Abrir' }))
+    await user.click(screen.getByRole('button', { name: 'Cerrar' }))
+    expect(modal.log).toEqual(['showModal', 'close'])
+  })
 })
 
 describe('Table', () => {
@@ -231,5 +334,187 @@ describe('Table', () => {
       </Table>,
     )
     expect(screen.getByRole('region', { name: 'Cambios' })).toBeInTheDocument()
+  })
+})
+
+type DemoKey = 'name' | 'createdAt'
+const SORT_FIELDS: SortField<DemoKey>[] = [
+  { key: 'name', label: 'Nombre' },
+  {
+    key: 'createdAt',
+    label: 'Creación',
+    defaultDirection: 'desc',
+    directionLabels: { asc: 'más antiguo primero', desc: 'más reciente primero' },
+  },
+]
+
+describe('SortableHeader', () => {
+  function SortableTable({ initial, onChange }: { initial: SortValue<DemoKey>; onChange?: (next: SortValue<DemoKey>) => void }) {
+    const [sort, setSort] = useState(initial)
+    return (
+      <Table caption="Pacientes">
+        <thead>
+          <tr>
+            {SORT_FIELDS.map((field) => (
+              <SortableHeader
+                key={field.key}
+                field={field}
+                value={sort}
+                onChange={(next) => {
+                  setSort(next)
+                  onChange?.(next)
+                }}
+              />
+            ))}
+            <th scope="col">Acciones</th>
+          </tr>
+        </thead>
+      </Table>
+    )
+  }
+
+  it('marks only the active column with aria-sort and names each button after what a click does', () => {
+    render(<SortableTable initial={{ key: 'name', direction: 'asc' }} />)
+    const name = screen.getByRole('columnheader', { name: 'Nombre' })
+    const created = screen.getByRole('columnheader', { name: 'Creación' })
+    expect(name).toHaveAttribute('aria-sort', 'ascending')
+    expect(created).not.toHaveAttribute('aria-sort')
+    expect(screen.getByRole('columnheader', { name: 'Acciones' })).not.toHaveAttribute('aria-sort')
+    expect(screen.getByRole('button', { name: 'Nombre: ordenar Z–A' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Creación: ordenar más reciente primero' })).toBeInTheDocument()
+  })
+
+  it('toggles the active column and moves aria-sort to a newly clicked one in its default direction', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    render(<SortableTable initial={{ key: 'name', direction: 'asc' }} onChange={onChange} />)
+
+    await user.click(screen.getByRole('button', { name: 'Nombre: ordenar Z–A' }))
+    expect(onChange).toHaveBeenLastCalledWith({ key: 'name', direction: 'desc' })
+    expect(screen.getByRole('columnheader', { name: 'Nombre' })).toHaveAttribute('aria-sort', 'descending')
+    expect(screen.getByRole('button', { name: 'Nombre: ordenar A–Z' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Creación: ordenar más reciente primero' }))
+    expect(onChange).toHaveBeenLastCalledWith({ key: 'createdAt', direction: 'desc' })
+    expect(screen.getByRole('columnheader', { name: 'Creación' })).toHaveAttribute('aria-sort', 'descending')
+    expect(screen.getByRole('columnheader', { name: 'Nombre' })).not.toHaveAttribute('aria-sort')
+    expect(screen.getAllByRole('columnheader').filter((header) => header.hasAttribute('aria-sort'))).toHaveLength(1)
+  })
+
+  it('is controlled: without a new value from the parent, the header does not change', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    render(
+      <Table caption="Pacientes">
+        <thead>
+          <tr>
+            <SortableHeader field={SORT_FIELDS[0]} value={{ key: 'name', direction: 'asc' }} onChange={onChange} />
+          </tr>
+        </thead>
+      </Table>,
+    )
+    await user.click(screen.getByRole('button', { name: 'Nombre: ordenar Z–A' }))
+    expect(onChange).toHaveBeenCalledWith({ key: 'name', direction: 'desc' })
+    expect(screen.getByRole('columnheader', { name: 'Nombre' })).toHaveAttribute('aria-sort', 'ascending')
+  })
+})
+
+describe('SortSheet', () => {
+  let modal: ReturnType<typeof emulateModalDialog>
+  beforeEach(() => {
+    modal = emulateModalDialog()
+  })
+  afterEach(() => modal.restore())
+
+  function ControlledSheet({ onChange }: { onChange?: (next: SortValue<DemoKey>) => void }) {
+    const [sort, setSort] = useState<SortValue<DemoKey>>({ key: 'name', direction: 'asc' })
+    return (
+      <SortSheet
+        fields={SORT_FIELDS}
+        value={sort}
+        onChange={(next) => {
+          setSort(next)
+          onChange?.(next)
+        }}
+      />
+    )
+  }
+
+  it('shows the current sort on the chip and lists one option per field and direction', async () => {
+    const user = userEvent.setup()
+    render(<ControlledSheet />)
+    const chip = screen.getByRole('button', { name: 'Orden: Nombre (A–Z)' })
+    expect(chip).toHaveAttribute('aria-haspopup', 'dialog')
+    expect(chip).toHaveAttribute('aria-expanded', 'false')
+
+    await user.click(chip)
+    const sheet = screen.getByRole('dialog', { name: 'Ordenar por' })
+    expect(chip).toHaveAttribute('aria-expanded', 'true')
+    const options = within(sheet).getAllByRole('radio')
+    expect(options.map((option) => option.closest('label')?.textContent)).toEqual([
+      'Nombre (A–Z)',
+      'Nombre (Z–A)',
+      'Creación (más reciente primero)',
+      'Creación (más antiguo primero)',
+    ])
+    expect(within(sheet).getByRole('radio', { name: 'Nombre (A–Z)' })).toBeChecked()
+    expect(within(sheet).getByRole('radio', { name: 'Nombre (A–Z)' })).toHaveFocus()
+  })
+
+  it('applies the chosen option, closes and returns focus to the chip', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    render(<ControlledSheet onChange={onChange} />)
+    const chip = screen.getByRole('button', { name: 'Orden: Nombre (A–Z)' })
+    await user.click(chip)
+    expect(chip).not.toHaveFocus()
+    modal.trackFocus(chip, 'chip')
+    await user.click(screen.getByRole('radio', { name: 'Creación (más reciente primero)' }))
+
+    expect(onChange).toHaveBeenCalledWith({ key: 'createdAt', direction: 'desc' })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    // Focus moves only once the dialog is closed (before that the chip is inert).
+    expect(modal.log.slice(-2)).toEqual(['close', 'focus chip'])
+    expect(modal.log).not.toContain('focus blocked')
+    expect(chip).toHaveAccessibleName('Orden: Creación (más reciente primero)')
+    expect(chip).toHaveFocus()
+  })
+
+  it('closes when the current option is tapped again, without a change', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    render(<ControlledSheet onChange={onChange} />)
+    await user.click(screen.getByRole('button', { name: 'Orden: Nombre (A–Z)' }))
+    await user.click(screen.getByRole('radio', { name: 'Nombre (A–Z)' }))
+    expect(onChange).not.toHaveBeenCalled()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('applies options while moving with arrow keys, and closes only on Enter', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    render(<ControlledSheet onChange={onChange} />)
+    await user.click(screen.getByRole('button', { name: 'Orden: Nombre (A–Z)' }))
+    await user.keyboard('{ArrowDown}')
+    expect(onChange).toHaveBeenLastCalledWith({ key: 'name', direction: 'desc' })
+    expect(screen.getByRole('radio', { name: 'Nombre (Z–A)' })).toHaveFocus()
+    expect(screen.getByRole('dialog', { name: 'Ordenar por' })).toBeInTheDocument()
+
+    await user.keyboard('{Enter}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Orden: Nombre (Z–A)' })).toHaveFocus()
+  })
+
+  it('closes on Escape and returns focus to the chip', async () => {
+    const user = userEvent.setup()
+    render(<ControlledSheet />)
+    const chip = screen.getByRole('button', { name: 'Orden: Nombre (A–Z)' })
+    await user.click(chip)
+    modal.trackFocus(chip, 'chip')
+    // The browser turns Escape on a modal <dialog> into a `cancel` event.
+    fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(modal.log.slice(-2)).toEqual(['close', 'focus chip'])
+    expect(chip).toHaveFocus()
   })
 })
