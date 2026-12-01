@@ -1,6 +1,7 @@
 import Link from 'next/link'
 
 import { ThemeToggle } from '@/components/ThemeToggle/ThemeToggle'
+import { Button, IconButton } from '@/components/ui'
 import { shellCopy } from '@/i18n/es/shell'
 import { logout } from '@/lib/auth/actions'
 
@@ -13,18 +14,13 @@ export type ShellLink = { href: string; label: string }
 /** «⋯» trigger. Lives in the brand header. */
 export function ShellMenuButton() {
   return (
-    <button
-      type="button"
+    <IconButton
+      icon="more"
+      label={shellCopy.menuLabel}
+      variant="on-brand"
       popoverTarget={MENU_ID}
-      aria-label={shellCopy.menuLabel}
       className={styles['shell-menu__button']}
-    >
-      <svg viewBox="0 0 24 24" aria-hidden="true" className={styles['shell-menu__icon']}>
-        <circle cx="5" cy="12" r="1.75" />
-        <circle cx="12" cy="12" r="1.75" />
-        <circle cx="19" cy="12" r="1.75" />
-      </svg>
-    </button>
+    />
   )
 }
 
@@ -66,9 +62,9 @@ export function ShellMenuPanel({ user, adminLinks }: ShellMenuPanelProps) {
       </div>
 
       <form action={logout} className={styles['shell-menu__section']}>
-        <button type="submit" className={styles['shell-menu__logout']}>
+        <Button type="submit" variant="ghost" fullWidth>
           {shellCopy.logout}
-        </button>
+        </Button>
       </form>
     </div>
   )

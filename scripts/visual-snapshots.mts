@@ -80,7 +80,7 @@ async function startServer() {
 async function signIn(page: Page, password = process.env.SEED_ADMIN_PASSWORD!) {
   await page.goto(`${BASE}/iniciar-sesion`);
   await page.getByLabel("Correo electrónico").fill(process.env.SEED_ADMIN_EMAIL!);
-  await page.getByLabel("Contraseña").fill(password);
+  await page.getByLabel("Contraseña", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Iniciar sesión" }).click();
 }
 
@@ -135,7 +135,7 @@ function shots(f: Fixtures): Shot[] {
       loggedOut: true,
       act: async (page) => {
         await page.getByLabel("Correo electrónico").fill(process.env.SEED_ADMIN_EMAIL!);
-        await page.getByLabel("Contraseña").fill("incorrecta-123");
+        await page.getByLabel("Contraseña", { exact: true }).fill("incorrecta-123");
         await page.getByRole("button", { name: "Iniciar sesión" }).click();
         await page.getByRole("alert").first().waitFor();
       },

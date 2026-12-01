@@ -10,7 +10,8 @@ type SegmentedControlProps<T extends string> = {
   /** Accessible name of the group. */
   label: string
   options: readonly Option<T>[]
-  value: T
+  /** Selected option; null while unknown (e.g. before hydration), so none is pressed. */
+  value: T | null
   onChange: (value: T) => void
   /** `pills` (default): separate rounded buttons · `segmented`: joined, for 2–3 short settings. */
   appearance?: 'pills' | 'segmented'
