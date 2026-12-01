@@ -1,3 +1,6 @@
+@use '../../../../styles/variables' as *;
+@use '../../../../styles/mixins' as *;
+
 .form {
   display: flex;
   flex-direction: column;
@@ -24,4 +27,53 @@
   flex-wrap: wrap;
   gap: 8px;
   justify-content: flex-end;
+}
+
+// Search box and status filter above the list: side by side from tablet, stacked on phones.
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+
+.toolbar__search {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+// Phones: the three options share the full width (Usuarios-movil).
+.toolbar__status {
+  flex: 1 1 100%;
+
+  > * {
+    flex: 1 1 0;
+    justify-content: center;
+  }
+
+  @include from($bp-tablet) {
+    flex: 0 0 auto;
+
+    > * {
+      flex: 0 0 auto;
+    }
+  }
+}
+
+.person {
+  display: inline-flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.person__name {
+  font-weight: 600;
+}
+
+.secondary {
+  color: var(--content-secondary);
+}
+
+.visually-hidden {
+  @include visually-hidden;
 }
