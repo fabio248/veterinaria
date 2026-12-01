@@ -74,16 +74,13 @@ function RecordLabel({ entry, label, href }: { entry: AuditLogEntry; label: stri
   );
 }
 
-/** Creations stand out and failed logins need attention; the text always names the action. */
+/**
+ * The action as a badge; the text always names it. Creations get a plus icon but stay neutral (a
+ * creation isn't a status, and feedback colors are never decorative); failed logins need attention.
+ */
 function ActionBadge({ action }: { action: AuditAction }) {
   const label = AUDIT_ACTION_LABELS[action];
-  if (action === "CREATE") {
-    return (
-      <Badge tone="success" icon="plus">
-        {label}
-      </Badge>
-    );
-  }
+  if (action === "CREATE") return <Badge icon="plus">{label}</Badge>;
   if (action === "LOGIN_FAILED") {
     return (
       <Badge tone="warning" icon="warning">
