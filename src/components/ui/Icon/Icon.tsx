@@ -17,6 +17,8 @@ const PATHS = {
   'arrow-up': <path d="M12 19V5m-6 6 6-6 6 6" />,
   'arrow-down': <path d="M12 5v14m6-6-6 6-6-6" />,
   'chevron-down': <path d="m6 9 6 6 6-6" />,
+  /** Up and down arrows: a sortable column that isn't the active sort, the «Orden» chip. */
+  sort: <path d="M7 4v16M3 8l4-4 4 4m6 12V4m-4 12 4 4 4-4" />,
   check: <path d="m5 12.5 4.5 4.5L19 7.5" />,
   plus: <path d="M12 5v14M5 12h14" />,
   edit: <path d="M4 20h4L19 9l-4-4L4 16v4Zm9-13 4 4" />,

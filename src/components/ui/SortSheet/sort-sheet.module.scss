@@ -1,0 +1,37 @@
+@use '../../../styles/variables' as *;
+@use '../../../styles/mixins' as *;
+
+// «Orden: Nombre (A–Z)»: a pill that opens the sort sheet.
+.sort-chip {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  align-self: flex-start;
+  min-height: $touch-target;
+  padding: 0 16px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--content-primary);
+  cursor: pointer;
+  background: var(--surface-card);
+  border: 1.5px solid var(--border-input);
+  border-radius: $radius-pill;
+}
+
+.sort-chip--phone-only {
+  @include from($bp-tablet) {
+    display: none;
+  }
+}
+
+.sort-chip__prefix {
+  font-weight: 500;
+  color: var(--content-secondary);
+}
+
+@media (hover: hover) {
+  .sort-chip:hover {
+    background: var(--surface-subtle);
+  }
+}

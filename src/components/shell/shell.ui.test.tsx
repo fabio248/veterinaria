@@ -1,8 +1,9 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { PermissionKey } from '@/lib/auth/types'
+import { emulateModalDialog } from '@/test/modal-dialog'
 
 import type { ShellNavItem } from './nav'
 import type { SidebarState } from './sidebar-cookie'
@@ -48,18 +49,15 @@ function linkNames(container: HTMLElement) {
     .map((link) => link.textContent)
 }
 
-beforeAll(() => {
-  // jsdom has no <dialog> modal API: emulate opening and closing; the browser provides the
-  // focus trap, Escape (a `cancel` event) and the inert background.
-  HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
-    this.setAttribute('open', '')
-  }
-  HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
-    this.removeAttribute('open')
-  }
+// jsdom has no <dialog> modal API or `inert`: emulated, including focus being blocked outside an
+// open modal, so focus moved before the sheet has closed fails the tests.
+let modal: ReturnType<typeof emulateModalDialog>
+beforeEach(() => {
+  modal = emulateModalDialog()
 })
 
 afterEach(() => {
+  modal.restore()
   navigation.pathname = '/llegada'
   document.cookie = `${COOKIE}=; Max-Age=0; Path=/`
 })
@@ -182,10 +180,14 @@ describe('ShellTabBar', () => {
     expect(within(destinations).getByRole('link', { name: 'Bitácora' })).toHaveAttribute('aria-current', 'page')
     expect(within(sheet).getByRole('button', { name: 'Cerrar sesión' })).toBeInTheDocument()
 
+    expect(more).not.toHaveFocus()
+    modal.trackFocus(more, 'Más')
     // The browser turns Escape on a modal <dialog> into a `cancel` event.
     fireEvent(sheet, new Event('cancel', { cancelable: true }))
     expect(screen.queryByRole('dialog', { name: 'Más' })).not.toBeInTheDocument()
     expect(more).toHaveAttribute('aria-expanded', 'false')
+    // Focus returns only after the sheet has closed (before that «Más» is inert).
+    expect(modal.log.slice(-2)).toEqual(['close', 'focus Más'])
     expect(more).toHaveFocus()
   })
 
@@ -194,8 +196,11 @@ describe('ShellTabBar', () => {
     render(<ShellTabBar items={everything} account={account} />)
     const more = screen.getByRole('button', { name: 'Más' })
     await user.click(more)
+    expect(more).not.toHaveFocus()
+    modal.trackFocus(more, 'Más')
     await user.click(within(screen.getByRole('dialog', { name: 'Más' })).getByRole('button', { name: 'Cerrar' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(modal.log.slice(-2)).toEqual(['close', 'focus Más'])
     expect(more).toHaveFocus()
   })
 

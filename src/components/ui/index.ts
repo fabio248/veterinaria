@@ -1,6 +1,7 @@
 // Shared UI components. Catalog with every variant: /componentes (dev only). Guide: ./README.md
 export { ActionRowButton, ActionRowLink } from './ActionRow/ActionRow'
 export { Alert, InlineMessage, LiveAlert, Toast, type LiveAlertMessage, type Tone } from './Alert/Alert'
+export { Avatar, initials } from './Avatar/Avatar'
 export { Badge } from './Badge/Badge'
 export { Button, ButtonLink, buttonClassName, type ButtonSize, type ButtonVariant } from './Button/Button'
 export { Card, CardHeader } from './Card/Card'
@@ -16,6 +17,20 @@ export { PasswordInput } from './Input/PasswordInput'
 export { SearchInput } from './Input/SearchInput'
 export { BackLink, PageContainer, PageHeader } from './PageHeader/PageHeader'
 export { Pagination } from './Pagination/Pagination'
+export {
+  ariaSort,
+  compareValues,
+  directionLabel,
+  nextSort,
+  sortOptionLabel,
+  sortRows,
+  type SortableValue,
+  type SortDirection,
+  type SortField,
+  type SortValue,
+} from './sort'
+export { SortSheet } from './SortSheet/SortSheet'
 export { Switch } from './Switch/Switch'
+export { SortableHeader } from './Table/SortableHeader'
 export { Table } from './Table/Table'
 export { SegmentedControl, TabNav } from './Tabs/Tabs'

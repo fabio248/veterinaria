@@ -32,6 +32,12 @@ type DialogProps = {
    * Enter can't confirm.
    */
   initialFocusRef?: RefObject<HTMLElement | null>
+  /**
+   * Element focused after the dialog closes, usually the button that opened it. Pass it whenever
+   * there is one: Safari doesn't focus a tapped button, so the browser's own focus return lands
+   * on <body>. Focus moves only after `close()`, once the page is no longer inert.
+   */
+  returnFocusRef?: RefObject<HTMLElement | null>
   className?: string
 }
 
@@ -50,6 +56,7 @@ export function Dialog({
   placement = 'center',
   dismissible = false,
   initialFocusRef,
+  returnFocusRef,
   className,
 }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -63,8 +70,11 @@ export function Dialog({
       dialog.showModal()
       initialFocusRef?.current?.focus()
     }
-    if (!open && dialog.open) dialog.close()
-  }, [open, initialFocusRef])
+    if (!open && dialog.open) {
+      dialog.close()
+      returnFocusRef?.current?.focus()
+    }
+  }, [open, initialFocusRef, returnFocusRef])
 
   return (
     <dialog

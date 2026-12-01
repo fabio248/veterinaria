@@ -1,7 +1,8 @@
 "use client";
 
 import { useActionState } from "react";
-import { Button, Field, Input, PasswordInput, Select } from "@/components/ui";
+import { Button, ButtonLink, Field, Input, PasswordInput, Select } from "@/components/ui";
+import { ROUTES } from "@/lib/routes";
 import { createUser } from "@/lib/users/actions";
 import type { CreateUserFormState, RoleOption } from "@/lib/users/types";
 import { FormStatus } from "../FormStatus";
@@ -33,17 +34,20 @@ export function CreateUserForm({ roles }: CreateUserFormProps) {
       <Field
         id="password"
         label="Contraseña temporal"
-        hint="Mínimo 8 caracteres. Compártela con la persona por un medio seguro."
+        hint="Mínimo 8 caracteres."
         error={errors.password}
         required
       >
         <PasswordInput name="password" autoComplete="new-password" />
       </Field>
       <FormStatus state={state} />
-      <div className={styles.actions}>
-        <Button type="submit" loading={pending}>
+      <div className={styles["form-actions"]}>
+        <Button type="submit" size="lg" loading={pending}>
           {pending ? "Creando…" : "Crear usuario"}
         </Button>
+        <ButtonLink href={ROUTES.admin.users} variant="ghost">
+          Cancelar
+        </ButtonLink>
       </div>
     </form>
   );
