@@ -1,0 +1,79 @@
+@use '../../../styles/variables' as *;
+@use '../../../styles/mixins' as *;
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  border-radius: $radius-lg;
+}
+
+.card--raised {
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+}
+
+.card--recessed {
+  background: var(--surface-subtle);
+}
+
+.card--pad-none {
+  padding: 0;
+  overflow: hidden;
+}
+
+.card--pad-sm {
+  padding: 12px;
+}
+
+.card--pad-md {
+  padding: 16px;
+
+  @include from($bp-tablet) {
+    padding: 24px;
+  }
+}
+
+.card--pad-lg {
+  padding: 24px;
+
+  @include from($bp-tablet) {
+    padding: 32px;
+  }
+}
+
+.card-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.card-header__text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.card-header__title {
+  font-size: 20px;
+}
+
+h3.card-header__title {
+  font-family: var(--font-sans);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.card-header__description {
+  color: var(--content-secondary);
+}
+
+.card-header__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

@@ -1,0 +1,64 @@
+@use '../../../styles/variables' as *;
+@use '../../../styles/mixins' as *;
+
+.dialog {
+  width: calc(100% - 32px);
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  margin: auto;
+  color: var(--content-primary);
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: $radius-lg;
+  box-shadow: var(--shadow-raised);
+
+  &::backdrop {
+    background: var(--surface-scrim);
+  }
+}
+
+.dialog--sm {
+  max-width: 420px;
+}
+
+.dialog--md {
+  max-width: 560px;
+}
+
+.dialog__content {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px;
+}
+
+.dialog__header {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.dialog__title {
+  font-size: 22px;
+}
+
+.dialog__close {
+  margin: -12px -12px 0 0;
+}
+
+.dialog__description {
+  color: var(--content-secondary);
+}
+
+.dialog__actions {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 8px;
+
+  @include from($bp-phone-lg) {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+}

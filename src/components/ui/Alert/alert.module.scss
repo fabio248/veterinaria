@@ -1,0 +1,94 @@
+@use '../../../styles/variables' as *;
+
+$tones: info, success, warning, error;
+
+.alert {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 12px 16px;
+  border-radius: $radius;
+}
+
+@each $tone in $tones {
+  .alert--#{$tone} {
+    color: var(--feedback-#{$tone});
+    background: var(--feedback-#{$tone}-subtle);
+  }
+}
+
+.alert--raised {
+  box-shadow: var(--shadow-raised);
+}
+
+.alert__icon {
+  margin-top: 2px;
+}
+
+.alert__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.alert__title {
+  font-weight: 700;
+}
+
+.alert__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.inline {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+@each $tone in $tones {
+  .inline--#{$tone} {
+    color: var(--feedback-#{$tone});
+  }
+}
+
+.inline--neutral {
+  font-weight: 400;
+  color: var(--content-secondary);
+}
+
+.toast {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: $touch-target-primary;
+  padding: 4px 8px 4px 16px;
+  border-radius: $radius;
+}
+
+.toast--neutral {
+  color: var(--content-primary);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-default);
+}
+
+.toast--success {
+  color: var(--feedback-success);
+  background: var(--feedback-success-subtle);
+}
+
+.toast__message {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.toast__action {
+  flex-shrink: 0;
+}

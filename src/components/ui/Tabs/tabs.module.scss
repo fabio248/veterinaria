@@ -1,0 +1,77 @@
+@use '../../../styles/variables' as *;
+@use '../../../styles/mixins' as *;
+
+.tabs {
+  display: flex;
+  gap: 8px;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.tabs__item {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: 8px;
+  align-items: center;
+  min-height: $touch-target;
+  padding: 0 16px;
+  font-weight: 600;
+  color: var(--content-primary);
+  white-space: nowrap;
+  cursor: pointer;
+  background: var(--surface-card);
+  border: 1.5px solid var(--border-input);
+
+  &[aria-pressed='true'],
+  &[aria-current='page'] {
+    font-weight: 700;
+    color: var(--content-on-action);
+    background: var(--action-primary);
+    border-color: var(--action-primary);
+  }
+}
+
+.tabs__count {
+  min-width: 24px;
+  padding: 0 6px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  border-radius: $radius-pill;
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+
+.tabs--pills .tabs__item {
+  border-radius: $radius-pill;
+}
+
+.tabs--segmented {
+  gap: 0;
+
+  .tabs__item {
+    min-height: $touch-target;
+    border-radius: 0;
+
+    @include fine-pointer {
+      min-height: $touch-target-fine;
+    }
+
+    + .tabs__item {
+      margin-left: -1.5px;
+    }
+
+    &:first-child {
+      border-radius: $radius 0 0 $radius;
+    }
+
+    &:last-child {
+      border-radius: 0 $radius $radius 0;
+    }
+  }
+}
+
+@media (hover: hover) {
+  .tabs__item:not([aria-pressed='true'], [aria-current='page']):hover {
+    background: var(--surface-subtle);
+  }
+}
