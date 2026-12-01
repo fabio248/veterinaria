@@ -1,3 +1,4 @@
+@use '../../../styles/variables' as *;
 @use '../../../styles/mixins' as *;
 
 .field {
@@ -45,4 +46,19 @@
 
 .field__error-icon {
   margin-top: 1px;
+}
+
+// Label | control on one line from desktop; the hint and the error take the full width below.
+.field--row {
+  @include from($bp-desktop) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 12rem);
+    gap: 6px 12px;
+    align-items: center;
+
+    > .field__hint,
+    > .field__error {
+      grid-column: 1 / -1;
+    }
+  }
 }

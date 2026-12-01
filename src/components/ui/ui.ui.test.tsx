@@ -13,8 +13,11 @@ import {
   ActionRowStatic,
   AlertLink,
   Button,
+  Card,
+  CardHeader,
   Choice,
   ChoiceGroup,
+  DescriptionList,
   Dialog,
   Field,
   IconButton,
@@ -22,6 +25,7 @@ import {
   IconButtonLink,
   Input,
   LiveAlert,
+  PageSection,
   PasswordInput,
   SearchInput,
   SegmentedControl,
@@ -662,5 +666,77 @@ describe('SegmentedControl stats', () => {
       <SegmentedControl label="Vista" appearance="stats" value={null} onChange={() => {}} options={[{ value: 'a', label: 'A', count: 1 }]} />,
     )
     expect(screen.getByRole('button', { name: 'A 1' })).toHaveAttribute('aria-pressed', 'false')
+  })
+})
+
+describe('DescriptionList tiles and alerts', () => {
+  it('reads a flagged value with its icon and text, and leaves the others unflagged', () => {
+    render(
+      <DescriptionList
+        layout="tiles"
+        items={[
+          { key: 'w', term: 'Peso', detail: '12,4 kg' },
+          { key: 't', term: 'Temperatura', detail: '40,1 °C', alert: { tone: 'error', label: 'Fuera de rango' } },
+          { key: 'h', term: 'Fr. cardíaca', detail: '140 lpm', alert: { tone: 'warning', label: 'Alta' } },
+        ]}
+      />,
+    )
+    const values = screen.getAllByRole('definition')
+    expect(values.map((value) => value.textContent)).toEqual(['12,4 kg', '40,1 °CFuera de rango', '140 lpmAlta'])
+    expect(values[0].querySelector('svg')).toBeNull()
+    for (const flagged of [values[1], values[2]]) {
+      expect(flagged.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+    }
+  })
+})
+
+describe('PageSection', () => {
+  it('is a region named by its heading, with the meta text', () => {
+    render(
+      <PageSection title="Examen físico" meta="11 sistemas">
+        <p>Contenido</p>
+      </PageSection>,
+    )
+    const region = screen.getByRole('region', { name: 'Examen físico' })
+    expect(within(region).getByRole('heading', { level: 2, name: 'Examen físico' })).toBeInTheDocument()
+    expect(region).toHaveTextContent('11 sistemas')
+  })
+})
+
+describe('CardHeader size="sm"', () => {
+  it('keeps the heading level and names the section', () => {
+    render(
+      <Card as="section" aria-labelledby="owner">
+        <CardHeader size="sm" titleId="owner" title="Propietario" />
+      </Card>,
+    )
+    expect(screen.getByRole('region', { name: 'Propietario' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Propietario' })).toBeInTheDocument()
+  })
+})
+
+describe('Field layout="row" and Choice size="sm"', () => {
+  it('keeps the label, unit, hint and error wiring of a stacked field', () => {
+    render(
+      <Field layout="row" label="Peso" hint="Coma o punto decimal." error="Debe ser un número.">
+        <Input name="weightKg" inputMode="decimal" suffix="kg" suffixLabel="en kilogramos" />
+      </Field>,
+    )
+    const input = screen.getByRole('textbox', { name: 'Peso' })
+    expect(input).toHaveAttribute('name', 'weightKg')
+    expect(input).toHaveAccessibleDescription('en kilogramos Coma o punto decimal. Debe ser un número.')
+    expect(input).toBeInvalid()
+  })
+
+  it('a small choice is still a labelled native radio', async () => {
+    render(
+      <ChoiceGroup legend="Ojos">
+        <Choice type="radio" name="ojos" label="Normal" size="sm" />
+        <Choice type="radio" name="ojos" label="Anormal" size="sm" />
+      </ChoiceGroup>,
+    )
+    await userEvent.click(screen.getByRole('radio', { name: 'Anormal' }))
+    expect(screen.getByRole('radio', { name: 'Anormal' })).toBeChecked()
+    expect(screen.getByRole('group', { name: 'Ojos' })).toBeInTheDocument()
   })
 })

@@ -20,8 +20,8 @@ demo) rather than styling a one-off.
 | Icon-only action | `IconButton` / `IconButtonLink` | `label` is required (aria-label); `tint` for a row's quick action («+») |
 | Decorative or labelled icon | `Icon` | Decorative unless `label` is given |
 | Labelled form control | `Field` + `Input` / `PasswordInput` / `Textarea` / `Select` / `SearchInput` | `Field` wires id, aria-describedby, aria-invalid |
-| Number with unit (vitals) | `Input suffix="kg" suffixLabel="en kilogramos"` | Use `inputMode="decimal"`, not `type="number"` |
-| Radios / checkboxes | `ChoiceGroup` + `Choice` (`tile`, `chip`, `plain`, `row`) | `chip` for short thumb picks, `tile` for forms, `row` for pickers in a sheet |
+| Number with unit (vitals) | `Input suffix="kg" suffixLabel="en kilogramos"` | Use `inputMode="decimal"`, not `type="number"`; `Field layout="row"` puts label and input on one line from desktop |
+| Radios / checkboxes | `ChoiceGroup` + `Choice` (`tile`, `chip`, `plain`, `row`) | `chip` for short thumb picks, `tile` for forms, `row` for pickers in a sheet; `size="sm"` for compact rows (36px only with a mouse) |
 | On/off | `Switch` (`tone="alert"` for emergency) | |
 | Page or section banner | `Alert` | Pass `role` only when it appears after a user action |
 | Banner that navigates («1 emergencia en espera» → Cola) | `AlertLink` | Whole banner is the link, trailing chevron |
@@ -30,8 +30,9 @@ demo) rather than styling a one-off.
 | Undo / confirmation after an action | `Toast` | Caller owns timing and placement |
 | Status label | `Badge` (`pill` / `square`, tones, `solid`) | Text must say the status |
 | Person's initials next to their name | `Avatar` (`sm` / `md` / `lg`) | Decorative (aria-hidden): always write the name beside it |
-| Container | `Card` (+ `CardHeader`) | `recessed` for panels inside a card or page |
-| Key/value facts | `DescriptionList` (`stacked` / `inline`) | |
+| Container | `Card` (+ `CardHeader`) | `recessed` for panels inside a card or page; `CardHeader size="sm"` for a small muted label («Propietario») |
+| Key/value facts | `DescriptionList` (`stacked` / `inline` / `single` / `tiles`) | `tiles` for patient facts and vital signs; an item's `alert` flags a value with icon + text |
+| Titled section without a card («Signos vitales») | `PageSection` | Small uppercase heading that names the region, optional `meta` |
 | At-a-glance counts («4 En espera») | `StatGroup` inside a `Card` | Neutral numbers; an alerting count goes in an `Alert` |
 | Tappable list row | `ActionRowButton` / `ActionRowLink` | `accent="alert"` for emergencies; `labelMeta` for a file number on the title line |
 | Rows grouped in one card with dividers | `ActionRowList` (+ `ActionRowNumber` for a turn tile) | Each child becomes a list item |

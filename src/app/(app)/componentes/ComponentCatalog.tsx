@@ -31,6 +31,7 @@ import {
   LiveAlert,
   LoadingState,
   PageHeader,
+  PageSection,
   Pagination,
   PasswordInput,
   SearchInput,
@@ -64,7 +65,7 @@ const SECTIONS = [
   ['choices', 'Choice, ChoiceGroup y Switch'],
   ['feedback', 'Alert, InlineMessage y Toast'],
   ['badges', 'Badge y Avatar'],
-  ['cards', 'Card y DescriptionList'],
+  ['cards', 'Card, DescriptionList y PageSection'],
   ['stats', 'StatGroup'],
   ['rows', 'ActionRow y ActionRowList'],
   ['stepper', 'Stepper'],
@@ -302,6 +303,11 @@ export function ComponentCatalog() {
               <Input inputMode="decimal" defaultValue="12,4" suffix="kg" suffixLabel="en kilogramos" />
             </Field>
           </Demo>
+          <Demo code='<Field layout="row"> (escritorio)'>
+            <Field layout="row" label="Temperatura">
+              <Input inputMode="decimal" defaultValue="38,6" suffix="°C" suffixLabel="en grados Celsius" />
+            </Field>
+          </Demo>
           <Demo code='<Input type="date" />'>
             <Field label="Fecha de nacimiento" optional>
               <Input type="date" defaultValue="2021-05-14" />
@@ -357,6 +363,13 @@ export function ComponentCatalog() {
                   onChange={() => setReasons((r) => (r.includes(value) ? r.filter((v) => v !== value) : [...r, value]))}
                 />
               ))}
+            </ChoiceGroup>
+          </Demo>
+          <Demo code='size="sm" (36px con mouse)'>
+            <ChoiceGroup legend="Ojos">
+              <Choice type="radio" name="demo-exam" size="sm" label="Normal" defaultChecked />
+              <Choice type="radio" name="demo-exam" size="sm" label="Anormal" />
+              <Choice type="radio" name="demo-exam" size="sm" label="No evaluado" />
             </ChoiceGroup>
           </Demo>
           <Demo code='appearance="plain" layout="column"'>
@@ -520,6 +533,25 @@ export function ComponentCatalog() {
             <Card padding="lg">
               <CardHeader title="Sin acceso" description="Tu cuenta no tiene permiso para ver esta página." />
             </Card>
+          </Demo>
+          <Demo code='<CardHeader size="sm">'>
+            <Card as="section" padding="sm" aria-labelledby="demo-owner-title">
+              <CardHeader size="sm" titleId="demo-owner-title" title="Propietario" />
+              <DescriptionList layout="inline" items={[{ term: 'Nombre', detail: 'Marta Alicia Henríquez' }, { term: 'Teléfono', detail: '••••-5512' }]} />
+            </Card>
+          </Demo>
+          <Demo code='<PageSection title meta> + layout="tiles" + alert' wide>
+            <PageSection title="Signos vitales" meta="Valores de ejemplo">
+              <DescriptionList
+                layout="tiles"
+                items={[
+                  { term: 'Peso', detail: '12,4 kg' },
+                  { term: 'Temperatura', detail: '40,1 °C', alert: { tone: 'error', label: 'Fuera de rango' } },
+                  { term: 'Fr. cardíaca', detail: '118 lpm', alert: { tone: 'warning', label: 'Alta' } },
+                  { term: 'T.LL.C.', detail: null },
+                ]}
+              />
+            </PageSection>
           </Demo>
         </div>
       </Section>

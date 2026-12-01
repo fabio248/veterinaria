@@ -8,7 +8,7 @@ import { cx } from '../cx'
 import { FieldError, errorList, joinIds, type FieldErrors } from '../Field/Field'
 import styles from './choice.module.scss'
 
-type ChoiceProps = Omit<ComponentProps<'input'>, 'type' | 'children'> & {
+type ChoiceProps = Omit<ComponentProps<'input'>, 'type' | 'children' | 'size'> & {
   type: 'checkbox' | 'radio'
   label: ReactNode
   /** Second line under the label (tile only). */
@@ -20,12 +20,14 @@ type ChoiceProps = Omit<ComponentProps<'input'>, 'type' | 'children'> & {
    * - `row`: full-width list row with the control visible, tinted when checked (pickers in a sheet).
    */
   appearance?: 'tile' | 'chip' | 'plain' | 'row'
+  /** `md` 48px (default) · `sm` 48px on touch, 36px with a mouse (compact rows: tile and chip). */
+  size?: 'md' | 'sm'
 }
 
 /** One checkbox or radio with its label. Group several in a <ChoiceGroup>. */
-export function Choice({ type, label, description, appearance = 'tile', className, ...props }: ChoiceProps) {
+export function Choice({ type, label, description, appearance = 'tile', size = 'md', className, ...props }: ChoiceProps) {
   return (
-    <label className={cx(styles.choice, styles[`choice--${appearance}`], className)}>
+    <label className={cx(styles.choice, styles[`choice--${appearance}`], size === 'sm' && styles['choice--sm'], className)}>
       <input type={type} className={styles.choice__input} {...props} />
       <span className={styles.choice__text}>
         <span>{label}</span>

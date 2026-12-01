@@ -52,6 +52,11 @@ type FieldProps = {
   hideLabel?: boolean
   /** Id of the control (set it here, not on the control: the control takes the Field's id). Generated when omitted. */
   id?: string
+  /**
+   * `stacked` (default): label above the control · `row`: from desktop width, label and control
+   * on one line (compact numeric rows: vital signs); stacked on phones and tablets.
+   */
+  layout?: 'stacked' | 'row'
   className?: string
 }
 
@@ -69,6 +74,7 @@ export function Field({
   requirement,
   hideLabel = false,
   id,
+  layout = 'stacked',
   className,
 }: FieldProps) {
   const generatedId = useId()
@@ -82,7 +88,7 @@ export function Field({
   }
 
   return (
-    <div className={cx(styles.field, className)}>
+    <div className={cx(styles.field, layout === 'row' && styles['field--row'], className)}>
       <div className={cx(styles['field__label-row'], hideLabel && styles['field__label-row--hidden'])}>
         <label htmlFor={controlId} className={styles.field__label}>
           {label}
