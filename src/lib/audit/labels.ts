@@ -21,7 +21,7 @@ const ENTITY_LABELS: Record<string, string> = {
   Visit: "Consulta",
   Appointment: "Cita",
   MedicalRecord: "Expediente",
-  Consultation: "Consulta",
+  Consultation: "Consulta clínica",
 };
 
 const FIELD_LABELS: Record<string, string> = {
