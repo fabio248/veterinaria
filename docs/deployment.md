@@ -1,0 +1,76 @@
+# Deployment: Vercel + Neon
+
+The app is deployed on Vercel (Hobby plan, project `fabio248s-projects/veterinaria`), and its database is on Neon through Vercel's Neon integration (resource `neon-beige-button`).
+
+## Environments
+
+| Environment | Git branch | URL | Database (Neon branch) | Users |
+|---|---|---|---|---|
+| Production | `main` | https://veterinaria-red.vercel.app | `main` | Real accounts. The first admin is created with `npm run admin:create`, everyone else from the app |
+| Testing | `develop` | https://veterinaria-git-develop-fabio248s-projects.vercel.app | `preview/develop` | `SEED_*` dev users + demo patients |
+| PR / branch preview | any other branch | `veterinaria-git-<branch>-fabio248s-projects.vercel.app`, linked by the Vercel bot on each PR | `preview/<branch>`, copied from `dev` | `SEED_*` dev users + demo patients |
+
+- Previews are public (Deployment Protection is off), so collaborators without a Vercel account can open them. They hold test data only. Share the dev logins privately, never in a PR.
+- On GitHub, `main` is protected: changes arrive through a PR, and the `Vercel` check has to pass.
+- Releasing = open a PR `develop` → `main` and merge it.
+
+## What every build does
+
+`vercel.json` sets the build command to:
+
+```
+prisma migrate deploy && prisma db seed && next build
+```
+
+- **Migrations** are applied to that deployment's database. A failing migration fails the build, so nothing broken gets deployed.
+- **The seed** syncs permissions and roles from code in every environment. Dev users and demo data are only created where `NODE_ENV !== "production"` or `VERCEL_ENV === "preview"`, so never in production. Demo data only goes into a database with no patients. Re-running the seed never resets passwords.
+- A branch created before `vercel.json` existed (before PR #19) builds with plain `next build`: no migrations, no seed, so its preview database is empty. Merge `develop` into it to fix that.
+
+## Databases
+
+- Each preview gets its own Neon branch, `preview/<git-branch>`, created on its first deployment and reused by later ones. It is deleted when its Vercel deployments are (Vercel keeps them 6 months by default).
+- Preview branches are copied from the Neon project's **default** branch, which is `dev`, a branch without real data. Production is pinned to the `main` Neon branch in Neon → Integrations → Vercel settings, so changing the default never moves production.
+- **Never make `main` the default again**: every new preview would start with a copy of real clinical data.
+- To open Neon: `vercel integration open neon neon-beige-button`.
+
+## Environment variables
+
+Variables live in Vercel, not in Git. Each deployment reads them **once, at build time**.
+
+| Variable | Production | Preview |
+|---|---|---|
+| `DATABASE_URL`, `DATABASE_URL_UNPOOLED` (+ `PG*`, `POSTGRES_*`) | set by Neon | set by Neon, one per preview branch |
+| `BETTER_AUTH_SECRET` | its own value | a different value |
+| `BETTER_AUTH_URL` | `https://veterinaria-red.vercel.app` | **unset**: each preview uses its own URL (`VERCEL_URL` / `VERCEL_BRANCH_URL`, see `src/lib/auth/auth.ts`) |
+| `SEED_ADMIN_*`, `SEED_VET_*` | unset | dev logins (`admin@example.com`, `medico@example.com`) |
+
+### Adding a new variable
+
+Only Vercel project members (today: the owner) can add variables. If your PR needs one, ask them.
+
+1. Add it to `.env.example` with a comment, so local setups know about it.
+2. If the app reads it at runtime, validate it in `src/lib/config` (a missing value then fails at boot, not on first use).
+3. Add it in Vercel **before the PR's preview builds**:
+   ```bash
+   vercel env add MY_VAR preview                # every preview
+   vercel env add MY_VAR preview my-branch      # only this branch while testing
+   ```
+   Add `--sensitive` for secrets.
+4. If the preview already built without it: push a commit or click **Redeploy**. Existing deployments never pick up new values, and the same goes for changed values.
+5. **Before merging to `main`**, add it to production: `vercel env add MY_VAR production`.
+
+## First admin in production
+
+The seed never creates users in production, and sign-up is disabled, so create the first admin once, by hand:
+
+1. Neon → **Connect** → branch **`main`**. Copy the connection string into a gitignored `.env.production.local` as `DATABASE_URL="..."`. (Vercel marks it sensitive, so `vercel env pull` can't fetch it.)
+2. Run `DOTENV_CONFIG_PATH=.env.production.local npm run admin:create` and check that the `Database:` line shows the Neon host. It asks for name, email and password, asks for confirmation, and refuses if an active user can already manage users.
+3. Sign in and create the other users from the app. Then delete `.env.production.local`.
+
+Already done for production (December 2026).
+
+## Troubleshooting
+
+- **Preview login fails with an origin error:** check that `BETTER_AUTH_URL` is not set for Preview.
+- **No dev users on a preview:** the build ran before the `SEED_*` variables existed, or the branch has no `vercel.json`. Redeploy, or merge `develop` into the branch.
+- **Build fails at `prisma migrate deploy`:** the migration fails against that database. Read the build log in Vercel (`vercel inspect --logs <deployment-url>`).

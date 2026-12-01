@@ -23,3 +23,7 @@ Every create/update/deactivate goes through `src/lib/audit` inside `runAudited`;
 Every PR with a visible change includes screenshots or a video in its description, captured with the chrome-devtools MCP and attached with `gh pr create --attach`. See `docs/pull-requests.md`.
 
 @docs/pull-requests.md
+
+## Deployment and environment variables
+
+Vercel + Neon, see `docs/deployment.md`. A change that needs a new environment variable adds it to `.env.example` and to the validation in `src/lib/config`, and its PR description tells the Vercel owner to add it for Preview (and for Production before releasing): variables live in Vercel, not in Git.
