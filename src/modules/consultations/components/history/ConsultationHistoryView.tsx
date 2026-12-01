@@ -116,11 +116,11 @@ function HistoryBody({ result, patientId }: { result: HistoryLoadResult; patient
 }
 
 function HistoryContent({ result }: { result: Extract<HistoryLoadResult, { kind: "ok" }> }) {
-  const { patient, page, filter, cursor } = result;
+  const { patientId, patient, page, filter, cursor } = result;
   return (
     <>
-      <PatientClinicalHeaderCard patient={patient} />
-      {!patient.active && (
+      {patient && <PatientClinicalHeaderCard patient={patient} />}
+      {patient && !patient.active && (
         <p className={clinical.notice}>
           <span aria-hidden="true">ℹ</span>
           Paciente desactivado: puedes consultar su historial, pero no registrar consultas nuevas.
@@ -130,13 +130,13 @@ function HistoryContent({ result }: { result: Extract<HistoryLoadResult, { kind:
       <div className={styles.toolbar}>
         <nav aria-label="Filtrar por estado" className={styles.filters}>
           {HISTORY_FILTERS.map((option) => (
-            <Link key={option.value} href={historyHref(patient.id, option.value)} aria-current={option.value === filter ? "page" : undefined}>
+            <Link key={option.value} href={historyHref(patientId, option.value)} aria-current={option.value === filter ? "page" : undefined}>
               {option.label}
             </Link>
           ))}
         </nav>
         {result.canCreate && (
-          <Link href={ROUTES.clinical.newDraft(patient.id)} className={clinical.primaryLink}>
+          <Link href={ROUTES.clinical.newDraft(patientId)} className={clinical.primaryLink}>
             Nueva consulta
           </Link>
         )}
@@ -159,8 +159,8 @@ function HistoryContent({ result }: { result: Extract<HistoryLoadResult, { kind:
 
       {(cursor || page.nextCursor) && (
         <nav aria-label="Paginación" className={styles.pagination}>
-          {cursor ? <Link href={historyHref(patient.id, filter)}>← Más recientes</Link> : <span />}
-          {page.nextCursor && <Link href={historyHref(patient.id, filter, page.nextCursor)}>Más antiguas →</Link>}
+          {cursor ? <Link href={historyHref(patientId, filter)}>← Más recientes</Link> : <span />}
+          {page.nextCursor && <Link href={historyHref(patientId, filter, page.nextCursor)}>Más antiguas →</Link>}
         </nav>
       )}
     </>

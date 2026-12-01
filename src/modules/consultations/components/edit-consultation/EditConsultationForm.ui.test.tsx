@@ -35,7 +35,7 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-const { EditConsultationForm, RELOAD_PROMPT } = await import("./EditConsultationForm");
+const { EditConsultationForm, EDIT_LEAVE_PROMPTS, RELOAD_PROMPT } = await import("./EditConsultationForm");
 /** The same mocked next/link, used to render the app shell's header next to the form. */
 const { default: Link } = await import("next/link");
 
@@ -321,10 +321,12 @@ describe("uncertain and blocking results", () => {
     // Messages and navigation stay available.
     expect(screen.getByRole("link", { name: "Ver la consulta" })).toHaveAttribute("href", DETAIL_HREF);
     expect(screen.getByRole("link", { name: "← Ver consulta" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Cancelar" })).toBeInTheDocument();
+    // Nothing can be saved any more, so the way out isn't labelled as cancelling an edit.
+    expect(screen.getByRole("link", { name: "Volver a la consulta" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Cancelar" })).not.toBeInTheDocument();
   });
 
-  it("after a save rejected as CLOSED, «Ver la consulta» asks before discarding local changes", async () => {
+  it("after a save rejected as CLOSED, «Ver la consulta» asks before discarding local data (blocked question)", async () => {
     actions.update.mockResolvedValueOnce({ ok: false, code: "CLOSED", message: "La consulta está cerrada y es de solo lectura." });
     const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
     renderForm();
@@ -334,7 +336,7 @@ describe("uncertain and blocking results", () => {
 
     // Rejected: no navigation, local values kept.
     await userEvent.click(viewLink);
-    expect(confirm).toHaveBeenCalledWith("Tienes cambios sin guardar. ¿Salir y descartarlos?");
+    expect(confirm).toHaveBeenCalledWith(EDIT_LEAVE_PROMPTS.blocked);
     expect(navigation.visited).toEqual([]);
     expect(textbox("P — Plan")).toHaveValue("Plan local");
 

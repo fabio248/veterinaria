@@ -113,6 +113,9 @@ export const EDIT_LEAVE_PROMPTS = {
   /** close-uncertain / draft-unconfirmed: the outcome of an irreversible close isn't known yet (not "unsaved changes"). */
   uncertainClose:
     "No se ha podido confirmar si la consulta quedó cerrada. Si sales ahora, no podrás comprobarlo desde aquí y se descartarán los datos del formulario que no se hayan guardado. ¿Salir de todos modos?",
+  /** blocked (e.g. found CLOSED): nothing can be saved any more, so it isn't "unsaved changes" to keep editing. */
+  blocked:
+    "Esta consulta ya no se puede modificar desde aquí. Si sales, se perderán los datos de este formulario que no se guardaron; cópialos si los necesitas. ¿Salir de todos modos?",
 } as const;
 
 const FIELD_LABELS: ReadonlyMap<string, string> = new Map(SOAP_FIELDS.map((field) => [field.key, field.label]));
@@ -374,7 +377,8 @@ export function EditConsultationForm({ detail, intro }: EditConsultationFormProp
     if (phase === "closed") return null;
     // Same conditions as the beforeunload warning: an unconfirmed close asks even with a clean form.
     if (closeUnconfirmed) return EDIT_LEAVE_PROMPTS.uncertainClose;
-    return form.dirty ? EDIT_LEAVE_PROMPTS.unsaved : null;
+    if (!form.dirty) return null;
+    return phase === "blocked" ? EDIT_LEAVE_PROMPTS.blocked : EDIT_LEAVE_PROMPTS.unsaved;
   }
 
   const detailHref = ROUTES.clinical.detail(detail.id);
@@ -432,7 +436,7 @@ export function EditConsultationForm({ detail, intro }: EditConsultationFormProp
               </button>
             )}
             <Link href={detailHref} className={styles.ghost}>
-              {form.dirty && phase !== "closed" ? "Cancelar" : "Volver a la consulta"}
+              {form.dirty && phase !== "closed" && phase !== "blocked" ? "Cancelar" : "Volver a la consulta"}
             </Link>
           </>
         }

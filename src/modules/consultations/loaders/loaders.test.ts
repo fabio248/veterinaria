@@ -48,7 +48,26 @@ describe("loadPatientHistory", () => {
     const result = await loadPatientHistory(vet, PATIENT, { estado: "cerradas", cursor: "abc" });
     expect(services.getPatientClinicalHeader).toHaveBeenCalledWith(vet, PATIENT);
     expect(services.listPatientConsultations).toHaveBeenCalledWith(vet, { patientId: PATIENT, status: "CLOSED", cursor: "abc" });
-    expect(result).toEqual({ kind: "ok", patient: header, page, filter: "cerradas", cursor: "abc", canCreate: true });
+    expect(result).toEqual({ kind: "ok", patientId: PATIENT, patient: header, page, filter: "cerradas", cursor: "abc", canCreate: true });
+  });
+
+  it("still shows the history without patients:read: no header, no create offer", async () => {
+    services.getPatientClinicalHeader.mockRejectedValue(new ForbiddenError("patients:read"));
+    await expect(loadPatientHistory(vet, PATIENT, {})).resolves.toEqual({
+      kind: "ok",
+      patientId: PATIENT,
+      patient: null,
+      page,
+      filter: "todas",
+      cursor: undefined,
+      canCreate: false,
+    });
+    expect(consoleError).not.toHaveBeenCalled();
+  });
+
+  it("still reports a missing patient found by the header", async () => {
+    services.getPatientClinicalHeader.mockRejectedValue(new errors.ConsultationPatientNotFoundError(PATIENT));
+    await expect(loadPatientHistory(vet, PATIENT, {})).resolves.toEqual({ kind: "patient-not-found" });
   });
 
   it.each([
@@ -69,7 +88,7 @@ describe("loadPatientHistory", () => {
   });
 
   it.each([
-    ["forbidden", new ForbiddenError("patients:read")],
+    ["forbidden", new ForbiddenError("consultations:read")],
     ["patient-not-found", new errors.ConsultationPatientNotFoundError(PATIENT)],
     ["patient-not-found", new errors.ConsultationValidationError({ patientId: ["El paciente no es un identificador válido."] })],
   ])("returns %s for a known failure, without logging", async (kind, error) => {
