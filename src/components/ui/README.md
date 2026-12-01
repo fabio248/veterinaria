@@ -40,7 +40,7 @@ demo) rather than styling a one-off.
 | Sorting on phones («Orden» chip + «Ordenar por» sheet) | `SortSheet` (`phoneOnly` next to a `stackOnPhone` table) | Same `fields` / `value` / `onChange` as the headers, so one state drives both |
 | Empty, not found, no access, failed | `EmptyState` | |
 | Loading | `LoadingState`, `Skeleton` | |
-| Confirmation or small form in a modal | `Dialog` | Replaces `window.confirm` |
+| Confirmation or small form in a modal | `Dialog` | Replaces `window.confirm`; pass `returnFocusRef` (the opener) so focus comes back after closing, Safari included |
 | Bottom sheet on phones (menus, pickers, «Más») | `Dialog placement="sheet"` | Docked to the bottom edge on phones, centered from tablet |
 
 ## Normalized decisions

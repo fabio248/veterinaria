@@ -33,10 +33,8 @@ export function ShellTabBar({ items, account }: ShellTabBarProps) {
   const currentMoreItem = moreItems.find((item) => isActivePath(pathname, item.href))
   const moreCurrentId = useId()
 
-  const close = () => {
-    setOpen(false)
-    moreRef.current?.focus()
-  }
+  // The Dialog returns focus to «Más» (returnFocusRef) once it has really closed.
+  const close = () => setOpen(false)
 
   return (
     <>
@@ -88,7 +86,7 @@ export function ShellTabBar({ items, account }: ShellTabBarProps) {
         </ul>
       </nav>
 
-      <Dialog open={open} onClose={close} title={shellCopy.more} placement="sheet" dismissible>
+      <Dialog open={open} onClose={close} title={shellCopy.more} placement="sheet" dismissible returnFocusRef={moreRef}>
         {moreItems.length > 0 ? (
           <nav aria-label={shellCopy.adminLabel}>
             <p className={styles['tab-bar__sheet-label']}>{shellCopy.adminLabel}</p>
