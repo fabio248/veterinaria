@@ -3,6 +3,7 @@ import 'server-only'
 import { unstable_rethrow } from 'next/navigation'
 
 import type { SessionUser } from '@/lib/auth/types'
+import { describeUnexpectedError } from '@/lib/describe-error'
 import type { TodaySummary } from '@/modules/arrival/schema/today.schema'
 import { todayService } from '@/modules/arrival/service/today.service'
 
@@ -16,7 +17,8 @@ export async function loadTodaySummary(user: SessionUser): Promise<TodaySummary 
     return await todayService.summary(user)
   } catch (error) {
     unstable_rethrow(error)
-    console.error('llegada: the today summary failed to load', error)
+    // Class name and Prisma code only: never the message, stack or SQL.
+    console.error('[arrival] the today summary failed to load', describeUnexpectedError(error))
     return null
   }
 }

@@ -33,11 +33,11 @@ describe('loadTodaySummary', () => {
     expect(service.summary).toHaveBeenCalledWith(user)
   })
 
-  it('turns a failure into null and logs it', async () => {
-    const failure = new Error('connection refused')
-    service.summary.mockRejectedValue(failure)
+  it('turns a failure into null and logs only its name and code', async () => {
+    service.summary.mockRejectedValue(Object.assign(new Error('SELECT … Luna'), { code: 'P1001' }))
     await expect(loadTodaySummary(user)).resolves.toBeNull()
-    expect(console.error).toHaveBeenCalledWith(expect.any(String), failure)
+    // Only the class name and the Prisma code: never the message.
+    expect(console.error).toHaveBeenCalledWith(expect.any(String), { name: 'Error', code: 'P1001' })
   })
 
   it('lets a Next redirect through', async () => {
