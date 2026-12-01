@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 import { Button, Dialog } from "@/components/ui";
 import type { setUserActive } from "@/lib/users/actions";
 import type { UserFormState } from "@/lib/users/types";
@@ -22,6 +22,7 @@ const initialState: UserFormState = {};
 export function ActiveToggleForm({ userName, active, action }: ActiveToggleFormProps) {
   const [state, formAction, pending] = useActionState(action, initialState);
   const [confirming, setConfirming] = useState(false);
+  const cancelRef = useRef<HTMLButtonElement>(null);
 
   if (!active) {
     return (
@@ -47,6 +48,7 @@ export function ActiveToggleForm({ userName, active, action }: ActiveToggleFormP
       <Dialog
         open={confirming}
         onClose={() => setConfirming(false)}
+        initialFocusRef={cancelRef}
         title={`¿Desactivar a ${userName}?`}
         description="No podrá iniciar sesión y se cerrarán sus sesiones abiertas. Puedes reactivarlo después."
       >
@@ -54,7 +56,9 @@ export function ActiveToggleForm({ userName, active, action }: ActiveToggleFormP
           <Button type="submit" variant="ghost" disabled={pending}>
             Sí, desactivar
           </Button>
-          <Button onClick={() => setConfirming(false)}>Cancelar</Button>
+          <Button ref={cancelRef} onClick={() => setConfirming(false)}>
+            Cancelar
+          </Button>
         </form>
       </Dialog>
     </div>

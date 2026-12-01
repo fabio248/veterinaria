@@ -57,6 +57,88 @@
   vertical-align: top;
 }
 
+// Mobile-first: rows are cards of «label: value» lines; from tablet up, a regular table.
+.table--stack {
+  > thead {
+    @include visually-hidden;
+  }
+
+  > tbody {
+    display: block;
+  }
+
+  > tbody > tr {
+    display: grid;
+    gap: 6px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border-subtle);
+
+    &:last-child {
+      border-bottom: 0;
+    }
+  }
+
+  > tbody > tr > * {
+    display: grid;
+    grid-template-columns: minmax(88px, 30%) minmax(0, 1fr);
+    gap: 8px;
+    padding: 0;
+    overflow-wrap: anywhere;
+    border: 0;
+  }
+
+  > tbody > tr > *[data-label]::before {
+    content: attr(data-label);
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--content-secondary);
+  }
+
+  // The cell without a label is the card's title line.
+  > tbody > tr > *:not([data-label]) {
+    display: block;
+    font-weight: 700;
+  }
+
+  @include from($bp-tablet) {
+    > thead {
+      position: static;
+      width: auto;
+      height: auto;
+      margin: 0;
+      overflow: visible;
+      clip-path: none;
+      white-space: normal;
+    }
+
+    > tbody {
+      display: table-row-group;
+    }
+
+    > tbody > tr {
+      display: table-row;
+      padding: 0;
+    }
+
+    > tbody > tr > *,
+    > tbody > tr > *:not([data-label]) {
+      display: table-cell;
+      padding: 12px 16px;
+      font-weight: inherit;
+      overflow-wrap: normal;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    > tbody > tr:last-child > * {
+      border-bottom: 0;
+    }
+
+    > tbody > tr > *[data-label]::before {
+      content: none;
+    }
+  }
+}
+
 .table__caption {
   padding: 12px 16px;
   font-weight: 700;

@@ -10,14 +10,16 @@ export default function ForbiddenPage() {
   return (
     <div className={styles.page}>
       <Card as="section" padding="lg" aria-labelledby="forbidden-title" className={styles.card}>
-        <h1 id="forbidden-title">Sin acceso</h1>
-        <p className={styles.text}>
-          Tu cuenta no tiene permiso para ver esta página. Si crees que deberías tenerlo, pide a la
-          administración que revise tu rol.
-        </p>
-        <ButtonLink href={ROUTES.home} variant="secondary" className={styles.action}>
-          Volver al inicio
-        </ButtonLink>
+        <div className={styles.content}>
+          <h1 id="forbidden-title">Sin acceso</h1>
+          <p className={styles.text}>
+            Tu cuenta no tiene permiso para ver esta página. Si crees que deberías tenerlo, pide a la
+            administración que revise tu rol.
+          </p>
+          <ButtonLink href={ROUTES.home} variant="secondary" className={styles.action}>
+            Volver al inicio
+          </ButtonLink>
+        </div>
       </Card>
     </div>
   );

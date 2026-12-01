@@ -18,13 +18,16 @@ type AriaProps = {
   'aria-required'?: ComponentProps<'input'>['aria-required']
 }
 
-/** Merges a control's own aria props with the wiring of the surrounding <Field>. */
-export function useControlAria(props: AriaProps, ...extraDescribedBy: Array<string | undefined>) {
+/**
+ * Merges a control's own aria props with the wiring of the surrounding <Field>. `before` ids are
+ * read first (a unit belongs with the value: «Peso, en kilogramos»), `after` ids last (a counter).
+ */
+export function useControlAria(props: AriaProps, extra: { before?: string; after?: string } = {}) {
   const field = useFieldControl()
   return {
     // Inside a Field the label points at the Field's id, so it wins: pass `id` to <Field>.
     id: field?.id ?? props.id,
-    'aria-describedby': joinIds(field?.describedBy, props['aria-describedby'], ...extraDescribedBy),
+    'aria-describedby': joinIds(extra.before, field?.describedBy, props['aria-describedby'], extra.after),
     'aria-invalid': props['aria-invalid'] ?? (field?.invalid || undefined),
     'aria-required': props['aria-required'] ?? (field?.required || undefined),
   }
@@ -42,7 +45,7 @@ type InputProps = Omit<ComponentProps<'input'>, 'size'> & {
 /** Single-line text input. Put it inside a <Field> for its label, hint and error. */
 export function Input({ size = 'md', suffix, suffixLabel, className, ...props }: InputProps) {
   const suffixId = useId()
-  const aria = useControlAria(props, suffix ? suffixId : undefined)
+  const aria = useControlAria(props, { before: suffix ? suffixId : undefined })
   const input = (
     <input
       {...props}
@@ -73,7 +76,7 @@ const numberFormat = new Intl.NumberFormat('es-SV')
 export function Textarea({ showCount = false, className, rows = 4, ...props }: TextareaProps) {
   const counterId = useId()
   const counted = showCount && props.maxLength !== undefined && typeof props.value === 'string'
-  const aria = useControlAria(props, counted ? counterId : undefined)
+  const aria = useControlAria(props, { after: counted ? counterId : undefined })
   return (
     <>
       <textarea {...props} {...aria} rows={rows} className={cx(styles.control, styles['control--textarea'], className)} />

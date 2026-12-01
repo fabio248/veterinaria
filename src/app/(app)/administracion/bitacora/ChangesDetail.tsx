@@ -23,7 +23,7 @@ export function ChangesDetail({ changes, roleNames }: ChangesDetailProps) {
   if (fields.length === 0) return <p className={styles.muted}>Sin cambios de campos.</p>;
 
   return (
-    <Table density="compact" alignTop className={styles.changes}>
+    <Table caption="Cambios" captionHidden density="compact" alignTop className={styles.changes}>
       <thead>
         <tr>
           <th scope="col">Campo</th>

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { BackLink, PageHeader } from "@/components/ui";
 import { ROUTES } from "@/lib/routes";
 import type { NewConsultationLoadResult } from "../../loaders/new-consultation.loader";
 import clinical from "../clinical/clinical.module.scss";
@@ -8,10 +8,10 @@ import { NewConsultationForm } from "./NewConsultationForm";
 
 function Heading() {
   return (
-    <div className={clinical.heading}>
-      <h1>Nueva consulta</h1>
-      <p className={clinical.muted}>Quedarás como veterinario responsable. Puedes guardar el borrador incompleto y completarlo después.</p>
-    </div>
+    <PageHeader
+      title="Nueva consulta"
+      description="Quedarás como veterinario responsable. Puedes guardar el borrador incompleto y completarlo después."
+    />
   );
 }
 
@@ -39,9 +39,7 @@ export function NewConsultationView({ result, patientId }: { result: NewConsulta
   }
   return (
     <main className={clinical.page}>
-      <Link href={ROUTES.clinical.history(patientId)} className={clinical.back}>
-        ← Historial clínico
-      </Link>
+      <BackLink href={ROUTES.clinical.history(patientId)}>Historial clínico</BackLink>
       <Heading />
       <NewConsultationMessage result={result} patientId={patientId} />
     </main>

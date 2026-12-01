@@ -14,11 +14,14 @@ export default async function LoginPage() {
   return (
     <main className={styles.page}>
       <Card as="section" padding="lg" aria-labelledby="login-title" className={styles.card}>
-        <div>
-          <h1 id="login-title">Iniciar sesión</h1>
-          <p className={styles.subtitle}>Ingresa con la cuenta que te asignó la administración.</p>
+        {/* Own spacing on an inner element: overriding the Card's gap would depend on stylesheet order. */}
+        <div className={styles.content}>
+          <div>
+            <h1 id="login-title">Iniciar sesión</h1>
+            <p className={styles.subtitle}>Ingresa con la cuenta que te asignó la administración.</p>
+          </div>
+          <LoginForm />
         </div>
-        <LoginForm />
       </Card>
     </main>
   );

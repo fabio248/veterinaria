@@ -18,8 +18,8 @@ describe("NewConsultationView", () => {
     expect(screen.getByRole("button", { name: "Guardar borrador" })).toBeEnabled();
     expect(screen.getByText(/Quedarás como veterinario responsable/)).toBeInTheDocument();
     // One back link, rendered by the form so it can guard unsaved changes; before the heading.
-    const back = screen.getByRole("link", { name: "← Historial clínico" });
-    expect(screen.getAllByRole("link", { name: "← Historial clínico" })).toHaveLength(1);
+    const back = screen.getByRole("link", { name: "Historial clínico" });
+    expect(screen.getAllByRole("link", { name: "Historial clínico" })).toHaveLength(1);
     expect(back.compareDocumentPosition(screen.getByRole("heading", { level: 1 })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 

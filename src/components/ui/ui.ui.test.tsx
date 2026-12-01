@@ -1,9 +1,9 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
-import { Button, Choice, ChoiceGroup, Field, IconButton, Input, LiveAlert, PasswordInput, SearchInput, Select, Textarea } from '.'
+import { Button, Choice, ChoiceGroup, Dialog, Field, IconButton, Input, LiveAlert, PasswordInput, SearchInput, Select, Table, Textarea } from '.'
 
 describe('Field', () => {
   it('names the control by its label and describes it with the hint and the error', () => {
@@ -68,13 +68,13 @@ describe('Field', () => {
     expect(screen.getByRole('textbox', { name: 'Plan' })).toHaveAccessibleDescription('Obligatorio para cerrar 3 de 10 caracteres')
   })
 
-  it('reads the unit suffix with the value', () => {
+  it('reads the unit first, before the hint and the error', () => {
     render(
-      <Field label="Peso">
+      <Field label="Peso" hint="Coma o punto decimal." error="Debe ser un número.">
         <Input suffix="kg" suffixLabel="en kilogramos" />
       </Field>,
     )
-    expect(screen.getByRole('textbox', { name: 'Peso' })).toHaveAccessibleDescription('en kilogramos')
+    expect(screen.getByRole('textbox', { name: 'Peso' })).toHaveAccessibleDescription('en kilogramos Coma o punto decimal. Debe ser un número.')
   })
 })
 
@@ -180,5 +180,56 @@ describe('LiveAlert', () => {
     rerender(<LiveAlert alert={{ tone: 'error', message: 'No se pudo guardar.' }} />)
     expect(screen.getByRole('alert')).toHaveTextContent('No se pudo guardar.')
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
+  })
+})
+
+describe('LiveAlert details', () => {
+  it('puts details in the message and keeps actions for buttons', () => {
+    render(
+      <LiveAlert
+        alert={{ tone: 'warning', message: 'Hay cambios más recientes.' }}
+        details={<p>Se perderán tus cambios.</p>}
+        actions={<Button>Cargar versión actual</Button>}
+      />,
+    )
+    const message = screen.getByText('Se perderán tus cambios.')
+    const button = screen.getByRole('button', { name: 'Cargar versión actual' })
+    expect(screen.getByRole('status')).toContainElement(message)
+    expect(message.parentElement).not.toBe(button.parentElement)
+  })
+})
+
+describe('Dialog', () => {
+  it('focuses the element given in initialFocusRef when it opens', () => {
+    // jsdom has no showModal: emulate opening, focus is what this test is about.
+    HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+      this.setAttribute('open', '')
+    }
+    function Confirm() {
+      const cancelRef = useRef<HTMLButtonElement>(null)
+      return (
+        <Dialog open onClose={() => {}} title="¿Desactivar?" initialFocusRef={cancelRef}>
+          <Button variant="ghost">Sí, desactivar</Button>
+          <Button ref={cancelRef}>Cancelar</Button>
+        </Dialog>
+      )
+    }
+    render(<Confirm />)
+    expect(screen.getByRole('button', { name: 'Cancelar' })).toHaveFocus()
+  })
+})
+
+describe('Table', () => {
+  it('names its scroll region with the caption, even when the caption is hidden', () => {
+    render(
+      <Table caption="Cambios" captionHidden density="compact">
+        <tbody>
+          <tr>
+            <td>Rol</td>
+          </tr>
+        </tbody>
+      </Table>,
+    )
+    expect(screen.getByRole('region', { name: 'Cambios' })).toBeInTheDocument()
   })
 })

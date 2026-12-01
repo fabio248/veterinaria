@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react'
 
 import { uiCopy } from '@/i18n/es/ui'
 
@@ -21,6 +21,12 @@ type DialogProps = {
   size?: 'sm' | 'md'
   /** Close on backdrop click and show a close button. Off for confirmations that need an explicit choice. */
   dismissible?: boolean
+  /**
+   * Element focused when the dialog opens. By default the browser focuses the first focusable
+   * element; for a destructive confirmation pass the safe choice («Cancelar»), so a stray
+   * Enter can't confirm.
+   */
+  initialFocusRef?: RefObject<HTMLElement | null>
   className?: string
 }
 
@@ -28,7 +34,18 @@ type DialogProps = {
  * Modal dialog on the native <dialog> (focus trap, Escape, inert background and focus return
  * come from the browser). Use it for confirmations instead of window.confirm.
  */
-export function Dialog({ open, onClose, title, description, children, actions, size = 'sm', dismissible = false, className }: DialogProps) {
+export function Dialog({
+  open,
+  onClose,
+  title,
+  description,
+  children,
+  actions,
+  size = 'sm',
+  dismissible = false,
+  initialFocusRef,
+  className,
+}: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   const descriptionId = useId()
@@ -36,9 +53,12 @@ export function Dialog({ open, onClose, title, description, children, actions, s
   useEffect(() => {
     const dialog = ref.current
     if (!dialog) return
-    if (open && !dialog.open) dialog.showModal()
+    if (open && !dialog.open) {
+      dialog.showModal()
+      initialFocusRef?.current?.focus()
+    }
     if (!open && dialog.open) dialog.close()
-  }, [open])
+  }, [open, initialFocusRef])
 
   return (
     <dialog

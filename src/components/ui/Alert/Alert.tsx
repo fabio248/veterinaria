@@ -29,7 +29,7 @@ type AlertProps = {
 /** Soft banner: `feedback-X` text and icon on `feedback-X-subtle`. Icon + text, never color alone. */
 export function Alert({ tone, title, children, actions, icon, raised = false, role, className }: AlertProps) {
   return (
-    <div role={role} className={cx(styles.alert, styles[`alert--${tone}`], raised && styles['alert--raised'], className)}>
+    <div role={role} data-tone={tone} className={cx(styles.alert, styles[`alert--${tone}`], raised && styles['alert--raised'], className)}>
       <Icon name={icon ?? TONE_ICONS[tone]} className={styles.alert__icon} />
       <div className={styles.alert__body}>
         {title ? <p className={styles.alert__title}>{title}</p> : null}
@@ -48,11 +48,24 @@ export type LiveAlertMessage = { tone: Tone; title?: ReactNode; message: ReactNo
  * errors go into a sibling `role="alert"` (never nested: some screen readers read nested
  * live regions twice).
  */
-export function LiveAlert({ alert, actions, className }: { alert: LiveAlertMessage | null; actions?: ReactNode; className?: string }) {
+export function LiveAlert({
+  alert,
+  details,
+  actions,
+  className,
+}: {
+  alert: LiveAlertMessage | null
+  /** Extra text under the message (a warning about the action, say). */
+  details?: ReactNode
+  /** Buttons or links only. */
+  actions?: ReactNode
+  className?: string
+}) {
   const isError = alert?.tone === 'error'
   const content = alert ? (
     <Alert tone={alert.tone} title={alert.title} actions={actions}>
       {alert.message}
+      {details}
     </Alert>
   ) : null
   return (
