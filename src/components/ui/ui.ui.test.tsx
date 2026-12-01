@@ -24,6 +24,7 @@ import {
   LiveAlert,
   PasswordInput,
   SearchInput,
+  SegmentedControl,
   Select,
   SortableHeader,
   SortSheet,
@@ -622,5 +623,44 @@ describe('Stepper', () => {
 
     rerender(<Stepper steps={STEPS} current={1} announce={false} />)
     expect(screen.getByText(/Paso 2 de 3/)).not.toHaveAttribute('aria-live')
+  })
+})
+
+describe('SegmentedControl stats', () => {
+  function Stats() {
+    const [value, setValue] = useState<'waiting' | 'care' | 'done' | null>('waiting')
+    return (
+      <SegmentedControl
+        label="Estado de la cola"
+        appearance="stats"
+        value={value}
+        onChange={setValue}
+        options={[
+          { value: 'waiting', label: 'En espera', count: 4 },
+          { value: 'care', label: 'En atención', count: 1 },
+          { value: 'done', label: 'Atendidos', count: 0 },
+        ]}
+      />
+    )
+  }
+
+  it('reads the label before the count and moves aria-pressed on click', async () => {
+    render(<Stats />)
+    const group = screen.getByRole('group', { name: 'Estado de la cola' })
+    const waiting = within(group).getByRole('button', { name: 'En espera 4' })
+    const done = within(group).getByRole('button', { name: 'Atendidos 0' })
+    expect(waiting).toHaveAttribute('aria-pressed', 'true')
+    expect(done).toHaveAttribute('aria-pressed', 'false')
+
+    await userEvent.click(done)
+    expect(done).toHaveAttribute('aria-pressed', 'true')
+    expect(waiting).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('presses nothing while the value is null', () => {
+    render(
+      <SegmentedControl label="Vista" appearance="stats" value={null} onChange={() => {}} options={[{ value: 'a', label: 'A', count: 1 }]} />,
+    )
+    expect(screen.getByRole('button', { name: 'A 1' })).toHaveAttribute('aria-pressed', 'false')
   })
 })

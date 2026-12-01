@@ -120,6 +120,7 @@ export function ComponentCatalog() {
   const [reasons, setReasons] = useState<string[]>(['vacunas'])
   const [emergency, setEmergency] = useState(true)
   const [view, setView] = useState<'waiting' | 'attended'>('waiting')
+  const [queueView, setQueueView] = useState<'waiting' | 'care' | 'done' | 'no-show' | null>('waiting')
   const [theme, setTheme] = useState<'light' | 'system' | 'dark'>('system')
   const [pressed, setPressed] = useState(true)
   const [selectedRow, setSelectedRow] = useState(1)
@@ -211,7 +212,7 @@ export function ComponentCatalog() {
             </Button>
           </Demo>
           <Demo code="fullWidth raised size=&quot;lg&quot;" wide>
-            <Button size="lg" fullWidth raised iconStart="plus">
+            <Button size="lg" fullWidth raised iconStart="speaker">
               Llamar siguiente: Turno 4
             </Button>
           </Demo>
@@ -644,6 +645,31 @@ export function ComponentCatalog() {
                 { value: 'attended', label: 'Atendidos', count: 0 },
               ]}
             />
+          </Demo>
+          <Demo code='appearance="stats" + <Button variant="text" aria-pressed>' wide>
+            <SegmentedControl
+              label="Estado de la cola"
+              appearance="stats"
+              value={queueView === 'no-show' ? null : queueView}
+              onChange={setQueueView}
+              options={[
+                { value: 'waiting', label: 'En espera', count: 4 },
+                { value: 'care', label: 'En atención', count: 1 },
+                { value: 'done', label: 'Atendidos', count: 6 },
+              ]}
+            />
+            <p>
+              Además:{' '}
+              <Button
+                variant="text"
+                size="sm"
+                aria-pressed={queueView === 'no-show'}
+                iconStart={queueView === 'no-show' ? 'check' : undefined}
+                onClick={() => setQueueView('no-show')}
+              >
+                No se presentaron (0)
+              </Button>
+            </p>
           </Demo>
           <Demo code='appearance="segmented"'>
             <SegmentedControl

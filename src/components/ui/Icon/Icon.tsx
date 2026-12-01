@@ -48,6 +48,8 @@ const PATHS = {
       <path d="m8 12.5 3 3 5-6" />
     </>
   ),
+  /** A speaker: calling the next patient. */
+  speaker: <path d="M4 10v4h3l5 4V6l-5 4H4Zm12-1a4 4 0 0 1 0 6m2.5-8.5a8 8 0 0 1 0 11" />,
   clock: (
     <>
       <circle cx="12" cy="12" r="9" />

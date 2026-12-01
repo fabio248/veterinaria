@@ -23,6 +23,13 @@
     background: var(--surface-brand-subtle);
     border-color: var(--action-primary);
     box-shadow: inset 0 0 0 1px var(--action-primary);
+
+    // Box-shadows don't stack: keep the focus ring's inner ring with the selected border.
+    &:focus-visible {
+      box-shadow:
+        0 0 0 var(--focus-ring-gap) var(--focus-ring-inner),
+        inset 0 0 0 1px var(--action-primary);
+    }
   }
 }
 

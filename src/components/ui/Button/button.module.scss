@@ -137,6 +137,16 @@
   &:disabled {
     color: var(--content-disabled);
   }
+
+  // Toggle text button (a secondary filter): tint, no underline and bolder type, plus a check
+  // icon or label change from the caller (never color alone).
+  &[aria-pressed='true'] {
+    padding: 0 10px;
+    font-weight: 700;
+    color: var(--content-primary);
+    text-decoration: none;
+    background: var(--surface-brand-subtle);
+  }
 }
 
 .button--alert:not(:disabled) {
