@@ -5,6 +5,7 @@ import type { ConsultationFieldErrors } from "../../errors";
 import { VITAL_SIGN_FIELDS } from "../../ui/clinical-catalog";
 import { VitalSignField } from "../form/VitalSignField";
 import styles from "./consultation-form.module.scss";
+import { Card } from "@/components/ui";
 
 export type VitalSignsSectionProps = {
   idPrefix: string;
@@ -22,7 +23,7 @@ export function VitalSignsSection({ idPrefix, values, errors, onChange }: VitalS
   const titleId = `${idPrefix}-vitals-title`;
   const descriptionId = `${idPrefix}-vitals-description`;
   return (
-    <section className={styles.section} aria-labelledby={titleId} aria-describedby={descriptionId}>
+    <Card as="section" aria-labelledby={titleId} aria-describedby={descriptionId}>
       <div className={styles.sectionHeader}>
         <h2 id={titleId} className={styles.sectionTitle}>
           Signos vitales
@@ -46,6 +47,6 @@ export function VitalSignsSection({ idPrefix, values, errors, onChange }: VitalS
           />
         ))}
       </div>
-    </section>
+    </Card>
   );
 }

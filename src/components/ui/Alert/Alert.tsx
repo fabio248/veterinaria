@@ -29,7 +29,7 @@ type AlertProps = {
 /** Soft banner: `feedback-X` text and icon on `feedback-X-subtle`. Icon + text, never color alone. */
 export function Alert({ tone, title, children, actions, icon, raised = false, role, className }: AlertProps) {
   return (
-    <div role={role} className={cx(styles.alert, styles[`alert--${tone}`], raised && styles['alert--raised'], className)}>
+    <div role={role} data-tone={tone} className={cx(styles.alert, styles[`alert--${tone}`], raised && styles['alert--raised'], className)}>
       <Icon name={icon ?? TONE_ICONS[tone]} className={styles.alert__icon} />
       <div className={styles.alert__body}>
         {title ? <p className={styles.alert__title}>{title}</p> : null}

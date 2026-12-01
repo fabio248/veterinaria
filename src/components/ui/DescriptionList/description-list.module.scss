@@ -10,7 +10,18 @@
   @include from($bp-tablet) {
     grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
   }
+}
 
+.description-list--single {
+  gap: 16px;
+
+  .description-list__detail {
+    white-space: pre-wrap;
+  }
+}
+
+.description-list--stacked,
+.description-list--single {
   .description-list__item {
     display: flex;
     flex-direction: column;

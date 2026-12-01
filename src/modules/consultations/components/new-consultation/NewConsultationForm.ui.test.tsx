@@ -78,12 +78,12 @@ beforeEach(() => {
 
 const HISTORY = `/consultas/paciente/${PATIENT}`;
 const cancelLink = () => screen.getByRole("link", { name: "Cancelar" });
-const backLink = () => screen.getByRole("link", { name: "← Historial clínico" });
+const backLink = () => screen.getByRole("link", { name: "Historial clínico" });
 
 describe("leaving through this screen's links", () => {
   it.each([
     ["Cancelar", cancelLink],
-    ["← Historial clínico", backLink],
+    ["Historial clínico", backLink],
   ])("%s without changes: leaves without asking", async (_label, link) => {
     const confirm = vi.spyOn(window, "confirm");
     render(<NewConsultationForm patientId={PATIENT} />);
@@ -94,7 +94,7 @@ describe("leaving through this screen's links", () => {
 
   it.each([
     ["Cancelar", cancelLink],
-    ["← Historial clínico", backLink],
+    ["Historial clínico", backLink],
   ])("%s with changes, rejected: stays and keeps the form", async (_label, link) => {
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     render(<NewConsultationForm patientId={PATIENT} />);
@@ -107,7 +107,7 @@ describe("leaving through this screen's links", () => {
 
   it.each([
     ["Cancelar", cancelLink],
-    ["← Historial clínico", backLink],
+    ["Historial clínico", backLink],
   ])("%s with changes, accepted: leaves", async (_label, link) => {
     vi.spyOn(window, "confirm").mockReturnValue(true);
     render(<NewConsultationForm patientId={PATIENT} />);

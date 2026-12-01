@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { Alert, ButtonLink, Card, CardHeader, DescriptionList, PageHeader } from "@/components/ui";
 import { ROUTES } from "@/lib/routes";
 import type { DetailLoadResult } from "../../loaders/detail.loader";
 import type { ConsultationDetail } from "../../types";
@@ -60,48 +60,50 @@ function DetailContent({ consultation, patient, canEdit }: Omit<Extract<DetailLo
   const closed = consultation.status === "CLOSED";
   return (
     <main className={clinical.page}>
-      <Link href={ROUTES.clinical.history(consultation.patientId)} className={clinical.back}>
-        ← {patient ? `Historial clínico de ${patient.name}` : "Historial clínico del paciente"}
-      </Link>
-
-      <div className={clinical.heading}>
-        <h1>
-          Consulta del <time dateTime={consultation.attendedAt.toISOString()}>{formatDateTime(consultation.attendedAt)}</time>
-        </h1>
-      </div>
+      <PageHeader
+        back={{
+          href: ROUTES.clinical.history(consultation.patientId),
+          label: patient ? `Historial clínico de ${patient.name}` : "Historial clínico del paciente",
+        }}
+        title={
+          <>
+            Consulta del <time dateTime={consultation.attendedAt.toISOString()}>{formatDateTime(consultation.attendedAt)}</time>
+          </>
+        }
+      />
 
       {patient && <PatientClinicalHeaderCard patient={patient} />}
 
-      <dl className={styles.meta} aria-label="Datos de la consulta">
-        <dt>Estado</dt>
-        <dd>
-          <ConsultationStatusBadge status={consultation.status} />
-        </dd>
-        <dt>Fecha de atención</dt>
-        <dd>{formatDateTime(consultation.attendedAt)}</dd>
-        {consultation.closedAt && (
-          <>
-            <dt>Fecha de cierre</dt>
-            <dd>
-              <time dateTime={consultation.closedAt.toISOString()}>{formatDateTime(consultation.closedAt)}</time>
-            </dd>
-          </>
-        )}
-        <dt>Veterinario responsable</dt>
-        <dd>{consultation.veterinarian.name}</dd>
-      </dl>
+      <Card>
+        <DescriptionList
+          label="Datos de la consulta"
+          items={[
+            { key: "status", term: "Estado", detail: <ConsultationStatusBadge status={consultation.status} /> },
+            { key: "attended", term: "Fecha de atención", detail: formatDateTime(consultation.attendedAt) },
+            ...(consultation.closedAt
+              ? [
+                  {
+                    key: "closed",
+                    term: "Fecha de cierre",
+                    detail: <time dateTime={consultation.closedAt.toISOString()}>{formatDateTime(consultation.closedAt)}</time>,
+                  },
+                ]
+              : []),
+            { key: "vet", term: "Veterinario responsable", detail: consultation.veterinarian.name },
+          ]}
+        />
+      </Card>
 
-      <p className={clinical.notice}>
-        <span aria-hidden="true">{closed ? "🔒" : "✎"}</span>
+      <Alert tone="info" icon={closed ? "lock" : "edit"}>
         {closed
           ? "Consulta cerrada: solo lectura. No se puede modificar ni reabrir."
           : "Borrador: la consulta aún no está cerrada y puede completarse."}
-      </p>
+      </Alert>
 
       {canEdit && (
-        <Link href={ROUTES.clinical.edit(consultation.id)} className={clinical.primaryLink}>
+        <ButtonLink href={ROUTES.clinical.edit(consultation.id)} iconStart="edit" className={styles.edit}>
           Editar borrador
-        </Link>
+        </ButtonLink>
       )}
 
       <SoapBlock consultation={consultation} />
@@ -111,46 +113,42 @@ function DetailContent({ consultation, patient, canEdit }: Omit<Extract<DetailLo
   );
 }
 
+const notRecorded = <span className={styles.empty}>{NOT_RECORDED}</span>;
+
 function SoapBlock({ consultation }: { consultation: ConsultationDetail }) {
   return (
-    <section className={styles.section} aria-labelledby="detalle-soap">
-      <h2 id="detalle-soap">Motivo y notas SOAP</h2>
-      <dl className={styles.blocks}>
-        {SOAP_FIELDS.map(({ key, label }) => (
-          <div key={key}>
-            <dt>{label}</dt>
-            <dd>{consultation[key] ?? <span className={styles.empty}>{NOT_RECORDED}</span>}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
+    <Card as="section" aria-labelledby="detalle-soap">
+      <CardHeader titleId="detalle-soap" title="Motivo y notas SOAP" />
+      <DescriptionList
+        layout="single"
+        empty={notRecorded}
+        items={SOAP_FIELDS.map(({ key, label }) => ({ key, term: label, detail: consultation[key] }))}
+      />
+    </Card>
   );
 }
 
 function VitalsBlock({ consultation }: { consultation: ConsultationDetail }) {
   return (
-    <section className={styles.section} aria-labelledby="detalle-vitales">
-      <h2 id="detalle-vitales">Signos vitales</h2>
-      <dl className={styles.vitals}>
-        {VITAL_SIGN_FIELDS.map(({ key, label, unit, unitName }) => {
+    <Card as="section" aria-labelledby="detalle-vitales">
+      <CardHeader titleId="detalle-vitales" title="Signos vitales" />
+      <DescriptionList
+        empty={notRecorded}
+        items={VITAL_SIGN_FIELDS.map(({ key, label, unit, unitName }) => {
           const value = consultation[key];
-          return (
-            <div key={key}>
-              <dt>{label}</dt>
-              <dd>
-                {value === null ? (
-                  <span className={styles.empty}>{NOT_RECORDED}</span>
-                ) : (
-                  <>
-                    {formatMeasurement(value)} <abbr title={unitName}>{unit}</abbr>
-                  </>
-                )}
-              </dd>
-            </div>
-          );
+          return {
+            key,
+            term: label,
+            detail:
+              value === null ? null : (
+                <>
+                  {formatMeasurement(value)} <abbr title={unitName}>{unit}</abbr>
+                </>
+              ),
+          };
         })}
-      </dl>
-    </section>
+      />
+    </Card>
   );
 }
 
@@ -158,8 +156,8 @@ function PhysicalExamBlock({ stored }: { stored: unknown }) {
   const entries = physicalExamView(stored);
   const unrecorded = unrecordedCatalogSystems(stored);
   return (
-    <section className={styles.section} aria-labelledby="detalle-examen">
-      <h2 id="detalle-examen">Examen físico por sistemas</h2>
+    <Card as="section" aria-labelledby="detalle-examen">
+      <CardHeader titleId="detalle-examen" title="Examen físico por sistemas" />
       {entries.length === 0 ? (
         <p className={styles.empty}>No se registró examen físico por sistemas.</p>
       ) : (
@@ -181,6 +179,6 @@ function PhysicalExamBlock({ stored }: { stored: unknown }) {
           {NOT_RECORDED}: {unrecorded.join(", ")}.
         </p>
       )}
-    </section>
+    </Card>
   );
 }

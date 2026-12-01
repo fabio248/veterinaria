@@ -7,6 +7,7 @@ import { PhysicalExamSection } from "./PhysicalExamSection";
 import { SoapSection } from "./SoapSection";
 import type { ConsultationFormState } from "./useConsultationForm";
 import { VitalSignsSection } from "./VitalSignsSection";
+import { Alert, InlineMessage } from "@/components/ui";
 
 export type ConsultationFormProps = {
   form: ConsultationFormState;
@@ -60,10 +61,9 @@ export function ConsultationForm({
       }}
     >
       {form.readOnly && (
-        <p className={styles.readOnlyNotice}>
-          <span aria-hidden="true">🔒</span>
+        <Alert tone="info" icon="lock">
           Consulta cerrada: solo lectura. No se puede modificar ni reabrir.
-        </p>
+        </Alert>
       )}
       {/* Unnamed on purpose: it only disables every control at once; each section is its own labelled region. */}
       <fieldset className={styles.fields} disabled={disabled}>
@@ -83,10 +83,9 @@ export function ConsultationForm({
         <FormStatus status={form.status}>{statusActions}</FormStatus>
         {form.dirty && !form.readOnly && (
           // Static text, not announced on every keystroke.
-          <p className={styles.pending}>
-            <span aria-hidden="true">●</span>
+          <InlineMessage tone="neutral" icon="edit">
             Tienes cambios sin guardar.
-          </p>
+          </InlineMessage>
         )}
         {actions && <div className={styles.actions}>{actions}</div>}
       </div>

@@ -68,13 +68,13 @@ describe('Field', () => {
     expect(screen.getByRole('textbox', { name: 'Plan' })).toHaveAccessibleDescription('Obligatorio para cerrar 3 de 10 caracteres')
   })
 
-  it('reads the unit suffix with the value', () => {
+  it('reads the unit first, before the hint and the error', () => {
     render(
-      <Field label="Peso">
+      <Field label="Peso" hint="Coma o punto decimal." error="Debe ser un número.">
         <Input suffix="kg" suffixLabel="en kilogramos" />
       </Field>,
     )
-    expect(screen.getByRole('textbox', { name: 'Peso' })).toHaveAccessibleDescription('en kilogramos')
+    expect(screen.getByRole('textbox', { name: 'Peso' })).toHaveAccessibleDescription('en kilogramos Coma o punto decimal. Debe ser un número.')
   })
 })
 

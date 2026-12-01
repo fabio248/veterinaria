@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { BackLink, Button, ButtonLink } from "@/components/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ROUTES } from "@/lib/routes";
@@ -11,7 +12,6 @@ import { CONSULTATION_ERROR_MESSAGES } from "../../errors";
 import { closingFieldErrors } from "../../schema/consultation.schema";
 import type { ConsultationDetail } from "../../types";
 import { SOAP_FIELDS } from "../../ui/clinical-catalog";
-import clinical from "../clinical/clinical.module.scss";
 import { ConsultationForm } from "../consultation-form/ConsultationForm";
 import { useConsultationForm, type PreparedSave } from "../consultation-form/useConsultationForm";
 import { useUnsavedChangesWarning } from "../consultation-form/useUnsavedChangesWarning";
@@ -385,15 +385,15 @@ export function EditConsultationForm({ detail, intro }: EditConsultationFormProp
   const canReload = (conflict || phase === "uncertain") && !form.readOnly;
   const statusActions =
     phase === "close-uncertain" || phase === "checking" || phase === "draft-unconfirmed" ? (
-      <button type="button" className={styles.ghost} onClick={checkCurrentState} disabled={phase === "checking"}>
+      <Button variant="ghost" onClick={checkCurrentState} disabled={phase === "checking"}>
         {phase === "checking" ? "Comprobando…" : phase === "draft-unconfirmed" ? "Comprobar de nuevo" : "Comprobar estado actual"}
-      </button>
+      </Button>
     ) : canReload ? (
       <>
         <p>{RELOAD_WARNING}</p>
-        <button type="button" className={styles.ghost} onClick={reloadCurrent} disabled={phase === "reloading"}>
+        <Button variant="ghost" onClick={reloadCurrent} disabled={phase === "reloading"}>
           {phase === "reloading" ? "Cargando…" : "Cargar versión actual"}
-        </button>
+        </Button>
       </>
     ) : phase === "blocked" || phase === "closed" || form.readOnly ? (
       <Link href={detailHref} className={styles.statusLink}>
@@ -407,9 +407,7 @@ export function EditConsultationForm({ detail, intro }: EditConsultationFormProp
 
   return (
     <>
-      <Link href={detailHref} className={clinical.back}>
-        ← Ver consulta
-      </Link>
+      <BackLink href={detailHref}>Ver consulta</BackLink>
       {intro}
       <ConsultationForm
         form={form}
@@ -420,24 +418,23 @@ export function EditConsultationForm({ detail, intro }: EditConsultationFormProp
         statusActions={statusActions}
         actions={
           <>
-            <button type="submit" className={styles.primary} disabled={!canSave} aria-busy={phase === "submitting" || undefined}>
+            <Button type="submit" disabled={!canSave} aria-busy={phase === "submitting" || undefined}>
               {phase === "submitting" ? "Guardando…" : "Guardar cambios"}
-            </button>
+            </Button>
             {!form.readOnly && phase !== "closed" && (
-              <button
+              <Button
                 ref={closeButtonRef}
-                type="button"
-                className={styles.ghost}
+                variant="ghost"
                 onClick={requestClose}
                 disabled={!canClose}
                 aria-busy={phase === "closing" || undefined}
               >
                 {phase === "closing" ? "Cerrando…" : "Cerrar consulta"}
-              </button>
+              </Button>
             )}
-            <Link href={detailHref} className={styles.ghost}>
+            <ButtonLink href={detailHref} variant="ghost">
               {form.dirty && phase !== "closed" && phase !== "blocked" ? "Cancelar" : "Volver a la consulta"}
-            </Link>
+            </ButtonLink>
           </>
         }
       />
