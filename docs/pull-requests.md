@@ -50,6 +50,6 @@ Where `body.md` contains, in the template's Demo section:
 | ![Light](.pr-media/queue-light-desktop.png) | ![Dark](.pr-media/queue-dark-mobile.png) |
 ```
 
-To add media to an existing PR: `gh pr edit <number> --attach <file>`. A file not referenced in the body is appended at the end; `--attach './file.png#Caption'` sets its caption.
+To add media to an existing PR: `gh pr edit <number> --attach <file>`. A file not referenced in the body is appended at the end; `--attach './file.png#Alt text'` sets its alt text (otherwise the filename is used). Up to 50 files per command.
 
 Never write "screenshot attached" without attaching it. If capturing isn't possible (no dev server, blocked flow), say so in the Demo section and why.
