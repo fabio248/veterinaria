@@ -63,7 +63,7 @@
     font-size: 13px;
     color: var(--content-secondary);
 
-    // Link color: crimson-700 light / crimson-300 dark keeps ≥ 4.5:1 on the tab bar.
+    // content-link keeps ≥ 4.5:1 on the tab bar's surface in both themes.
     &[aria-current='page'] {
       color: var(--content-link);
     }
