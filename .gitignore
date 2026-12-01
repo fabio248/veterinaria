@@ -51,8 +51,5 @@ next-env.d.ts
 # disposable PostgreSQL test runs (credentials + run manifest; see docs/testing.md)
 /.test-db/
 
-# visual snapshots (scripts/visual-snapshots.mts)
-/.visual/
-
 # PR screenshots and videos (see docs/pull-requests.md)
 /.pr-media/

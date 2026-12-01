@@ -61,4 +61,4 @@ change visibly where they used the other:
   `agent-os/standards/css/scss-bem.md`), exported from `index.ts`.
 - Copy owned by these components lives in `src/i18n/es/ui.ts`.
 - Behavior tests: `ui.ui.test.tsx` (`npm run test:ui`).
-- Visual check of every route before/after a migration: `npx tsx scripts/visual-snapshots.mts --out .visual/<name>`.
+- Visual check of every route before/after a migration: `npx tsx scripts/visual-snapshots.mts --out .pr-media/visual/<name>`.

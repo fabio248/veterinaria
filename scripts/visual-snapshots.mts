@@ -1,13 +1,14 @@
 /**
  * Visual snapshots of every route, for before/after review of UI refactors.
  *
- *   npx tsx scripts/visual-snapshots.mts [--out .visual/<name>] [--port 3200] [--skip-build]
+ *   npx tsx scripts/visual-snapshots.mts [--out .pr-media/visual/<name>] [--only <shot>] [--port 3200] [--skip-build]
  *
  * Runs against its own database (`veterinaria_visual` on the DATABASE_URL server), which is
  * dropped, migrated and seeded on every run, so two runs see the same data and the dev
  * database is never touched. It builds and starts the app, signs in as the seeded admin,
  * creates a few arrivals and one draft consultation through the app, then captures each
- * screen on a phone and a desktop viewport (plus desktop dark).
+ * screen at 375px mobile and desktop width, light and dark (docs/pull-requests.md).
+ * Output goes under .pr-media/ (gitignored) for `gh pr create --attach`.
  */
 import { execSync, spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
@@ -25,7 +26,7 @@ const arg = (name: string) => {
 };
 const PORT = Number(arg("port") ?? 3200);
 const BASE = `http://localhost:${PORT}`;
-const OUT = path.resolve(arg("out") ?? `.visual/${execSync("git rev-parse --short HEAD").toString().trim()}`);
+const OUT = path.resolve(arg("out") ?? `.pr-media/visual/${execSync("git rev-parse --short HEAD").toString().trim()}`);
 const SKIP_BUILD = args.includes("--skip-build");
 const ONLY = arg("only"); // substring filter on shot names
 
@@ -46,8 +47,10 @@ const env = {
 };
 
 const VIEWPORTS = [
-  { name: "phone", viewport: { width: 412, height: 915 }, colorScheme: "light", isMobile: true, hasTouch: true },
-  { name: "desktop", viewport: { width: 1280, height: 800 }, colorScheme: "light", isMobile: false, hasTouch: false },
+  // docs/pull-requests.md: mobile at 375px and desktop, each in light and dark.
+  { name: "mobile-light", viewport: { width: 375, height: 812 }, colorScheme: "light", isMobile: true, hasTouch: true },
+  { name: "mobile-dark", viewport: { width: 375, height: 812 }, colorScheme: "dark", isMobile: true, hasTouch: true },
+  { name: "desktop-light", viewport: { width: 1280, height: 800 }, colorScheme: "light", isMobile: false, hasTouch: false },
   { name: "desktop-dark", viewport: { width: 1280, height: 800 }, colorScheme: "dark", isMobile: false, hasTouch: false },
 ] as const;
 
