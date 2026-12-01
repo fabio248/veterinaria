@@ -6,12 +6,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { emulateModalDialog } from '@/test/modal-dialog'
 
 import {
+  Avatar,
   Button,
   Choice,
   ChoiceGroup,
   Dialog,
   Field,
   IconButton,
+  initials,
   Input,
   LiveAlert,
   PasswordInput,
@@ -145,6 +147,22 @@ describe('SearchInput', () => {
     expect(onClear).toHaveBeenCalledOnce()
     expect(screen.getByRole('searchbox', { name: 'Buscar' })).toHaveValue('')
     expect(screen.queryByRole('button', { name: 'Borrar búsqueda' })).not.toBeInTheDocument()
+  })
+})
+
+describe('Avatar', () => {
+  it('takes the initials of the first and last words, accents and case kept readable', () => {
+    expect(initials('Médico Dev')).toBe('MD')
+    expect(initials('  maría   josé   ávila ')).toBe('MÁ')
+    expect(initials('Practicante')).toBe('PR')
+    expect(initials('   ')).toBe('?')
+  })
+
+  it('is decorative: hidden from assistive technology', () => {
+    const { container } = render(<Avatar name="Admin Dev" size="lg" />)
+    const avatar = container.firstElementChild
+    expect(avatar).toHaveTextContent('AD')
+    expect(avatar).toHaveAttribute('aria-hidden', 'true')
   })
 })
 

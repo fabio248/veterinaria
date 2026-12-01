@@ -28,6 +28,7 @@ demo) rather than styling a one-off.
 | One-line toned text (saved ✓) | `InlineMessage` | |
 | Undo / confirmation after an action | `Toast` | Caller owns timing and placement |
 | Status label | `Badge` (`pill` / `square`, tones, `solid`) | Text must say the status |
+| Person's initials next to their name | `Avatar` (`sm` / `md` / `lg`) | Decorative (aria-hidden): always write the name beside it |
 | Container | `Card` (+ `CardHeader`) | `recessed` for panels inside a card or page |
 | Key/value facts | `DescriptionList` (`stacked` / `inline`) | |
 | Tappable list row | `ActionRowButton` / `ActionRowLink` | `accent="alert"` for emergencies |

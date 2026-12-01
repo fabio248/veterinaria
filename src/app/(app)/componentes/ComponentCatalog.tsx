@@ -6,6 +6,7 @@ import {
   ActionRowButton,
   ActionRowLink,
   Alert,
+  Avatar,
   Badge,
   Button,
   ButtonLink,
@@ -55,7 +56,7 @@ const SECTIONS = [
   ['fields', 'Field e inputs'],
   ['choices', 'Choice, ChoiceGroup y Switch'],
   ['feedback', 'Alert, InlineMessage y Toast'],
-  ['badges', 'Badge'],
+  ['badges', 'Badge y Avatar'],
   ['cards', 'Card y DescriptionList'],
   ['rows', 'ActionRow'],
   ['navigation', 'PageHeader, tabs y Pagination'],
@@ -421,8 +422,15 @@ export function ComponentCatalog() {
         </div>
       </Section>
 
-      <Section id="badges" title="Badge" description="Etiqueta corta de estado o categoría. El texto dice el estado; el color solo lo refuerza.">
+      <Section id="badges" title="Badge / Avatar" description="Etiqueta corta de estado o categoría. El texto dice el estado; el color solo lo refuerza.">
         <div className={styles.grid}>
+          <Demo code='<Avatar name="Médico Dev" size="sm | md | lg" />'>
+            <div className={styles.row}>
+              <Avatar name="Médico Dev" size="sm" />
+              <Avatar name="Admin Dev" />
+              <Avatar name="Practicante" size="lg" />
+            </div>
+          </Demo>
           <Demo code='shape="pill"' wide>
             <div className={styles.row}>
               <Badge>En espera</Badge>
