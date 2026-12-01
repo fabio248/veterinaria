@@ -4,6 +4,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
 import { useId, useRef, useState, type ReactNode } from 'react'
 
+import { Alert, Button, ButtonLink, Icon } from '@/components/ui'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useElapsedFlag } from '@/hooks/useElapsedFlag'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
@@ -208,16 +209,20 @@ export function ArrivalSearch({ subtitle, dashboard }: ArrivalSearchProps = {}) 
         ) : null}
 
         {search.isError && !idle && !result ? (
-          <div role="alert" className={styles['arrival-search__error']}>
-            <p>{copy.error}</p>
-            <button type="button" onClick={() => search.refetch()} className={styles['arrival-search__retry']}>
-              {copy.retry}
-            </button>
-          </div>
+          <Alert
+            tone="error"
+            role="alert"
+            title={copy.error}
+            actions={
+              <Button variant="secondary" size="sm" onClick={() => search.refetch()}>
+                {copy.retry}
+              </Button>
+            }
+          />
         ) : null}
 
         {result && sameName ? (
-          <p className={styles['arrival-search__same-name']}>{copy.sameNameHint(sameName.count, sameName.name)}</p>
+          <Alert tone="info">{copy.sameNameHint(sameName.count, sameName.name)}</Alert>
         ) : null}
 
         {result && result.patients.length > 0 ? (
@@ -233,9 +238,14 @@ export function ArrivalSearch({ subtitle, dashboard }: ArrivalSearchProps = {}) 
             {result.people.map((person) => (
               <li key={person.id} className={styles['arrival-search__person']}>
                 <Link href={ROUTES.arrivalNewPatient({ ownerId: person.id })} className={styles['arrival-search__person-link']}>
-                  <span className={styles['arrival-search__person-title']}>{copy.newPetFor(person.displayName)}</span>
-                  <span className={styles['arrival-search__person-meta']}>
-                    {[person.phoneMasked, person.duiMasked, copy.petCount(person.petCount)].filter(Boolean).join(' · ')}
+                  <span className={styles['arrival-search__person-icon']}>
+                    <Icon name="plus" />
+                  </span>
+                  <span className={styles['arrival-search__person-text']}>
+                    <span className={styles['arrival-search__person-title']}>{copy.newPetFor(person.displayName)}</span>{' '}
+                    <span className={styles['arrival-search__person-meta']}>
+                      {[person.phoneMasked, person.duiMasked, copy.petCount(person.petCount)].filter(Boolean).join(' · ')}
+                    </span>
                   </span>
                 </Link>
               </li>
@@ -262,14 +272,17 @@ export function ArrivalSearch({ subtitle, dashboard }: ArrivalSearchProps = {}) 
 
       {active && trimmed.length > 0 ? (
         <div className={styles['arrival-search__register']}>
-          <Link
+          <ButtonLink
             href={ROUTES.arrivalNewPatient()}
+            size="lg"
+            iconStart="plus"
+            raised
             onPointerDown={keepFocus}
             onClick={() => rememberArrivalQuery(trimmed)}
             className={styles['arrival-search__register-button']}
           >
             {copy.registerNew}
-          </Link>
+          </ButtonLink>
         </div>
       ) : null}
     </section>
