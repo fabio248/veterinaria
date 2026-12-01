@@ -1,6 +1,7 @@
 // Shared UI components. Catalog with every variant: /componentes (dev only). Guide: ./README.md
 export { ActionRowButton, ActionRowLink } from './ActionRow/ActionRow'
 export { Alert, InlineMessage, LiveAlert, Toast, type LiveAlertMessage, type Tone } from './Alert/Alert'
+export { Avatar, initials } from './Avatar/Avatar'
 export { Badge } from './Badge/Badge'
 export { Button, ButtonLink, buttonClassName, type ButtonSize, type ButtonVariant } from './Button/Button'
 export { Card, CardHeader } from './Card/Card'

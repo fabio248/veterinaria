@@ -1,0 +1,32 @@
+@use '../../../styles/variables' as *;
+
+// content-link on surface-brand-subtle is a validated pairing (design-system.md).
+.avatar {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--content-link);
+  background: var(--surface-brand-subtle);
+  border-radius: $radius-pill;
+}
+
+.avatar--sm {
+  width: 36px;
+  height: 36px;
+  font-size: 13px;
+}
+
+.avatar--md {
+  width: 44px;
+  height: 44px;
+  font-size: 15px;
+}
+
+.avatar--lg {
+  width: 56px;
+  height: 56px;
+  font-size: 19px;
+}
