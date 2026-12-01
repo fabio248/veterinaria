@@ -1,5 +1,6 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
+// Schema for the arrival + queue flows. Spec:
+// agent-os/specs/2026-11-10-arrival-and-queue/tech-v1.md §1 (plan.md §8 trims the patient columns:
+// clinical extras such as color or temperament belong to the dynamic expediente).
 
 generator client {
   provider = "prisma-client"
@@ -10,19 +11,197 @@ datasource db {
   provider = "postgresql"
 }
 
-model Owner {
+// ---------------------------------------------------------------------------
+// Conventions for domain tables
+// ---------------------------------------------------------------------------
+// Every domain table has:
+//   - createdAt / updatedAt timestamps
+//   - createdById / updatedById (FK -> User) set by the audited write helpers
+//   - `active Boolean` or `deletedAt DateTime?` instead of hard deletes.
+//     Nothing is ever hard-deleted; records are deactivated.
+// ---------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------
+// Access control (RBAC)
+// ---------------------------------------------------------------------------
+// The permission catalog lives in code (src/lib/auth/permissions.ts) and is
+// synced into these tables by prisma/seed.ts. Guards check permissions, never
+// role keys, so new roles can be added as data only.
+
+model Role {
+  id          String   @id @default(uuid())
+  /// Stable identifier used in code and seed, e.g. "admin".
+  key         String   @unique
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  permissions RolePermission[]
+  users       User[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id          String   @id @default(uuid())
+  /// Stable identifier used in code, e.g. "users:manage".
+  key         String   @unique
+  description String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  roles RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permissionId String
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@index([permissionId])
+  @@map("role_permissions")
+}
+
+/// Staff account. Shaped to be shared with the auth library's `user` model
+/// (Better Auth stores credentials in its own `account` table, so no password
+/// column lives here).
+model User {
+  id            String   @id @default(uuid())
+  name          String
+  email         String   @unique
+  emailVerified Boolean  @default(false)
+  image         String?
+  /// Deactivated users cannot log in and their sessions are revoked.
+  active        Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  roleId String
+  role   Role   @relation(fields: [roleId], references: [id])
+
+  createdById  String?
+  createdBy    User?   @relation("UserCreatedBy", fields: [createdById], references: [id])
+  updatedById  String?
+  updatedBy    User?   @relation("UserUpdatedBy", fields: [updatedById], references: [id])
+  usersCreated User[]  @relation("UserCreatedBy")
+  usersUpdated User[]  @relation("UserUpdatedBy")
+
+  sessions  Session[]
+  accounts  Account[]
+  auditLogs AuditLog[]
+
+  peopleCreated       Person[]     @relation("PersonCreatedBy")
+  peopleUpdated       Person[]     @relation("PersonUpdatedBy")
+  patientsCreated     Patient[]    @relation("PatientCreatedBy")
+  patientsUpdated     Patient[]    @relation("PatientUpdatedBy")
+  patientsDeleted     Patient[]    @relation("PatientDeletedBy")
+  queueEntriesCreated QueueEntry[] @relation("QueueEntryCreatedBy")
+  queueEntriesUpdated QueueEntry[] @relation("QueueEntryUpdatedBy")
+  queueEntriesCalled  QueueEntry[] @relation("QueueEntryCalledBy")
+  queueEntriesStarted QueueEntry[] @relation("QueueEntryStartedBy")
+  visitsCreated       Visit[]      @relation("VisitCreatedBy")
+  visitsUpdated       Visit[]      @relation("VisitUpdatedBy")
+
+  consultationsAttended Consultation[] @relation("ConsultationVeterinarian")
+  consultationsCreated  Consultation[] @relation("ConsultationCreatedBy")
+  consultationsUpdated  Consultation[] @relation("ConsultationUpdatedBy")
+
+  @@index([roleId])
+  @@map("users")
+}
+
+// ---------------------------------------------------------------------------
+// Authentication (Better Auth core tables, see src/lib/auth/auth.ts)
+// ---------------------------------------------------------------------------
+
+model Session {
   id        String   @id @default(uuid())
-  fullName  String
-  email     String   @unique
-  phone     String
-  address   String?
+  token     String   @unique
+  expiresAt DateTime
+  ipAddress String?
+  userAgent String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  deletedAt DateTime?
 
-  patients Patient[]
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@map("owners")
+  @@index([userId])
+  @@map("sessions")
+}
+
+/// Login methods for a user. Email + password logins use
+/// providerId = "credential" and store the password hash in `password`.
+model Account {
+  id                    String    @id @default(uuid())
+  accountId             String
+  providerId            String
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("accounts")
+}
+
+model Verification {
+  id         String   @id @default(uuid())
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verifications")
+}
+
+// ---------------------------------------------------------------------------
+// Arrival and queue (llegada + cola)
+// ---------------------------------------------------------------------------
+
+/// Owner or companion («quién lo trae hoy»). nameNorm = normalizeText(firstNames + " " + lastNames),
+/// written by the repository only.
+model Person {
+  id          String    @id @default(uuid())
+  firstNames  String
+  lastNames   String
+  nameNorm    String
+  /// 9 digits, check digit validated; unique including soft-deleted rows.
+  dui         String?   @unique @db.Char(9)
+  /// Digits only (SV: 8 digits).
+  phone       String?
+  /// Lowercased; NOT unique.
+  email       String?
+  address     String?
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
+  deletedAt   DateTime? @db.Timestamptz(3)
+  createdById String
+  createdBy   User      @relation("PersonCreatedBy", fields: [createdById], references: [id])
+  updatedById String?
+  updatedBy   User?     @relation("PersonUpdatedBy", fields: [updatedById], references: [id])
+
+  ownedPatients  Patient[]    @relation("PatientOwner")
+  broughtEntries QueueEntry[] @relation("QueueEntryBroughtBy")
+
+  @@index([nameNorm(ops: raw("gin_trgm_ops"))], type: Gin)
+  @@index([phone])
+  @@map("people")
 }
 
 enum PatientSpecies {
@@ -33,27 +212,172 @@ enum PatientSpecies {
   OTHER
 }
 
+enum PatientSex {
+  MALE
+  FEMALE
+  UNKNOWN
+}
+
 model Patient {
-  id        String         @id @default(uuid())
-  name      String
-  species   PatientSpecies
-  breed     String?
-  birthDate DateTime?
-  sex       String?
-  weightKg  Float?
-  photoUrl  String?
-  createdAt DateTime       @default(now())
-  updatedAt DateTime       @updatedAt
-  deletedAt DateTime?
+  id                 String         @id @default(uuid())
+  /// Canonical form (uppercased); unique including soft-deleted rows, so never reused.
+  fileNumber         String         @unique
+  name               String
+  nameNorm           String
+  species            PatientSpecies
+  /// Required iff species = OTHER.
+  speciesOther       String?
+  sex                PatientSex     @default(UNKNOWN)
+  breed              String?
+  birthDate          DateTime?      @db.Date
+  birthDateEstimated Boolean        @default(false)
+  weightKg           Float?
+  photoUrl           String?
+  /// Set at the first registration.
+  ownerId            String
+  owner              Person         @relation("PatientOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  createdAt          DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime       @updatedAt @db.Timestamptz(3)
+  deletedAt          DateTime?      @db.Timestamptz(3)
+  createdById        String
+  createdBy          User           @relation("PatientCreatedBy", fields: [createdById], references: [id])
+  updatedById        String?
+  updatedBy          User?          @relation("PatientUpdatedBy", fields: [updatedById], references: [id])
+  /// Who used «Eliminar paciente»; only they may undo it (same day).
+  deletedById        String?
+  deletedBy          User?          @relation("PatientDeletedBy", fields: [deletedById], references: [id])
 
-  ownerId String
-  owner   Owner @relation(fields: [ownerId], references: [id])
-
-  appointments    Appointment[]
-  medicalRecords  MedicalRecord[]
+  queueEntries   QueueEntry[]
+  visits         Visit[]
+  appointments   Appointment[]
+  medicalRecords MedicalRecord[]
+  consultations  Consultation[]
 
   @@index([ownerId])
+  @@index([nameNorm(ops: raw("gin_trgm_ops"))], type: Gin)
   @@map("patients")
+}
+
+/// Auto `YYYY-n` allocation; the row lock serializes concurrent registrations.
+model FileNumberCounter {
+  /// Clinic-local year.
+  year      Int @id
+  lastValue Int @default(0)
+
+  @@map("file_number_counters")
+}
+
+/// One row per clinic-local date. Its row lock is the per-day queue mutex.
+model ClinicDay {
+  id             String       @id @default(uuid())
+  date           DateTime     @unique @db.Date
+  lastTurnNumber Int          @default(0)
+  /// Set by the lazy end-of-day sweep.
+  closedAt       DateTime?    @db.Timestamptz(3)
+  entries        QueueEntry[]
+
+  @@map("clinic_days")
+}
+
+/// EMERGENCY is set with QueueEntry.isEmergency (the «Emergencia» switch), never as a chip.
+enum VisitReason {
+  EMERGENCY
+  CONSULTATION
+  VACCINATION
+  DEWORMING
+  PRE_SURGICAL
+  FOLLOW_UP
+  SURGERY
+}
+
+enum QueueStatus {
+  WAITING
+  CALLED
+  IN_CONSULTATION
+  DONE
+  NO_SHOW
+  CANCELLED
+}
+
+enum QueueCancelReason {
+  REGISTERED_BY_MISTAKE
+  LEFT
+  DUPLICATE
+  PATIENT_DELETED
+}
+
+model QueueEntry {
+  id              String             @id @default(uuid())
+  clinicDayId     String
+  clinicDay       ClinicDay          @relation(fields: [clinicDayId], references: [id], onDelete: Restrict)
+  patientId       String
+  patient         Patient            @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  /// Always set; defaults to the owner, so a later owner change can't rewrite history.
+  broughtById     String
+  broughtBy       Person             @relation("QueueEntryBroughtBy", fields: [broughtById], references: [id], onDelete: Restrict)
+  /// Spoken handle, per day, never reused.
+  turnNumber      Int
+  /// Order inside its group (emergency / regular); not unique, moves swap keys.
+  sortKey         Int
+  isEmergency     Boolean            @default(false)
+  reasons         VisitReason[]      @default([])
+  note            String?
+  status          QueueStatus        @default(WAITING)
+  arrivedAt       DateTime           @default(now()) @db.Timestamptz(3)
+  calledAt        DateTime?          @db.Timestamptz(3)
+  calledById      String?
+  calledBy        User?              @relation("QueueEntryCalledBy", fields: [calledById], references: [id])
+  startedAt       DateTime?          @db.Timestamptz(3)
+  startedById     String?
+  startedBy       User?              @relation("QueueEntryStartedBy", fields: [startedById], references: [id])
+  /// DONE / NO_SHOW / CANCELLED time.
+  closedAt        DateTime?          @db.Timestamptz(3)
+  noShowAuto      Boolean            @default(false)
+  cancelReason    QueueCancelReason?
+  /// Idempotency key: one per user intent, reused on every retry.
+  clientRequestId String?            @unique
+  createdById     String
+  createdBy       User               @relation("QueueEntryCreatedBy", fields: [createdById], references: [id])
+  updatedById     String?
+  updatedBy       User?              @relation("QueueEntryUpdatedBy", fields: [updatedById], references: [id])
+  updatedAt       DateTime           @updatedAt @db.Timestamptz(3)
+  visit           Visit?
+
+  @@unique([clinicDayId, turnNumber])
+  @@index([clinicDayId, status])
+  @@index([patientId, arrivedAt(sort: Desc)])
+  @@index([broughtById])
+  @@map("queue_entries")
+}
+
+/// Lifecycle of a consultation. The consultation workstream may add states (agree with them).
+enum VisitStatus {
+  /// Created by «Iniciar atención».
+  IN_PROGRESS
+  /// Set by «Marcar como atendido».
+  COMPLETED
+  /// Put back in the queue before it was finished; «Iniciar atención» reopens it.
+  CANCELLED
+}
+
+/// Minimal hand-off target; the consultation workstream adds the clinical fields.
+/// One per queue entry, never deleted: releasing it back to the queue cancels it.
+model Visit {
+  id           String      @id @default(uuid())
+  status       VisitStatus @default(IN_PROGRESS)
+  patientId    String
+  patient      Patient     @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  queueEntryId String      @unique
+  queueEntry   QueueEntry  @relation(fields: [queueEntryId], references: [id], onDelete: Restrict)
+  createdAt    DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime    @updatedAt @db.Timestamptz(3)
+  createdById  String
+  createdBy    User        @relation("VisitCreatedBy", fields: [createdById], references: [id])
+  updatedById  String?
+  updatedBy    User?       @relation("VisitUpdatedBy", fields: [updatedById], references: [id])
+
+  @@index([patientId, createdAt(sort: Desc)])
+  @@map("visits")
 }
 
 enum AppointmentStatus {
@@ -86,15 +410,15 @@ model Appointment {
 }
 
 model MedicalRecord {
-  id          String   @id @default(uuid())
+  id          String    @id @default(uuid())
   diagnosis   String
   treatment   String?
   weightKg    Float?
   temperature Float?
-  attachments String[] @default([])
+  attachments String[]  @default([])
   notes       String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
   deletedAt   DateTime?
 
   patientId String
@@ -105,4 +429,125 @@ model MedicalRecord {
 
   @@index([patientId])
   @@map("medical_records")
+}
+
+// ---------------------------------------------------------------------------
+// Clinical consultations (SOAP)
+// ---------------------------------------------------------------------------
+// Independent of the legacy MedicalRecord model, which is left untouched.
+// Written only through src/lib/audit (audited and versioned). Database guards
+// in the add_consultations migration:
+//   - CHECK: status = CLOSED <=> closedAt is set; versions >= 1; JSON sections
+//     are objects.
+//   - Trigger: every update bumps `version` by exactly one.
+//   - Trigger: a CLOSED consultation is read-only. Its only allowed update is
+//     a single logical deactivation (deletedAt NULL -> server time); it can't
+//     be reopened, edited or reactivated. A deactivated draft can't be closed.
+//   - Trigger: rows are never hard-deleted.
+//   - Trigger (consultations_identity_immutable migration): veterinarianId,
+//     patientId, createdById and createdAt never change on any update, in any
+//     status (DRAFT included).
+
+enum ConsultationStatus {
+  DRAFT
+  CLOSED
+}
+
+/// Veterinary consultation (SOAP form + vitals + physical exam).
+/// Drafts may be incomplete. Closing requires chiefComplaint, diagnosis and
+/// plan (validated by the service; provisional rule).
+model Consultation {
+  id         String             @id @default(uuid())
+  status     ConsultationStatus @default(DRAFT)
+  /// Clinical date of the visit, independent of createdAt.
+  attendedAt DateTime           @default(now())
+  closedAt   DateTime?
+  /// Optimistic concurrency: incremented on every audited write.
+  version    Int                @default(1)
+
+  // SOAP
+  /// Motivo de consulta.
+  chiefComplaint String?
+  /// S: history reported by the owner (anamnesis).
+  subjective     String?
+  /// O: general objective findings (free text).
+  objective      String?
+  /// A: diagnosis / assessment.
+  diagnosis      String?
+  /// P: treatment plan.
+  plan           String?
+
+  // Vital signs: all optional, no clinical ranges enforced yet.
+  weightKg           Float?
+  temperatureC       Float?
+  heartRateBpm       Int?
+  respiratoryRateRpm Int?
+  capillaryRefillSec Float?
+
+  // Flexible sections (versioned JSON)
+  /// Schema version of physicalExam and extraData.
+  clinicalDataVersion Int   @default(1)
+  /// Physical exam by body system, e.g. { "cardiovascular": { "status": "...", "notes": "..." } }.
+  physicalExam        Json?
+  /// Sections not yet confirmed with the clinic (mucous membranes, hydration, body condition...).
+  extraData           Json?
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  patientId String
+  patient   Patient @relation(fields: [patientId], references: [id], onDelete: Restrict)
+
+  /// Responsible veterinarian.
+  veterinarianId String
+  veterinarian   User   @relation("ConsultationVeterinarian", fields: [veterinarianId], references: [id], onDelete: Restrict)
+
+  createdById String
+  createdBy   User   @relation("ConsultationCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedById String
+  updatedBy   User   @relation("ConsultationUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
+
+  @@index([patientId, attendedAt(sort: Desc)])
+  @@index([veterinarianId, attendedAt(sort: Desc)])
+  @@map("consultations")
+}
+
+// ---------------------------------------------------------------------------
+// Audit log (bitácora)
+// ---------------------------------------------------------------------------
+// Append-only: a trigger (see the add_audit_log migration) rejects UPDATE,
+// DELETE and TRUNCATE. Write rows only through src/lib/audit.
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  DEACTIVATE
+  REACTIVATE
+  ROLE_CHANGE
+  PASSWORD_RESET
+  LOGIN
+  LOGIN_FAILED
+}
+
+model AuditLog {
+  id         String      @id @default(uuid())
+  action     AuditAction
+  /// Prisma model name of the changed record, e.g. "User".
+  entityType String
+  entityId   String
+  /// { field: { from, to } }. Never contains secrets.
+  changes    Json        @default("{}")
+  ip         String?
+  userAgent  String?
+  createdAt  DateTime    @default(now())
+
+  /// Null for system actions and failed logins.
+  actorId String?
+  actor   User?   @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([entityType, entityId])
+  @@index([actorId])
+  @@index([createdAt])
+  @@map("audit_logs")
 }

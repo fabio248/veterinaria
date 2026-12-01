@@ -1,0 +1,20 @@
+@use '../../../../styles/variables' as *;
+@use '../../../../styles/mixins' as *;
+
+.today-visit-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.today-visit-fields__companion {
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+  background: var(--surface-subtle);
+  border-radius: $radius;
+
+  @include from($bp-phone-lg) {
+    grid-template-columns: 1fr 1fr;
+  }
+}

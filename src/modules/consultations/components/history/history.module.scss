@@ -1,0 +1,124 @@
+// Clinical history list. Cards on every width (no table): readable on phones.
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 8px 14px;
+    color: var(--content-primary);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-md);
+
+    &[aria-current="page"] {
+      font-weight: 600;
+      background: var(--surface-brand-subtle);
+    }
+  }
+}
+
+.listTitle {
+  font-size: 1.125rem;
+  color: var(--content-primary);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+}
+
+.itemHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+
+  h3 {
+    font-size: 1rem;
+  }
+
+  a {
+    color: var(--content-link);
+    text-decoration: underline;
+  }
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px 16px;
+
+  @media (min-width: 640px) {
+    grid-template-columns: max-content 1fr;
+  }
+
+  dt {
+    font-weight: 600;
+    color: var(--content-primary);
+  }
+
+  dd {
+    margin: 0;
+    color: var(--content-primary);
+    overflow-wrap: anywhere;
+  }
+}
+
+.empty {
+  color: var(--content-secondary);
+}
+
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 8px 14px;
+    color: var(--content-primary);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-md);
+  }
+}
+
+@media (hover: hover) {
+  .filters a:hover,
+  .pagination a:hover {
+    background: var(--surface-subtle);
+  }
+
+  .filters a[aria-current="page"]:hover {
+    background: var(--surface-brand-subtle);
+  }
+}

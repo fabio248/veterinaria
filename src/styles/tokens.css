@@ -1,0 +1,235 @@
+/* =========================================================
+   UES Vet color system — light + dark
+   Layer 1: primitives (never change between themes)
+   Layer 2: semantic tokens (the ONLY thing components use)
+   Theme switch = re-aliasing layer 2. Nothing else changes.
+   Usage: <html data-theme="light|dark">, or no attribute = follow OS.
+   ========================================================= */
+
+/* Layer 1 — primitives */
+:root {
+  --crimson-50: #FDE8E8;
+  --crimson-100: #FAD1D2;
+  --crimson-200: #F6A2A5;
+  --crimson-300: #F17478;
+  --crimson-400: #ED454B;
+  --crimson-500: #E8171E;
+  --crimson-600: #BA1218;
+  --crimson-700: #8B0E13;
+  --crimson-800: #5D090C;
+  --crimson-900: #2E0506;
+  --teal-50: #EBFAF8;
+  --teal-100: #D6F5F1;
+  --teal-200: #ADEBE2;
+  --teal-300: #85E0D4;
+  --teal-400: #5CD6C6;
+  --teal-500: #33CCB8;
+  --teal-600: #29A393;
+  --teal-700: #1F7A6E;
+  --teal-800: #145249;
+  --teal-900: #0A2925;
+  --green-50: #E9FBF0;
+  --green-100: #D4F7E1;
+  --green-200: #A8F0C2;
+  --green-300: #7DE8A4;
+  --green-400: #52E086;
+  --green-500: #26D968;
+  --green-600: #1FAD53;
+  --green-700: #17823E;
+  --green-800: #0F5729;
+  --green-900: #082B15;
+  --amber-50: #FEF5E7;
+  --amber-100: #FDECCE;
+  --amber-200: #FBD99D;
+  --amber-300: #F9C56C;
+  --amber-400: #F7B23B;
+  --amber-500: #F59F0A;
+  --amber-600: #C47F08;
+  --amber-700: #935F06;
+  --amber-800: #624004;
+  --amber-900: #312002;
+  --red-50: #FCEBE8;
+  --red-100: #F9D7D2;
+  --red-200: #F4AFA4;
+  --red-300: #EE8777;
+  --red-400: #E95F49;
+  --red-500: #E3371C;
+  --red-600: #B62C16;
+  --red-700: #882111;
+  --red-800: #5B160B;
+  --red-900: #2D0B06;
+  --blue-50: #E8F1FC;
+  --blue-100: #D1E2FA;
+  --blue-200: #A3C5F5;
+  --blue-300: #75A8F0;
+  --blue-400: #478BEB;
+  --blue-500: #196EE6;
+  --blue-600: #1458B8;
+  --blue-700: #0F428A;
+  --blue-800: #0A2C5C;
+  --blue-900: #05162E;
+  --gray-900: #181011;
+  --gray-800: #352727;
+  --gray-700: #503F3F;
+  --gray-600: #6C5657;
+  --gray-500: #8A7576;
+  --gray-400: #A38F8F;
+  --gray-300: #BCA9AA;
+  --gray-200: #D3C5C5;
+  --gray-100: #EAE1E2;
+  --gray-50: #FBF9F9;
+  --black: #000000;
+  --white: #FFFFFF;
+  /* --font-figtree / --font-fraunces come from next/font (set on <html> in app/layout.tsx) and
+     include Next's metric-matched fallback faces, which reduce layout shift while fonts load. */
+  --font-sans: var(--font-figtree), "Figtree", "Gordita", system-ui, sans-serif;
+  --font-display: var(--font-fraunces), "Fraunces", "Butler", Georgia, serif;
+  --radius-sm: 6px; --radius-md: 10px; --radius-lg: 16px;
+}
+
+/* Layer 2 — semantic, light (default) */
+:root, [data-theme="light"] {
+  color-scheme: light;
+  --content-primary: var(--gray-900);
+  --content-secondary: var(--gray-600);
+  --content-disabled: var(--gray-400);
+  --content-on-action: var(--white);
+  --content-on-action-secondary: var(--white);
+  --content-on-brand: var(--white);
+  --content-on-feedback: var(--white);
+  --content-link: var(--crimson-700);
+  --surface-page: var(--white);
+  --surface-subtle: var(--gray-50);
+  --surface-card: var(--white);
+  --surface-brand: var(--crimson-700);
+  --surface-brand-subtle: var(--crimson-50);
+  --border-subtle: var(--gray-100);
+  --border-default: var(--gray-200);
+  --border-input: var(--gray-500);
+  --focus-ring-inner: var(--white);
+  --focus-ring-outer: var(--crimson-700);
+  --focus-ring-on-brand-inner: var(--crimson-900);
+  --focus-ring-on-brand-outer: var(--white);
+  --action-primary: var(--crimson-700);
+  --action-primary-hover: var(--crimson-800);
+  --action-primary-active: var(--crimson-900);
+  --action-secondary: var(--teal-700);
+  --action-secondary-hover: var(--teal-800);
+  --feedback-success: var(--green-700);
+  --feedback-success-subtle: var(--green-50);
+  --feedback-warning: var(--amber-700);
+  --feedback-warning-subtle: var(--amber-50);
+  --feedback-error: var(--red-600);
+  --feedback-error-subtle: var(--red-50);
+  --feedback-info: var(--blue-700);
+  --feedback-info-subtle: var(--blue-50);
+  /* Elevation of floating UI (sheets, sticky actions) and the scrim behind a modal sheet. */
+  --shadow-raised: 0 2px 12px color-mix(in srgb, var(--gray-900) 14%, transparent);
+  --surface-scrim: color-mix(in srgb, var(--gray-900) 45%, transparent);
+}
+
+/* Layer 2 — semantic, dark (explicit) */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --content-primary: var(--gray-50);
+  --content-secondary: var(--gray-300);
+  --content-disabled: var(--gray-600);
+  --content-on-action: var(--white);
+  --content-on-action-secondary: var(--gray-900);
+  --content-on-brand: var(--white);
+  --content-on-feedback: var(--gray-900);
+  --content-link: var(--crimson-300);
+  --surface-page: var(--gray-900);
+  --surface-subtle: var(--gray-800);
+  --surface-card: var(--gray-800);
+  --surface-brand: var(--crimson-800);
+  --surface-brand-subtle: var(--crimson-900);
+  --border-subtle: var(--gray-700);
+  --border-default: var(--gray-600);
+  --border-input: var(--gray-400);
+  --focus-ring-inner: var(--gray-900);
+  --focus-ring-outer: var(--crimson-300);
+  --focus-ring-on-brand-inner: var(--crimson-900);
+  --focus-ring-on-brand-outer: var(--gray-50);
+  --action-primary: var(--crimson-500);
+  --action-primary-hover: var(--crimson-600);
+  --action-primary-active: var(--crimson-700);
+  --action-secondary: var(--teal-300);
+  --action-secondary-hover: var(--teal-200);
+  --feedback-success: var(--green-400);
+  --feedback-success-subtle: var(--green-900);
+  --feedback-warning: var(--amber-400);
+  --feedback-warning-subtle: var(--amber-900);
+  --feedback-error: var(--red-300);
+  --feedback-error-subtle: var(--red-900);
+  --feedback-info: var(--blue-300);
+  --feedback-info-subtle: var(--blue-900);
+  --shadow-raised: 0 2px 12px color-mix(in srgb, var(--black) 45%, transparent);
+  --surface-scrim: color-mix(in srgb, var(--black) 60%, transparent);
+}
+
+/* Layer 2 — semantic, dark (OS preference, unless user forced light) */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --content-primary: var(--gray-50);
+    --content-secondary: var(--gray-300);
+    --content-disabled: var(--gray-600);
+    --content-on-action: var(--white);
+    --content-on-action-secondary: var(--gray-900);
+    --content-on-brand: var(--white);
+    --content-on-feedback: var(--gray-900);
+    --content-link: var(--crimson-300);
+    --surface-page: var(--gray-900);
+    --surface-subtle: var(--gray-800);
+    --surface-card: var(--gray-800);
+    --surface-brand: var(--crimson-800);
+    --surface-brand-subtle: var(--crimson-900);
+    --border-subtle: var(--gray-700);
+    --border-default: var(--gray-600);
+    --border-input: var(--gray-400);
+    --focus-ring-inner: var(--gray-900);
+    --focus-ring-outer: var(--crimson-300);
+    --focus-ring-on-brand-inner: var(--crimson-900);
+    --focus-ring-on-brand-outer: var(--gray-50);
+    --action-primary: var(--crimson-500);
+    --action-primary-hover: var(--crimson-600);
+    --action-primary-active: var(--crimson-700);
+    --action-secondary: var(--teal-300);
+    --action-secondary-hover: var(--teal-200);
+    --feedback-success: var(--green-400);
+    --feedback-success-subtle: var(--green-900);
+    --feedback-warning: var(--amber-400);
+    --feedback-warning-subtle: var(--amber-900);
+    --feedback-error: var(--red-300);
+    --feedback-error-subtle: var(--red-900);
+    --feedback-info: var(--blue-300);
+    --feedback-info-subtle: var(--blue-900);
+    --shadow-raised: 0 2px 12px color-mix(in srgb, var(--black) 45%, transparent);
+    --surface-scrim: color-mix(in srgb, var(--black) 60%, transparent);
+  }
+}
+
+/* =========================================================
+   Focus ring — ONE standard for every interactive element
+   Two-tone: inner ring separates the element from the outer
+   brand ring, so at least one ring contrasts with any surface.
+   Do not set outline:none anywhere; style via these tokens.
+   ========================================================= */
+:root {
+  --focus-ring-width: 2px;   /* outer brand ring */
+  --focus-ring-gap: 2px;     /* inner contrast ring */
+}
+:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-outer);
+  outline-offset: var(--focus-ring-gap);
+  box-shadow: 0 0 0 var(--focus-ring-gap) var(--focus-ring-inner);
+}
+/* Inverted ring inside brand-colored areas (header, crimson banners) */
+[data-surface="brand"] {
+  --focus-ring-inner: var(--focus-ring-on-brand-inner);
+  --focus-ring-outer: var(--focus-ring-on-brand-outer);
+}
+@media (forced-colors: active) {
+  :focus-visible { outline-color: Highlight; box-shadow: none; }
+}

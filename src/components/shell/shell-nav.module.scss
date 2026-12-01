@@ -1,0 +1,138 @@
+@use '../../styles/variables' as *;
+@use '../../styles/mixins' as *;
+
+.shell-nav {
+  flex-shrink: 0;
+}
+
+.shell-nav__list {
+  display: flex;
+  list-style: none;
+}
+
+.shell-nav__item {
+  display: flex;
+}
+
+.shell-nav__link {
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+  border-radius: $radius-sm;
+}
+
+.shell-nav__icon {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+// Phone: fixed tab bar at the bottom, within thumb reach.
+.shell-nav--bottom {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: $z-shell;
+  padding-right: env(safe-area-inset-right);
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
+  background: var(--surface-card);
+  border-top: 1px solid var(--border-subtle);
+
+  .shell-nav__list {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .shell-nav__item {
+    justify-content: center;
+  }
+
+  .shell-nav__link {
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    width: 100%;
+    min-height: $shell-tabbar-height;
+    font-size: 13px;
+    color: var(--content-secondary);
+
+    // Link color: crimson-700 light / crimson-300 dark keeps ≥ 4.5:1 on the tab bar.
+    &[aria-current='page'] {
+      color: var(--content-link);
+    }
+  }
+
+  .shell-nav__icon {
+    width: 48px;
+    height: 28px;
+    padding: 2px 12px;
+    border-radius: $radius-pill;
+  }
+
+  .shell-nav__link[aria-current='page'] .shell-nav__icon {
+    background: var(--surface-brand-subtle);
+  }
+
+  @include from($bp-tablet) {
+    display: none;
+  }
+}
+
+// Tablet and up: tabs inline in the brand header.
+.shell-nav--top {
+  display: none;
+
+  .shell-nav__list {
+    gap: 4px;
+  }
+
+  .shell-nav__link {
+    position: relative;
+    gap: 8px;
+    min-height: $touch-target;
+    padding: 0 16px;
+    font-size: 16px;
+    color: var(--content-on-brand);
+    opacity: 0.85;
+
+    &[aria-current='page'] {
+      opacity: 1;
+    }
+
+    &[aria-current='page']::after {
+      position: absolute;
+      right: 16px;
+      bottom: 0;
+      left: 16px;
+      height: 3px;
+      content: '';
+      background: currentColor;
+      border-radius: $radius-pill;
+    }
+
+    @include fine-pointer {
+      &:hover {
+        opacity: 1;
+        text-decoration: underline;
+        text-underline-offset: 6px;
+      }
+    }
+  }
+
+  @include from($bp-tablet) {
+    display: block;
+  }
+}
+
+// While typing on a phone the keyboard leaves little room: give it to the content.
+:global(:root:has(:is(input:is([type='search'], [type='text'], [type='tel'], [type='email'], [type='number'], :not([type])), textarea):focus))
+  .shell-nav--bottom {
+  display: none;
+}

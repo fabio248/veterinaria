@@ -1,0 +1,72 @@
+@use '../../../../styles/variables' as *;
+@use '../../../../styles/mixins' as *;
+
+.paciente {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 880px;
+}
+
+.paciente__header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.paciente__icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 56px;
+  height: 56px;
+  color: var(--content-link);
+  background: var(--surface-brand-subtle);
+  border-radius: $radius-pill;
+}
+
+.paciente__name {
+  font-size: 30px;
+}
+
+.paciente__meta {
+  color: var(--content-secondary);
+}
+
+.paciente__banner {
+  padding: 12px 16px;
+  font-weight: 600;
+  color: var(--feedback-info);
+  background: var(--feedback-info-subtle);
+  border-radius: $radius;
+}
+
+.paciente__banner--preview {
+  color: var(--content-secondary);
+  background: var(--surface-subtle);
+}
+
+.paciente__owner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+
+  dt {
+    color: var(--content-secondary);
+  }
+
+  dd {
+    font-weight: 600;
+  }
+}
+
+.paciente__placeholder {
+  display: grid;
+  place-items: center;
+  min-height: 160px;
+  padding: 24px;
+  color: var(--content-secondary);
+  text-align: center;
+  border: 2px dashed var(--border-default);
+  border-radius: $radius-lg;
+}

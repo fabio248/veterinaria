@@ -1,0 +1,51 @@
+@use '../../../../../styles/variables' as *;
+@use '../../../../../styles/mixins' as *;
+
+.record-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  @include from($bp-tablet) {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+}
+
+.record-actions__error {
+  flex-basis: 100%;
+  font-weight: 600;
+  color: var(--feedback-error);
+}
+
+.record-actions__button {
+  min-height: $touch-target;
+  padding: 0 20px;
+  font-weight: 700;
+  color: var(--content-primary);
+  background: var(--surface-card);
+  border: 1.5px solid var(--border-input);
+  border-radius: $radius;
+
+  &:disabled {
+    opacity: 0.6;
+  }
+}
+
+.record-actions__button--primary {
+  min-height: $touch-target-primary;
+  color: var(--content-on-action);
+  background: var(--action-primary);
+  border-color: var(--action-primary);
+}
+
+.record-actions__link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: $touch-target;
+  padding: 0 12px;
+  font-weight: 600;
+  color: var(--content-link);
+}

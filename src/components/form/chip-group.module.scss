@@ -1,0 +1,60 @@
+@use '../../styles/variables' as *;
+@use '../../styles/mixins' as *;
+
+.chip-group {
+  min-width: 0;
+  border: 0;
+}
+
+.chip-group__legend {
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
+.chip-group__optional {
+  font-weight: 400;
+  color: var(--content-secondary);
+}
+
+.chip-group__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip-group__chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: $touch-target;
+  padding: 0 16px;
+  font-weight: 600;
+  color: var(--content-primary);
+  background: var(--surface-card);
+  border: 1.5px solid var(--border-input);
+  border-radius: $radius-pill;
+  cursor: pointer;
+  user-select: none;
+
+  &:has(.chip-group__input:checked) {
+    color: var(--content-on-action);
+    background: var(--action-primary);
+    border-color: var(--action-primary);
+  }
+
+  &:has(.chip-group__input:focus-visible) {
+    outline: var(--focus-ring-width) solid var(--focus-ring-outer);
+    outline-offset: var(--focus-ring-gap);
+    box-shadow: 0 0 0 var(--focus-ring-gap) var(--focus-ring-inner);
+  }
+}
+
+.chip-group__input {
+  @include visually-hidden;
+}
+
+.chip-group__error {
+  margin-top: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--feedback-error);
+}
