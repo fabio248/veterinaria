@@ -10,6 +10,8 @@ export const shellCopy = {
   },
   /** «Más» tab on phones: opens the sheet with the other destinations and the account. */
   more: 'Más',
+  /** Description of «Más» while one of its destinations is the current page. */
+  moreCurrent: (label: string) => `Página actual: ${label}`,
   collapseSidebar: 'Contraer menú',
   expandSidebar: 'Expandir menú',
   /** Accessible name of the avatar button that opens the account menu. */

@@ -69,6 +69,11 @@
   }
 }
 
+// Read by screen readers only (e.g. «Página actual: Usuarios» on «Más»).
+.tab-bar__hidden {
+  @include visually-hidden;
+}
+
 // «Más» sheet
 .tab-bar__sheet-label {
   margin-bottom: 4px;

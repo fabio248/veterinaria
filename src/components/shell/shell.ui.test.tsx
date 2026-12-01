@@ -103,11 +103,15 @@ describe('ShellSidebar', () => {
     expect(sidebarToggle()).toHaveAttribute('aria-expanded', 'false')
   })
 
-  it('keeps an accessible name on every link when collapsed', () => {
-    renderSidebar({ state: 'collapsed' })
-    const nav = screen.getByRole('navigation', { name: 'Navegación principal', ...HIDDEN })
-    for (const name of ['Llegada', 'Cola', 'Usuarios', 'Bitácora']) {
-      expect(within(nav).getByRole('link', { name, ...HIDDEN })).toBeInTheDocument()
+  it('keeps an accessible name and a tooltip on every link, whatever the saved state', () => {
+    // Tablets always show the icon rail, even when the saved state is «expanded».
+    for (const state of ['collapsed', 'expanded'] as const) {
+      const { unmount } = renderSidebar({ state })
+      const nav = screen.getByRole('navigation', { name: 'Navegación principal', ...HIDDEN })
+      for (const name of ['Llegada', 'Cola', 'Usuarios', 'Bitácora']) {
+        expect(within(nav).getByRole('link', { name, ...HIDDEN })).toHaveAttribute('title', name)
+      }
+      unmount()
     }
   })
 
@@ -152,6 +156,15 @@ describe('ShellTabBar', () => {
     expect(linkNames(nav)).toEqual(['Llegada', 'Cola'])
     expect(within(nav).getByRole('link', { name: 'Cola' })).toHaveAttribute('aria-current', 'page')
     expect(within(nav).getByRole('button', { name: 'Más' })).toHaveAttribute('aria-expanded', 'false')
+    expect(within(nav).getByRole('button', { name: 'Más' })).not.toHaveAccessibleDescription()
+  })
+
+  it('tells screen readers when «Más» holds the current page, keeping its name', () => {
+    navigation.pathname = '/administracion/usuarios/123'
+    render(<ShellTabBar items={everything} account={account} />)
+    const more = screen.getByRole('button', { name: 'Más' })
+    expect(more).toHaveAccessibleDescription('Página actual: Usuarios')
+    expect(screen.getByRole('link', { name: 'Llegada' })).not.toHaveAttribute('aria-current')
   })
 
   it('opens the «Más» sheet with the other destinations and the account; Escape closes it and focus returns', async () => {

@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useRef, useState, type ReactNode } from 'react'
+import { useId, useRef, useState, type ReactNode } from 'react'
 
 import { Dialog, Icon } from '@/components/ui'
 import { shellCopy } from '@/i18n/es/shell'
@@ -30,7 +30,8 @@ export function ShellTabBar({ items, account }: ShellTabBarProps) {
   const mainItems = items.filter((item) => item.group === 'main')
   const moreItems = items.filter((item) => item.group === 'admin')
   // «Más» looks current while one of its destinations is open (shape + color, like the tabs).
-  const moreHoldsCurrent = moreItems.some((item) => isActivePath(pathname, item.href))
+  const currentMoreItem = moreItems.find((item) => isActivePath(pathname, item.href))
+  const moreCurrentId = useId()
 
   const close = () => {
     setOpen(false)
@@ -66,7 +67,9 @@ export function ShellTabBar({ items, account }: ShellTabBarProps) {
               type="button"
               aria-haspopup="dialog"
               aria-expanded={open}
-              data-current={moreHoldsCurrent || undefined}
+              // Same «current» cue for screen readers as the pill gives visually.
+              aria-describedby={currentMoreItem ? moreCurrentId : undefined}
+              data-current={currentMoreItem ? true : undefined}
               onClick={() => setOpen(true)}
               className={styles['tab-bar__tab']}
             >
@@ -75,6 +78,12 @@ export function ShellTabBar({ items, account }: ShellTabBarProps) {
               </span>
               {shellCopy.more}
             </button>
+            {/* Outside the button so it describes «Más» without changing its name. */}
+            {currentMoreItem ? (
+              <span id={moreCurrentId} className={styles['tab-bar__hidden']}>
+                {shellCopy.moreCurrent(currentMoreItem.label)}
+              </span>
+            ) : null}
           </li>
         </ul>
       </nav>

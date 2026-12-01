@@ -614,7 +614,7 @@ describe("leaving through the app shell's links (MANUAL-BUG-01)", () => {
 /**
  * FIX-01 (B): «Cerrar sesión» is a server-action form in the app shell (not a
  * link), and its client-side redirect never fires beforeunload. Rendered here as
- * a sibling form with a function `action`, like ShellMenu's.
+ * a sibling form with a function `action`, like ShellAccountDetails'.
  */
 describe("FIX-01: signing out from the app shell", () => {
   const renderWithLogout = (logout: () => void) =>

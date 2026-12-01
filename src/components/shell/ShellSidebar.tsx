@@ -42,8 +42,9 @@ export function ShellSidebar({ items, user }: ShellSidebarProps) {
         <Link
           href={item.href}
           aria-current={active ? 'page' : undefined}
-          // Tooltip for the icon-only rail (the accessible name comes from the label).
-          title={collapsed ? item.label : undefined}
+          // Tooltip for the icon-only rail. Always set: tablets show the rail whatever the saved
+          // state. The accessible name still comes from the label.
+          title={item.label}
           className={styles['shell-sidebar__link']}
         >
           <Icon name={item.icon} className={styles['shell-sidebar__icon']} />
