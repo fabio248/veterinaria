@@ -37,6 +37,26 @@ $tones: info, success, warning, error;
   font-weight: 700;
 }
 
+.alert--link {
+  align-items: center;
+  min-height: $touch-target-primary;
+  text-decoration: none;
+
+  .alert__icon {
+    align-self: flex-start;
+  }
+}
+
+.alert__chevron {
+  flex-shrink: 0;
+}
+
+@media (hover: hover) {
+  .alert--link:hover .alert__title {
+    text-decoration: underline;
+  }
+}
+
 .alert__actions {
   display: flex;
   flex-wrap: wrap;

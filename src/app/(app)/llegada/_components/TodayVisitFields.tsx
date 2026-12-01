@@ -1,8 +1,6 @@
 'use client'
 
-import { ChipGroup } from '@/components/form/ChipGroup'
-import { Switch } from '@/components/form/Switch'
-import { TextField } from '@/components/form/TextField'
+import { Choice, ChoiceGroup, Field, Input, Switch } from '@/components/ui'
 import { VisitReason, type PatientSex } from '@/generated/prisma/enums'
 import { visitFieldsCopy as copy } from '@/i18n/es/arrival'
 import { VISIT_REASON_LABEL } from '@/i18n/es/enums'
@@ -68,6 +66,8 @@ type TodayVisitFieldsProps = {
   sex: PatientSex | ''
   /** Owner's name when known (existing patient or linked owner). */
   ownerName?: string
+  /** Owner's masked phone, shown under the name. */
+  ownerPhoneMasked?: string | null
   companions?: { id: string; displayName: string }[]
   value: VisitFieldsValue
   errors: VisitFieldsErrors
@@ -75,81 +75,118 @@ type TodayVisitFieldsProps = {
 }
 
 /** «¿Quién lo trae hoy?», «Emergencia», motivo and nota — shared by both arrival screens. */
-export function TodayVisitFields({ sex, ownerName, companions = [], value, errors, onChange }: TodayVisitFieldsProps) {
+export function TodayVisitFields({
+  sex,
+  ownerName,
+  ownerPhoneMasked,
+  companions = [],
+  value,
+  errors,
+  onChange,
+}: TodayVisitFieldsProps) {
   const set = <K extends keyof VisitFieldsValue>(key: K, next: VisitFieldsValue[K]) => onChange({ ...value, [key]: next })
 
   const broughtByOptions = [
-    { value: BROUGHT_BY_OWNER, label: ownerName ? copy.ownerNamed(ownerName) : copy.owner },
-    ...companions.map((person) => ({ value: person.id, label: person.displayName })),
-    { value: BROUGHT_BY_OTHER, label: copy.otherPerson },
+    {
+      value: BROUGHT_BY_OWNER,
+      label: ownerName ?? copy.owner,
+      description: ownerName ? [copy.ownerRole, ownerPhoneMasked].filter(Boolean).join(' · ') : undefined,
+    },
+    ...companions.map((person) => ({ value: person.id, label: person.displayName, description: copy.companionBefore })),
+    { value: BROUGHT_BY_OTHER, label: copy.otherPerson, description: copy.otherPersonHint },
   ]
 
   return (
     <div className={styles['today-visit-fields']}>
-      <ChipGroup
-        legend={copy.whoBrings[sex || 'UNKNOWN']}
-        name="broughtBy"
-        required
-        options={broughtByOptions}
-        value={value.broughtBy}
-        onChange={(next) => set('broughtBy', next)}
-      />
+      <ChoiceGroup legend={copy.whoBrings[sex || 'UNKNOWN']} layout="column">
+        {broughtByOptions.map((option) => (
+          <Choice
+            key={option.value}
+            type="radio"
+            appearance="tile"
+            name="broughtBy"
+            value={option.value}
+            checked={value.broughtBy === option.value}
+            onChange={() => set('broughtBy', option.value)}
+            label={option.label}
+            description={option.description}
+          />
+        ))}
+      </ChoiceGroup>
 
       {value.broughtBy === BROUGHT_BY_OTHER ? (
         <div className={styles['today-visit-fields__companion']}>
-          <TextField
-            label={copy.firstNames}
-            required
-            autoComplete="off"
-            autoCapitalize="words"
-            value={value.companionFirstNames}
-            error={errors.companionFirstNames}
-            onChange={(event) => set('companionFirstNames', event.target.value)}
-          />
-          <TextField
-            label={copy.lastNames}
-            autoComplete="off"
-            autoCapitalize="words"
-            value={value.companionLastNames}
-            onChange={(event) => set('companionLastNames', event.target.value)}
-          />
-          <TextField
-            label={copy.phone}
-            type="tel"
-            inputMode="tel"
-            autoComplete="off"
-            value={value.companionPhone}
-            error={errors.companionPhone}
-            onChange={(event) => set('companionPhone', event.target.value)}
-          />
+          <Field label={copy.firstNames} required error={errors.companionFirstNames}>
+            {/* data-field, not name: a name would add keys to the form's data. */}
+            <Input
+              data-field="companionFirstNames"
+              autoComplete="off"
+              autoCapitalize="words"
+              value={value.companionFirstNames}
+              onChange={(event) => set('companionFirstNames', event.target.value)}
+            />
+          </Field>
+          <Field label={copy.lastNames} optional>
+            <Input
+              autoComplete="off"
+              autoCapitalize="words"
+              value={value.companionLastNames}
+              onChange={(event) => set('companionLastNames', event.target.value)}
+            />
+          </Field>
+          <Field label={copy.phone} optional error={errors.companionPhone}>
+            <Input
+              data-field="companionPhone"
+              type="tel"
+              inputMode="tel"
+              autoComplete="off"
+              value={value.companionPhone}
+              onChange={(event) => set('companionPhone', event.target.value)}
+            />
+          </Field>
         </div>
       ) : null}
 
       <Switch
         label={copy.emergency}
+        description={copy.emergencyOff}
         onDescription={copy.emergencyOn}
         tone="alert"
         checked={value.isEmergency}
         onChange={(next) => set('isEmergency', next)}
       />
 
-      <ChipGroup
-        legend={copy.reasons}
-        name="reasons"
-        multiple
-        options={REASON_OPTIONS}
-        value={value.reasons}
-        onChange={(next) => set('reasons', next)}
-      />
+      <ChoiceGroup legend={copy.reasons} optional>
+        {REASON_OPTIONS.map((option) => (
+          <Choice
+            key={option.value}
+            type="checkbox"
+            appearance="chip"
+            name="reasons"
+            value={option.value}
+            checked={value.reasons.includes(option.value)}
+            onChange={() =>
+              set(
+                'reasons',
+                value.reasons.includes(option.value)
+                  ? value.reasons.filter((reason) => reason !== option.value)
+                  : [...value.reasons, option.value],
+              )
+            }
+            label={option.label}
+          />
+        ))}
+      </ChoiceGroup>
 
-      <TextField
-        label={copy.note}
-        placeholder={copy.notePlaceholder}
-        maxLength={280}
-        autoComplete="off"
-        value={value.note}
-        onChange={(event) => set('note', event.target.value)}
-      />
+      <Field label={copy.note} optional hint={copy.noteHint}>
+        <Input
+          placeholder={copy.notePlaceholder}
+          maxLength={280}
+          autoComplete="off"
+          value={value.note}
+          onChange={(event) => set('note', event.target.value)}
+        />
+      </Field>
     </div>
   )
 }

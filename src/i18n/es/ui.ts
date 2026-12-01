@@ -10,6 +10,11 @@ export const uiCopy = {
   page: (current: number, total: number) => `Página ${current} de ${total}`,
   characters: (count: string, max: string) => `${count} de ${max} caracteres`,
   loading: 'Cargando…',
+  stepper: {
+    label: 'Pasos',
+    count: (current: number, total: number) => `Paso ${current} de ${total}`,
+    complete: 'completado',
+  },
   sort: {
     /** Default direction labels for text columns. */
     alphabetical: { asc: 'A–Z', desc: 'Z–A' },

@@ -39,6 +39,10 @@ export type ConsultationFormProps = {
  *
  * Read-only (closed consultation), busy and disabled states disable every
  * control through one native `<fieldset disabled>`.
+ *
+ * Layout only depends on the form's own width (container query): one column
+ * on phones and tablets, SOAP | vital signs + exam on a wide desktop, with
+ * compact one-line vital and exam rows from desktop width.
  */
 export function ConsultationForm({
   form,
@@ -71,15 +75,18 @@ export function ConsultationForm({
       {/* Unnamed on purpose: it only disables every control at once; each section is its own labelled region. */}
       <fieldset className={styles.fields} disabled={disabled}>
         <SoapSection idPrefix={idPrefix} values={form.values.text} errors={form.fieldErrors} onChange={form.setText} />
-        <VitalSignsSection idPrefix={idPrefix} values={form.values.vitals} errors={form.fieldErrors} onChange={form.setVital} />
-        <PhysicalExamSection
-          idPrefix={idPrefix}
-          values={form.values.exam}
-          storedExam={form.baseline.storedExam}
-          errors={form.fieldErrors}
-          onStatusChange={form.setExamStatus}
-          onNotesChange={form.setExamNotes}
-        />
+        {/* Second column on a wide desktop (SOAP on the left); stacked under SOAP otherwise. */}
+        <div className={styles.side}>
+          <VitalSignsSection idPrefix={idPrefix} values={form.values.vitals} errors={form.fieldErrors} onChange={form.setVital} />
+          <PhysicalExamSection
+            idPrefix={idPrefix}
+            values={form.values.exam}
+            storedExam={form.baseline.storedExam}
+            errors={form.fieldErrors}
+            onStatusChange={form.setExamStatus}
+            onNotesChange={form.setExamNotes}
+          />
+        </div>
       </fieldset>
       <div className={styles.footer}>
         {/* The only live region of the form: one announcement per save. */}

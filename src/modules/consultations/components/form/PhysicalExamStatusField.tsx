@@ -30,7 +30,8 @@ export type PhysicalExamStatusFieldProps = {
  * Three-state selector for one body system: a fieldset of native radios
  * (arrow keys move within the group, Tab leaves it), each with a visible
  * text label. "Quitar selección" returns to "not recorded", which radios
- * alone can't do.
+ * alone can't do. From desktop width the system name and its options share
+ * one line (compact rows); details and errors go below.
  */
 export function PhysicalExamStatusField({
   id,
@@ -68,6 +69,7 @@ export function PhysicalExamStatusField({
             name={baseId}
             value={option}
             label={PHYSICAL_EXAM_STATUS_LABELS[option]}
+            size="sm"
             checked={value === option}
             onChange={() => onChange(option)}
           />

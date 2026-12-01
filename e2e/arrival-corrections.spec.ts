@@ -16,9 +16,12 @@ async function fillNewPatient(page: Page, petName: string, owner: { first: strin
   await page.getByLabel('Nombre', { exact: true }).fill(petName)
   await page.getByText('Canino').click()
   await page.getByText('Macho', { exact: true }).click()
+  // Three steps: Mascota → Propietario → Hoy, where «Guardar y agregar a la cola» is.
+  await page.getByRole('button', { name: /^Siguiente/ }).click()
   if (owner.phone) await page.getByLabel('Teléfono celular').fill(owner.phone)
   await page.getByLabel('Nombres').fill(owner.first)
   await page.getByLabel('Apellidos').fill(owner.last)
+  await page.getByRole('button', { name: /^Siguiente/ }).click()
 }
 
 test('offers the existing owner when the phone is already registered', async ({ page }) => {
@@ -29,7 +32,9 @@ test('offers the existing owner when the phone is already registered', async ({ 
   await expect(page.getByText('Este teléfono ya es de María Elena López Hernández.')).toBeVisible()
   await page.getByRole('button', { name: 'Usar a María Elena López Hernández' }).click()
 
+  // Choosing her shows the Propietario step with her in place of the typed owner.
   await expect(page.getByText('Propietario:')).toBeVisible()
+  await page.getByRole('button', { name: /^Siguiente/ }).click()
   await page.getByRole('button', { name: 'Guardar y agregar a la cola' }).click()
   await expect(page).toHaveURL(/\/llegada\/turno\//)
 })

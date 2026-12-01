@@ -104,6 +104,24 @@ describe("closed consultation", () => {
     expect(exam).toHaveTextContent("Sin registrar: Piel y anexos, Oídos");
   });
 
+  it("flags abnormal systems with a warning icon and the status text, not color alone", () => {
+    renderView(ok());
+    const exam = screen.getByRole("region", { name: "Examen físico por sistemas" });
+    const [normal, abnormal, notEvaluated] = within(exam).getAllByRole("listitem");
+    expect(abnormal).toHaveTextContent("Anormal");
+    expect(abnormal.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+    expect(normal.querySelector("svg")).toBeNull();
+    expect(notEvaluated.querySelector("svg")).toBeNull();
+    expect(exam).toHaveTextContent("3 de 11 sistemas registrados");
+  });
+
+  it("never flags a vital sign: there are no reference ranges by species", () => {
+    renderView(ok());
+    const vitals = screen.getByRole("region", { name: "Signos vitales" });
+    expect(vitals.querySelector("svg")).toBeNull();
+    expect(vitals).not.toHaveTextContent(/rango|alerta/i);
+  });
+
   it("links back to the patient's history without printing internal ids", () => {
     renderView(ok());
     expect(screen.getByRole("link", { name: "Historial clínico de Luna" })).toHaveAttribute("href", `/consultas/paciente/${FIXTURE_PATIENT}`);

@@ -5,8 +5,12 @@ import { useState, type ReactNode } from 'react'
 import {
   ActionRowButton,
   ActionRowLink,
+  ActionRowList,
+  ActionRowNumber,
+  ActionRowStatic,
   Alert,
   Avatar,
+  AlertLink,
   Badge,
   Button,
   ButtonLink,
@@ -21,11 +25,13 @@ import {
   Icon,
   ICON_NAMES,
   IconButton,
+  IconButtonLink,
   InlineMessage,
   Input,
   LiveAlert,
   LoadingState,
   PageHeader,
+  PageSection,
   Pagination,
   PasswordInput,
   SearchInput,
@@ -35,6 +41,8 @@ import {
   SortableHeader,
   SortSheet,
   sortRows,
+  StatGroup,
+  Stepper,
   Switch,
   Table,
   TabNav,
@@ -57,8 +65,10 @@ const SECTIONS = [
   ['choices', 'Choice, ChoiceGroup y Switch'],
   ['feedback', 'Alert, InlineMessage y Toast'],
   ['badges', 'Badge y Avatar'],
-  ['cards', 'Card y DescriptionList'],
-  ['rows', 'ActionRow'],
+  ['cards', 'Card, DescriptionList y PageSection'],
+  ['stats', 'StatGroup'],
+  ['rows', 'ActionRow y ActionRowList'],
+  ['stepper', 'Stepper'],
   ['navigation', 'PageHeader, tabs y Pagination'],
   ['table', 'Table'],
   ['sorting', 'SortableHeader y SortSheet'],
@@ -111,12 +121,14 @@ export function ComponentCatalog() {
   const [reasons, setReasons] = useState<string[]>(['vacunas'])
   const [emergency, setEmergency] = useState(true)
   const [view, setView] = useState<'waiting' | 'attended'>('waiting')
+  const [queueView, setQueueView] = useState<'waiting' | 'care' | 'done' | 'no-show' | null>('waiting')
   const [theme, setTheme] = useState<'light' | 'system' | 'dark'>('system')
   const [pressed, setPressed] = useState(true)
   const [selectedRow, setSelectedRow] = useState(1)
   const [dialog, setDialog] = useState<'confirm' | 'form' | 'sheet' | null>(null)
   const [sort, setSort] = useState<SortValue<DemoSortKey>>({ key: 'name', direction: 'asc' })
   const sortedRows = sortRows(DEMO_SORT_ROWS, sort, (row, key) => row[key])
+  const [step, setStep] = useState(0)
   const [status, setStatus] = useState<LiveAlertMessage | null>({ tone: 'success', message: 'Borrador guardado.' })
 
   return (
@@ -201,7 +213,7 @@ export function ComponentCatalog() {
             </Button>
           </Demo>
           <Demo code="fullWidth raised size=&quot;lg&quot;" wide>
-            <Button size="lg" fullWidth raised iconStart="plus">
+            <Button size="lg" fullWidth raised iconStart="speaker">
               Llamar siguiente: Turno 4
             </Button>
           </Demo>
@@ -230,6 +242,11 @@ export function ComponentCatalog() {
               <IconButton icon="arrow-up" label="Subir pregunta" variant="outlined" size="sm" />
               <IconButton icon="arrow-down" label="Bajar pregunta" variant="outlined" size="sm" />
               <IconButton icon="trash" label="Quitar pregunta" variant="outlined" size="sm" />
+            </div>
+          </Demo>
+          <Demo code='<IconButtonLink variant="tint">'>
+            <div className={styles.row}>
+              <IconButtonLink href={ROUTES.arrival} icon="plus" variant="tint" label="Agregar a Canela a la cola" />
             </div>
           </Demo>
           <Demo code='variant="on-brand"'>
@@ -284,6 +301,11 @@ export function ComponentCatalog() {
           <Demo code='<Input suffix="kg" suffixLabel="en kilogramos" />'>
             <Field label="Peso">
               <Input inputMode="decimal" defaultValue="12,4" suffix="kg" suffixLabel="en kilogramos" />
+            </Field>
+          </Demo>
+          <Demo code='<Field layout="row"> (escritorio)'>
+            <Field layout="row" label="Temperatura">
+              <Input inputMode="decimal" defaultValue="38,6" suffix="°C" suffixLabel="en grados Celsius" />
             </Field>
           </Demo>
           <Demo code='<Input type="date" />'>
@@ -343,6 +365,13 @@ export function ComponentCatalog() {
               ))}
             </ChoiceGroup>
           </Demo>
+          <Demo code='size="sm" (36px con mouse)'>
+            <ChoiceGroup legend="Ojos">
+              <Choice type="radio" name="demo-exam" size="sm" label="Normal" defaultChecked />
+              <Choice type="radio" name="demo-exam" size="sm" label="Anormal" />
+              <Choice type="radio" name="demo-exam" size="sm" label="No evaluado" />
+            </ChoiceGroup>
+          </Demo>
           <Demo code='appearance="plain" layout="column"'>
             <ChoiceGroup legend="Opciones de la pregunta" layout="column" optional>
               <Choice type="checkbox" appearance="plain" label="Obligatoria" defaultChecked />
@@ -385,6 +414,14 @@ export function ComponentCatalog() {
               </Alert>
             </Demo>
           ))}
+          <Demo code='<AlertLink tone="error" href>'>
+            <AlertLink href={ROUTES.queue} tone="error" icon="warning" title="1 emergencia en espera">
+              Rocky · Turno 9 · desde las 10:20 a. m.
+            </AlertLink>
+          </Demo>
+          <Demo code='<AlertLink tone="warning" icon="clock">'>
+            <AlertLink href={ROUTES.queue} tone="warning" icon="clock" title="1 consulta de días anteriores sigue sin cerrar" />
+          </Demo>
           <Demo code="actions raised" wide>
             <Alert tone="warning" raised title="Otra persona cambió la cola" actions={<Button size="sm" variant="secondary">Actualizar</Button>}>
               El turno 2 ya fue llamado desde otro dispositivo.
@@ -497,10 +534,55 @@ export function ComponentCatalog() {
               <CardHeader title="Sin acceso" description="Tu cuenta no tiene permiso para ver esta página." />
             </Card>
           </Demo>
+          <Demo code='<CardHeader size="sm">'>
+            <Card as="section" padding="sm" aria-labelledby="demo-owner-title">
+              <CardHeader size="sm" titleId="demo-owner-title" title="Propietario" />
+              <DescriptionList layout="inline" items={[{ term: 'Nombre', detail: 'Marta Alicia Henríquez' }, { term: 'Teléfono', detail: '••••-5512' }]} />
+            </Card>
+          </Demo>
+          <Demo code='<PageSection title meta> + layout="tiles" + alert' wide>
+            <PageSection title="Signos vitales" meta="Valores de ejemplo">
+              <DescriptionList
+                layout="tiles"
+                items={[
+                  { term: 'Peso', detail: '12,4 kg' },
+                  { term: 'Temperatura', detail: '40,1 °C', alert: { tone: 'error', label: 'Fuera de rango' } },
+                  { term: 'Fr. cardíaca', detail: '118 lpm', alert: { tone: 'warning', label: 'Alta' } },
+                  { term: 'T.LL.C.', detail: null },
+                ]}
+              />
+            </PageSection>
+          </Demo>
         </div>
       </Section>
 
-      <Section id="rows" title="ActionRowButton / ActionRowLink" description="Filas tocables de 56px para listas: cola, resultados de búsqueda.">
+      <Section id="stats" title="StatGroup" description="Números grandes con su etiqueta (lista de descripción), dentro de una Card. Texto neutro: un conteo que es alerta va en un Alert.">
+        <div className={styles.grid}>
+          <Demo code="<Card><StatGroup title stats footer /></Card>" wide>
+            <Card as="section" aria-labelledby="demo-stats-title">
+              <StatGroup
+                title="Hoy en la clínica"
+                titleId="demo-stats-title"
+                stats={[
+                  { label: 'En espera', value: 4 },
+                  { label: 'En atención', value: 1 },
+                  { label: 'Atendidos', value: 6 },
+                ]}
+                footer={
+                  <>
+                    <Icon name="clock" />
+                    <span>
+                      Espera más larga: <strong>38 min</strong>
+                    </span>
+                  </>
+                }
+              />
+            </Card>
+          </Demo>
+        </div>
+      </Section>
+
+      <Section id="rows" title="ActionRowButton / ActionRowLink / ActionRowList" description="Filas tocables de 56px para listas: cola, resultados de búsqueda. ActionRowList las agrupa en una sola tarjeta con divisores.">
         <div className={styles.stack}>
           {[
             { turn: 1, name: 'Firulais', owner: 'Marta Alicia Henríquez', species: 'DOG' as const },
@@ -519,11 +601,71 @@ export function ComponentCatalog() {
             />
           ))}
           <ActionRowLink href={ROUTES.arrival} leading={<SpeciesIcon species="CAT" />} label="Copito" description="Expediente 2026-4 · Ana López" trailing={<Badge tone="info">En cola</Badge>} />
+          <Demo code="<ActionRowList> + <ActionRowNumber> + labelMeta" wide>
+            <ActionRowList>
+              <ActionRowLink
+                href={ROUTES.arrival}
+                leading={<ActionRowNumber value={11} label="Turno" />}
+                label="Canela"
+                labelMeta="2026-2"
+                description="Rosa Alvarado · 10:42 a. m."
+                trailing={<Badge>En espera</Badge>}
+              />
+              <ActionRowLink
+                href={ROUTES.arrival}
+                leading={<ActionRowNumber value={9} label="Turno" tone="alert" />}
+                label="Rocky"
+                labelMeta="A-123"
+                description="Douglas Flores · 10:20 a. m."
+                trailing={<Badge tone="error" icon="warning">Emergencia</Badge>}
+              />
+            </ActionRowList>
+          </Demo>
+          <Demo code="<ActionRowStatic trailing={<IconButtonLink />}>" wide>
+            <ActionRowList>
+              <ActionRowStatic
+                label="Toby"
+                labelMeta="2026-9"
+                description="Rosa Alvarado · 20 nov"
+                trailing={<IconButtonLink href={ROUTES.arrival} icon="plus" variant="tint" label="Agregar a Toby a la cola" />}
+              />
+            </ActionRowList>
+          </Demo>
+        </div>
+      </Section>
+
+      <Section
+        id="stepper"
+        title="Stepper"
+        description="Indicador de pasos de un formulario largo («Paso 1 de 3»). El paso actual lleva aria-current; los completados, ícono y texto. El formulario maneja el paso, los botones y el foco."
+      >
+        <div className={styles.grid}>
+          <Demo code='<Stepper steps={["Mascota", "Propietario", "Hoy"]} current={step} />' wide>
+            <div className={styles.stack}>
+              <Stepper steps={['Mascota', 'Propietario', 'Hoy']} current={step} />
+              <div className={styles.row}>
+                <Button variant="secondary" iconStart="arrow-left" disabled={step === 0} onClick={() => setStep((value) => value - 1)}>
+                  Atrás
+                </Button>
+                <Button iconEnd="arrow-right" disabled={step === 2} onClick={() => setStep((value) => value + 1)}>
+                  Siguiente
+                </Button>
+              </div>
+            </div>
+          </Demo>
         </div>
       </Section>
 
       <Section id="navigation" title="PageHeader / BackLink / SegmentedControl / TabNav / Pagination" description="Encabezado de pantalla y navegación dentro de una vista.">
         <div className={styles.grid}>
+          <Demo code='<PageHeader eyebrow media>' wide>
+            <PageHeader
+              eyebrow="Expediente 2026-3"
+              media={<SpeciesIcon species="DOG" />}
+              title="Canela"
+              description="Canino · Mestiza"
+            />
+          </Demo>
           <Demo code="<PageHeader back badges actions>" wide>
             <PageHeader
               back={{ href: ROUTES.admin.users, label: 'Usuarios' }}
@@ -543,6 +685,31 @@ export function ComponentCatalog() {
                 { value: 'attended', label: 'Atendidos', count: 0 },
               ]}
             />
+          </Demo>
+          <Demo code='appearance="stats" + <Button variant="text" aria-pressed>' wide>
+            <SegmentedControl
+              label="Estado de la cola"
+              appearance="stats"
+              value={queueView === 'no-show' ? null : queueView}
+              onChange={setQueueView}
+              options={[
+                { value: 'waiting', label: 'En espera', count: 4 },
+                { value: 'care', label: 'En atención', count: 1 },
+                { value: 'done', label: 'Atendidos', count: 6 },
+              ]}
+            />
+            <p>
+              Además:{' '}
+              <Button
+                variant="text"
+                size="sm"
+                aria-pressed={queueView === 'no-show'}
+                iconStart={queueView === 'no-show' ? 'check' : undefined}
+                onClick={() => setQueueView('no-show')}
+              >
+                No se presentaron (0)
+              </Button>
+            </p>
           </Demo>
           <Demo code='appearance="segmented"'>
             <SegmentedControl

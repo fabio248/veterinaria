@@ -95,6 +95,17 @@
   }
 }
 
+// Same rule as Button size="sm": dense only with a mouse, never below 48px on touch.
+.choice--sm.choice--tile,
+.choice--sm.choice--chip {
+  @include fine-pointer {
+    gap: 8px;
+    min-height: $touch-target-fine;
+    padding: 4px 12px;
+    font-size: 15px;
+  }
+}
+
 .choice-group {
   display: flex;
   flex-direction: column;

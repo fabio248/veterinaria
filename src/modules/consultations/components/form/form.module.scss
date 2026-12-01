@@ -1,3 +1,6 @@
+@use '../../../../styles/variables' as *;
+@use '../../../../styles/mixins' as *;
+
 // Physical exam: three-state radio group per body system (options are shared Choice tiles).
 
 .exam {
@@ -24,4 +27,31 @@
 
 .clear {
   align-self: flex-start;
+}
+
+// Compact row from desktop: system name | options | «Quitar selección»; details and errors below.
+@include from($bp-desktop) {
+  .exam {
+    flex-flow: row wrap;
+    gap: 8px 12px;
+    align-items: center;
+
+    > :not(.legend, .options, .clear) {
+      flex-basis: 100%;
+    }
+  }
+
+  // Floated, the legend is laid out as a flex item instead of in the fieldset's border.
+  .legend {
+    float: left;
+    flex: 1 1 7rem;
+  }
+
+  .options {
+    gap: 6px;
+  }
+
+  .clear {
+    align-self: center;
+  }
 }

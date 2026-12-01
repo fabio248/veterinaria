@@ -1,10 +1,10 @@
 'use client'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 
+import { Button, ButtonLink, Icon, SegmentedControl } from '@/components/ui'
 import { QueueStatus } from '@/generated/prisma/enums'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useNow } from '@/hooks/useNow'
@@ -23,10 +23,10 @@ import type { QueueActionResult, QueueEntryView, QueueSnapshot } from '@/modules
 import { EntryDetail, QUEUE_QUERY_KEY } from './EntryDetail'
 import styles from './queue-board.module.scss'
 import { QueueRow } from './QueueRow'
+import { ALL_VIEWS, allEntries, entriesFor, nextToCall, PRIMARY_VIEWS, SECONDARY_VIEWS } from './queue-views'
 
 const POLL_MS = 5_000
 const STALE_AFTER_MS = 30_000
-const VIEWS = Object.values(QUEUE_VIEW)
 
 const DAY_LABEL = new Intl.DateTimeFormat('es-SV', {
   weekday: 'short',
@@ -34,32 +34,6 @@ const DAY_LABEL = new Intl.DateTimeFormat('es-SV', {
   month: 'short',
   timeZone: CLINIC_TIME_ZONE,
 })
-
-function entriesFor(snapshot: QueueSnapshot, view: QueueView): QueueEntryView[] {
-  switch (view) {
-    case QUEUE_VIEW.WAITING:
-      return snapshot.waiting
-    case QUEUE_VIEW.IN_CONSULTATION:
-      return [...snapshot.openFromPreviousDays, ...snapshot.inConsultation]
-    case QUEUE_VIEW.NO_SHOW:
-      return snapshot.noShow
-    case QUEUE_VIEW.DONE:
-      return snapshot.done
-    case QUEUE_VIEW.CANCELLED:
-      return snapshot.cancelled
-  }
-}
-
-function allEntries(snapshot: QueueSnapshot) {
-  return [
-    ...snapshot.waiting,
-    ...snapshot.inConsultation,
-    ...snapshot.noShow,
-    ...snapshot.done,
-    ...snapshot.cancelled,
-    ...snapshot.openFromPreviousDays,
-  ]
-}
 
 export function QueueBoard({ initialSnapshot }: { initialSnapshot: QueueSnapshot }) {
   const router = useRouter()
@@ -77,7 +51,7 @@ export function QueueBoard({ initialSnapshot }: { initialSnapshot: QueueSnapshot
   const [conflictHead, setConflictHead] = useState<QueueEntryView | null>(null)
 
   const viewParam = searchParams.get('ver')
-  const view: QueueView = VIEWS.includes(viewParam as QueueView) ? (viewParam as QueueView) : QUEUE_VIEW.WAITING
+  const view: QueueView = ALL_VIEWS.includes(viewParam as QueueView) ? (viewParam as QueueView) : QUEUE_VIEW.WAITING
 
   const queue = useQuery({
     queryKey: QUEUE_QUERY_KEY,
@@ -164,7 +138,7 @@ export function QueueBoard({ initialSnapshot }: { initialSnapshot: QueueSnapshot
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: QUEUE_QUERY_KEY }),
   })
-  const head = snapshot.waiting.find((entry) => entry.status === QueueStatus.WAITING) ?? null
+  const head = nextToCall(snapshot.waiting)
   const totalToday = allEntries(snapshot).length - snapshot.openFromPreviousDays.length
 
   const emergencies = snapshot.waiting.filter((entry) => entry.isEmergency)
@@ -211,18 +185,23 @@ export function QueueBoard({ initialSnapshot }: { initialSnapshot: QueueSnapshot
       >
         <header className={styles['queue-board__header']}>
           <h1 tabIndex={-1} className={styles['queue-board__title']}>
-            {copy.title} <span className={styles['queue-board__date']}>· {DAY_LABEL.format(new Date(snapshot.serverNow))}</span>
+            {copy.title}
           </h1>
-          <p className={styles['queue-board__summary']}>
-            {copy.summary(snapshot.waiting.length, snapshot.inConsultation.length, snapshot.done.length)}
-          </p>
-          <p className={`${styles['queue-board__freshness']} ${isStale ? styles['queue-board__freshness--stale'] : ''}`}>
-            {isStale ? copy.staleSince(lastUpdate) : copy.updatedAgo(Math.max(0, Math.round(ageMs / 1000)))}
+          <p className={styles['queue-board__freshness']}>
+            <span>{DAY_LABEL.format(new Date(snapshot.serverNow))} ·</span>{' '}
             {isStale ? (
-              <button type="button" onClick={() => queue.refetch()} className={styles['queue-board__refresh']}>
-                {copy.refresh}
-              </button>
-            ) : null}
+              <>
+                <span className={styles['queue-board__stale']}>
+                  <Icon name="clock" />
+                  {copy.staleSince(lastUpdate)}
+                </span>
+                <Button variant="text" size="sm" onClick={() => queue.refetch()}>
+                  {copy.refresh}
+                </Button>
+              </>
+            ) : (
+              <span>{copy.updatedAgo(Math.max(0, Math.round(ageMs / 1000)))}</span>
+            )}
           </p>
         </header>
 
@@ -232,20 +211,36 @@ export function QueueBoard({ initialSnapshot }: { initialSnapshot: QueueSnapshot
           </p>
         ) : null}
 
-        <nav aria-label={copy.viewsLabel} className={styles['queue-board__views']}>
-          {VIEWS.map((option) => (
-            <button
-              key={option}
-              type="button"
-              aria-pressed={option === view}
-              onClick={() => setView(option)}
-              className={styles['queue-board__view']}
-            >
-              {QUEUE_VIEW_LABEL[option]}{' '}
-              <span className={styles['queue-board__count']}>{entriesFor(snapshot, option).length}</span>
-            </button>
-          ))}
-        </nav>
+        <div className={styles['queue-board__views']}>
+          <SegmentedControl
+            label={copy.viewsLabel}
+            appearance="stats"
+            value={(PRIMARY_VIEWS as readonly QueueView[]).includes(view) ? view : null}
+            onChange={setView}
+            options={PRIMARY_VIEWS.map((option) => ({
+              value: option,
+              label: QUEUE_VIEW_LABEL[option],
+              count: entriesFor(snapshot, option).length,
+            }))}
+          />
+          <p className={styles['queue-board__more-views']}>
+            <span>{copy.moreViews}</span>
+            {SECONDARY_VIEWS.map((option, index) => (
+              <span key={option} className={styles['queue-board__more-view']}>
+                {index > 0 ? <span aria-hidden="true">·</span> : null}
+                <Button
+                  variant="text"
+                  size="sm"
+                  aria-pressed={option === view}
+                  iconStart={option === view ? 'check' : undefined}
+                  onClick={() => setView(option)}
+                >
+                  {copy.secondaryView(QUEUE_VIEW_LABEL[option], entriesFor(snapshot, option).length)}
+                </Button>
+              </span>
+            ))}
+          </p>
+        </div>
 
         {view === QUEUE_VIEW.WAITING ? (
           <div className={styles['queue-board__call']}>
@@ -253,28 +248,46 @@ export function QueueBoard({ initialSnapshot }: { initialSnapshot: QueueSnapshot
               <div role="alert" className={styles['queue-board__conflict']}>
                 <p>{copy.headChanged(conflictHead.turnNumber, conflictHead.patient.name)}</p>
                 <div className={styles['queue-board__conflict-actions']}>
-                  <button
-                    type="button"
-                    disabled={!online || callNext.isPending}
+                  <Button
+                    disabled={!online}
+                    loading={callNext.isPending}
                     onClick={() => callNext.mutate(conflictHead.id)}
-                    className={styles['queue-board__call-button']}
                   >
                     {copy.callInstead(conflictHead.patient.name)}
-                  </button>
-                  <button type="button" onClick={() => setConflictHead(null)} className={styles['queue-board__plain-button']}>
+                  </Button>
+                  <Button variant="secondary" onClick={() => setConflictHead(null)}>
                     {copy.cancel}
-                  </button>
+                  </Button>
                 </div>
               </div>
             ) : (
-              <button
-                type="button"
-                disabled={!head || !online || callNext.isPending}
+              <Button
+                size="lg"
+                iconStart="speaker"
+                disabled={!head || !online}
+                loading={callNext.isPending}
                 onClick={() => head && callNext.mutate(head.id)}
+                // The visible text is split over two lines; the name keeps «Llamar siguiente: Turno N · Mascota».
+                aria-label={
+                  callNext.isPending
+                    ? undefined
+                    : head
+                      ? copy.callNext(head.turnNumber, head.patient.name, head.isEmergency)
+                      : copy.callNextEmptyLabel
+                }
                 className={styles['queue-board__call-button']}
               >
-                {callNext.isPending ? copy.calling : head ? copy.callNext(head.turnNumber, head.patient.name) : copy.callNextEmpty}
-              </button>
+                {callNext.isPending ? (
+                  copy.calling
+                ) : (
+                  <span className={styles['queue-board__call-text']}>
+                    <span className={styles['queue-board__call-title']}>{copy.callNextTitle}</span>
+                    <span className={styles['queue-board__call-detail']}>
+                      {head ? copy.callNextDetail(head.turnNumber, head.patient.name, head.isEmergency) : copy.callNextEmpty}
+                    </span>
+                  </span>
+                )}
+              </Button>
             )}
             {callNext.isError && !conflictHead ? (
               <p role="alert" className={styles['queue-board__error']}>
@@ -287,14 +300,14 @@ export function QueueBoard({ initialSnapshot }: { initialSnapshot: QueueSnapshot
         {deletedPatient ? (
           <div role="status" className={styles['queue-board__toast']}>
             <span>{deleteCopy.deleted(deletedPatient.name)}</span>
-            <button
-              type="button"
-              disabled={restorePatient.isPending || !online}
+            <Button
+              variant="secondary"
+              disabled={!online}
+              loading={restorePatient.isPending}
               onClick={() => restorePatient.mutate(deletedPatient.id)}
-              className={styles['queue-board__plain-button']}
             >
               {restorePatient.isPending ? deleteCopy.restoring : deleteCopy.undo}
-            </button>
+            </Button>
           </div>
         ) : null}
         {restorePatient.isError ? (
@@ -310,18 +323,18 @@ export function QueueBoard({ initialSnapshot }: { initialSnapshot: QueueSnapshot
         {queue.isError && !queue.data ? (
           <div role="alert" className={styles['queue-board__empty']}>
             <p>{copy.loadFailed}</p>
-            <button type="button" onClick={() => queue.refetch()} className={styles['queue-board__plain-button']}>
+            <Button variant="secondary" onClick={() => queue.refetch()}>
               {copy.retry}
-            </button>
+            </Button>
           </div>
         ) : null}
 
         {view === QUEUE_VIEW.WAITING && totalToday === 0 ? (
           <div className={styles['queue-board__empty']}>
             <p>{copy.emptyDay}</p>
-            <Link href={ROUTES.arrival} className={styles['queue-board__plain-button']}>
+            <ButtonLink href={ROUTES.arrival} variant="secondary">
               {copy.registerArrival}
-            </Link>
+            </ButtonLink>
           </div>
         ) : view === QUEUE_VIEW.WAITING && snapshot.waiting.length === 0 ? (
           <p className={styles['queue-board__empty']}>{copy.allDone(snapshot.done.length)}</p>
@@ -332,7 +345,8 @@ export function QueueBoard({ initialSnapshot }: { initialSnapshot: QueueSnapshot
             {emergencies.length > 0 ? (
               <section className={styles['queue-board__group']}>
                 <h2 className={`${styles['queue-board__group-title']} ${styles['queue-board__group-title--emergency']}`}>
-                  ⚠ {copy.groupEmergency(emergencies.length)}
+                  <Icon name="warning" />
+                  {copy.groupEmergency(emergencies.length)}
                 </h2>
                 {renderList(emergencies)}
               </section>

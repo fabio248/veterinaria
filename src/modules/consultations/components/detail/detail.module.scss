@@ -1,29 +1,53 @@
 @use '../../../../styles/variables' as *;
 @use '../../../../styles/mixins' as *;
 
-.edit {
-  align-self: flex-start;
-}
-
+// Physical exam: one row per recorded system, divided; abnormal findings use the soft warning pattern.
 .systems {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 12px;
+  display: flex;
+  flex-direction: column;
   padding: 0;
   margin: 0;
   list-style: none;
+}
 
-  @include from($bp-desktop) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+.system,
+.systemAbnormal {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  align-items: baseline;
+  padding: 12px 14px;
+
+  + .system,
+  + .systemAbnormal {
+    border-top: 1px solid var(--border-subtle);
+  }
+}
+
+.systemAbnormal {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  color: var(--feedback-warning);
+  background: var(--feedback-warning-subtle);
+
+  // Every text inside uses the tone: content-* tokens aren't validated on feedback-warning-subtle.
+  .systemName,
+  .systemStatus,
+  .systemNotes,
+  .empty {
+    color: var(--feedback-warning);
   }
 
-  li {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    padding-bottom: 12px;
-    border-bottom: 1px solid var(--border-subtle);
+  .systemStatus {
+    font-weight: 700;
   }
+
+  .systemNotes {
+    grid-column: 2 / -1;
+  }
+}
+
+.systemIcon {
+  align-self: center;
 }
 
 .systemName {
@@ -35,7 +59,12 @@
   color: var(--content-primary);
 }
 
+.systemStatusMuted {
+  color: var(--content-secondary);
+}
+
 .systemNotes {
+  grid-column: 1 / -1;
   color: var(--content-primary);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
