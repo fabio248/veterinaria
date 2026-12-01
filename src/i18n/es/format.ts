@@ -43,3 +43,15 @@ const TIME = new Intl.DateTimeFormat('es-SV', {
 export function formatTime(iso: string): string {
   return TIME.format(new Date(iso))
 }
+
+const WEEKDAY_DATE = new Intl.DateTimeFormat('es-SV', {
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+  timeZone: CLINIC_TIME_ZONE,
+})
+
+/** «mar, 1 dic» in clinic time. */
+export function formatWeekdayDate(iso: string): string {
+  return WEEKDAY_DATE.format(new Date(iso))
+}

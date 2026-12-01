@@ -37,7 +37,7 @@ export function EditConsultationView({ result }: { result: Exclude<EditLoadResul
   if (result.kind === "ok") {
     const { consultation, patient } = result;
     return (
-      <main className={clinical.page}>
+      <main className={`${clinical.page} ${clinical.pageWide}`}>
         <EditConsultationForm
           detail={consultation}
           intro={

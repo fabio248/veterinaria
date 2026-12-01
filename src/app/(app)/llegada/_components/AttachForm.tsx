@@ -1,24 +1,26 @@
 'use client'
 
 import { useMutation } from '@tanstack/react-query'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
 import { SpeciesIcon } from '@/components/SpeciesIcon'
+import { Alert, Button, Card, IconButtonLink, InlineMessage } from '@/components/ui'
 import type { PatientSex, PatientSpecies, QueueStatus } from '@/generated/prisma/enums'
 import { useElapsedFlag } from '@/hooks/useElapsedFlag'
 import { useRequestKey } from '@/hooks/useRequestKey'
 import { arrivalSearchCopy, attachCopy as copy, newPatientCopy } from '@/i18n/es/arrival'
-import { TODAY_ENTRY_LABEL } from '@/i18n/es/enums'
+import { SPECIES_LABEL, TODAY_ENTRY_LABEL } from '@/i18n/es/enums'
 import { errorMessage } from '@/i18n/es/errors'
 import { formCopy } from '@/i18n/es/form'
-import { formatTime } from '@/i18n/es/format'
+import { formatAge, formatTime } from '@/i18n/es/format'
 import { ERROR_CODE } from '@/lib/errors'
 import { api, ApiRequestError } from '@/lib/http/api-client'
 import { keepFocus } from '@/lib/dom/keep-focus'
 import { API_ROUTES, ROUTES } from '@/lib/routes'
+import { clinicToday } from '@/lib/time/clinic-date'
 import type { EnqueueRequest } from '@/modules/arrival/schema/arrival.schema'
+import { ageInMonths } from '@/modules/patients/age'
 import type { ArrivalResult } from '@/modules/queue/schema/queue.schema'
 
 import styles from './attach-form.module.scss'
@@ -42,6 +44,10 @@ type AttachFormProps = {
     species: PatientSpecies
     speciesOther: string | null
     sex: PatientSex
+    breed: string | null
+    /** `YYYY-MM-DD`. */
+    birthDate: string | null
+    birthDateEstimated: boolean
   }
   owner: { displayName: string; phoneMasked: string | null }
   companions: { id: string; displayName: string }[]
@@ -89,31 +95,34 @@ export function AttachForm({ patient, owner, companions, activeEntries }: Attach
   const showError =
     mutation.isError &&
     !(mutation.error instanceof ApiRequestError && mutation.error.code === ERROR_CODE.DUPLICATE_ACTIVE)
+  const details = [
+    patient.speciesOther ?? SPECIES_LABEL[patient.species],
+    patient.breed,
+    patient.birthDate ? formatAge(ageInMonths(patient.birthDate, clinicToday()), patient.birthDateEstimated) : null,
+  ].filter(Boolean)
 
   return (
     <form className={styles['attach-form']} onSubmit={submit} noValidate>
-      <Link href={ROUTES.arrival} className={styles['attach-form__back']}>
-        {copy.back}
-      </Link>
-      <h1 className={styles['attach-form__title']}>{copy.title}</h1>
+      <header className={styles['attach-form__header']}>
+        <IconButtonLink href={ROUTES.arrival} icon="arrow-left" label={copy.back} />
+        <h1 className={styles['attach-form__title']}>{copy.title}</h1>
+      </header>
 
-      <div className={styles['attach-form__patient']}>
-        <span className={styles['attach-form__icon']}>
+      <Card padding="sm" className={styles['attach-form__patient']}>
+        {/* The species is written under the name; the icon only illustrates it. */}
+        <span className={styles['attach-form__icon']} aria-hidden="true">
           <SpeciesIcon species={patient.species} label={patient.speciesOther ?? undefined} />
         </span>
         <span className={styles['attach-form__identity']}>
           <span className={styles['attach-form__name']}>
-            {patient.name} <span className={styles['attach-form__file-number']}>· {patient.fileNumber}</span>
+            {patient.name} <span className={styles['attach-form__file-number']}>{patient.fileNumber}</span>
           </span>
-          <span className={styles['attach-form__owner']}>
-            {[owner.displayName, owner.phoneMasked].filter(Boolean).join(' · ')}
-          </span>
+          <span className={styles['attach-form__details']}>{details.join(' · ')}</span>
         </span>
-      </div>
+      </Card>
 
       {duplicates.length > 0 ? (
-        <div role="status" className={styles['attach-form__warning']}>
-          <p className={styles['attach-form__warning-title']}>{copy.alreadyQueued(patient.name)}</p>
+        <Alert tone="warning" role="status" title={copy.alreadyQueued(patient.name)}>
           {duplicates.map((entry) => (
             <p key={entry.id}>
               {entry.arrivedAt
@@ -121,12 +130,13 @@ export function AttachForm({ patient, owner, companions, activeEntries }: Attach
                 : arrivalSearchCopy.todayEntry(TODAY_ENTRY_LABEL[entry.status], entry.turnNumber)}
             </p>
           ))}
-        </div>
+        </Alert>
       ) : null}
 
       <TodayVisitFields
         sex={patient.sex}
         ownerName={owner.displayName}
+        ownerPhoneMasked={owner.phoneMasked}
         companions={companions}
         value={fields}
         errors={errors}
@@ -135,20 +145,21 @@ export function AttachForm({ patient, owner, companions, activeEntries }: Attach
 
       <div className={styles['attach-form__footer']}>
         {showError ? (
-          <p role="alert" className={styles['attach-form__error']}>
+          <InlineMessage tone="error" role="alert">
             {errorMessage(mutation.error)}
-          </p>
+          </InlineMessage>
         ) : null}
-        {mutation.isPaused ? <p className={styles['attach-form__status']}>{formCopy.pending}</p> : null}
-        {isSlow && !mutation.isPaused ? <p className={styles['attach-form__status']}>{formCopy.slow}</p> : null}
-        <button
+        {mutation.isPaused ? <InlineMessage tone="warning">{formCopy.pending}</InlineMessage> : null}
+        {isSlow && !mutation.isPaused ? <InlineMessage tone="warning">{formCopy.slow}</InlineMessage> : null}
+        <Button
           type="submit"
-          disabled={mutation.isPending}
+          size="lg"
+          loading={mutation.isPending}
           onPointerDown={keepFocus}
           className={styles['attach-form__submit']}
         >
           {mutation.isPending ? copy.submitting : duplicates.length > 0 ? copy.submitAgain : copy.submit}
-        </button>
+        </Button>
       </div>
     </form>
   )

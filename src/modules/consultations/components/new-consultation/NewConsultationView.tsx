@@ -24,7 +24,7 @@ function Heading() {
 export function NewConsultationView({ result, patientId }: { result: NewConsultationLoadResult; patientId: string }) {
   if (result.kind === "ok") {
     return (
-      <main className={clinical.page}>
+      <main className={`${clinical.page} ${clinical.pageWide}`}>
         <NewConsultationForm
           patientId={result.patient.id}
           intro={

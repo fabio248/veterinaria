@@ -21,6 +21,8 @@ type PageHeaderProps = {
   description?: ReactNode
   /** Rendered above the title. */
   back?: { href: string; label: ReactNode }
+  /** Small line right above the title, in the text column (record number, category). */
+  eyebrow?: ReactNode
   /** Leading visual (species icon, avatar). */
   media?: ReactNode
   /** Badges next to the title. */
@@ -31,13 +33,14 @@ type PageHeaderProps = {
 }
 
 /** The h1 of a screen with its context and main actions. One per page. */
-export function PageHeader({ title, description, back, media, badges, actions, className }: PageHeaderProps) {
+export function PageHeader({ title, description, back, eyebrow, media, badges, actions, className }: PageHeaderProps) {
   return (
     <header className={cx(styles['page-header'], className)}>
       {back ? <BackLink href={back.href}>{back.label}</BackLink> : null}
       <div className={styles['page-header__row']}>
         {media ? <div className={styles['page-header__media']}>{media}</div> : null}
         <div className={styles['page-header__text']}>
+          {eyebrow ? <div className={styles['page-header__eyebrow']}>{eyebrow}</div> : null}
           <div className={styles['page-header__title-row']}>
             <h1 className={styles['page-header__title']}>{title}</h1>
             {badges}

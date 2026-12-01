@@ -6,11 +6,20 @@
 .page {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 16px;
   width: 100%;
   max-width: 960px;
   margin: 0 auto;
   padding: 24px 16px;
+
+  @include from($bp-tablet) {
+    gap: 20px;
+  }
+}
+
+// The consultation form: two columns on a wide desktop (see consultation-form.module.scss).
+.pageWide {
+  max-width: $content-max-width;
 }
 
 .muted {
@@ -20,18 +29,37 @@
 .patient {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 16px;
+  gap: 8px 12px;
   align-items: center;
-  justify-content: space-between;
+}
+
+.patientIcon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--content-link);
+  background: var(--surface-brand-subtle);
+  border-radius: $radius-pill;
+}
+
+.patientText {
+  display: flex;
+  flex: 1 1 160px;
+  flex-direction: column;
+  min-width: 0;
 }
 
 .patientName {
-  font-size: 20px;
-  font-weight: 600;
+  font-size: 17px;
+  font-weight: 700;
   color: var(--content-primary);
+  overflow-wrap: anywhere;
 }
 
 .patientMeta {
+  font-size: 14px;
   color: var(--content-secondary);
 }
 

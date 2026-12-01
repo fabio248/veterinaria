@@ -47,6 +47,11 @@
   min-width: 0;
 }
 
+.page-header__eyebrow {
+  font-size: 14px;
+  color: var(--content-secondary);
+}
+
 .page-header__title-row {
   display: flex;
   flex-wrap: wrap;

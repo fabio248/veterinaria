@@ -53,6 +53,12 @@
   color: var(--content-on-brand);
 }
 
+.icon-button--tint {
+  color: var(--content-link);
+  background: var(--surface-brand-subtle);
+  border-radius: $radius;
+}
+
 @media (hover: hover) {
   .icon-button--plain:hover:not(:disabled),
   .icon-button--outlined:hover:not(:disabled) {

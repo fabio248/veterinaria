@@ -1,29 +1,22 @@
-@use '../../../../../styles/variables' as *;
-
 .file-number-editor {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 12px;
+  gap: 0 8px;
+  color: var(--content-secondary);
 }
 
 .file-number-editor__value {
-  font-size: 14px;
+  font-family: ui-monospace, monospace;
   font-weight: 700;
-  letter-spacing: 0.04em;
-  color: var(--content-secondary);
-  text-transform: uppercase;
-}
-
-.file-number-editor__link {
-  min-height: $touch-target;
-  font-weight: 600;
-  color: var(--content-link);
-  text-decoration: underline;
+  color: var(--content-primary);
 }
 
 .file-number-editor__saved {
+  display: flex;
   flex-basis: 100%;
+  gap: 4px;
+  align-items: center;
   font-size: 14px;
   font-weight: 600;
   color: var(--feedback-success);
@@ -38,18 +31,6 @@
 
 .file-number-editor__actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
-}
-
-.file-number-editor__save {
-  min-height: $touch-target;
-  padding: 0 20px;
-  font-weight: 700;
-  color: var(--content-on-action);
-  background: var(--action-primary);
-  border-radius: $radius;
-
-  &:disabled {
-    opacity: 0.6;
-  }
 }

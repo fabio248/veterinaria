@@ -31,18 +31,21 @@ export function CardHeader({
   description,
   actions,
   level = 2,
+  size = 'md',
 }: {
   title: ReactNode
   titleId?: string
   description?: ReactNode
   actions?: ReactNode
   level?: 2 | 3
+  /** `md` (default): section title · `sm`: small muted label over short content («Propietario»). */
+  size?: 'md' | 'sm'
 }) {
   const Heading = `h${level}` as const
   return (
     <div className={styles['card-header']}>
       <div className={styles['card-header__text']}>
-        <Heading id={titleId} className={styles['card-header__title']}>
+        <Heading id={titleId} className={cx(styles['card-header__title'], size === 'sm' && styles['card-header__title--sm'])}>
           {title}
         </Heading>
         {description ? <p className={styles['card-header__description']}>{description}</p> : null}
