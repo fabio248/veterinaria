@@ -204,7 +204,25 @@ function shots(f: Fixtures): Shot[] {
     },
     { name: "admin-usuarios", url: "/administracion/usuarios" },
     { name: "admin-usuarios-nuevo", url: "/administracion/usuarios/nuevo" },
+    {
+      name: "admin-usuarios-nuevo-errors",
+      url: "/administracion/usuarios/nuevo",
+      act: async (page) => {
+        await page.getByRole("button", { name: "Crear usuario" }).click();
+        await page.getByRole("alert").filter({ hasText: /\S/ }).last().waitFor();
+        await page.waitForTimeout(300);
+      },
+    },
     { name: "admin-usuario", url: `/administracion/usuarios/${f.userId}` },
+    {
+      name: "admin-usuario-desactivar",
+      url: `/administracion/usuarios/${f.userId}`,
+      act: async (page) => {
+        await page.getByRole("button", { name: "Desactivar usuario" }).click();
+        await page.getByRole("dialog").waitFor();
+        await page.waitForTimeout(300);
+      },
+    },
     { name: "admin-bitacora", url: "/administracion/bitacora" },
     // Shared component catalog; ignored (fails) on commits from before it existed.
     { name: "catalogo", url: "/componentes" },

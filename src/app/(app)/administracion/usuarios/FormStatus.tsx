@@ -1,23 +1,14 @@
+import { LiveAlert } from "@/components/ui";
 import type { UserFormState } from "@/lib/users/types";
-import styles from "./users.module.scss";
 
 export type FormStatusProps = { state: UserFormState };
 
-/** Form-level error or success message, announced to screen readers. */
+/** Form-level error or success message of the user forms, announced once (LiveAlert). */
 export function FormStatus({ state }: FormStatusProps) {
-  if (state.error) {
-    return (
-      <p role="alert" className={styles.error}>
-        <span aria-hidden="true">⚠</span> {state.error}
-      </p>
-    );
-  }
-  if (state.success) {
-    return (
-      <p role="status" className={styles.success}>
-        <span aria-hidden="true">✓</span> {state.success}
-      </p>
-    );
-  }
-  return null;
+  const alert = state.error
+    ? ({ tone: "error", message: state.error } as const)
+    : state.success
+      ? ({ tone: "success", message: state.success } as const)
+      : null;
+  return <LiveAlert alert={alert} />;
 }

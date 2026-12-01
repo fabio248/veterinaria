@@ -19,25 +19,26 @@
   border-collapse: collapse;
   text-align: left;
 
-  th {
+  // Child selectors only: a Table nested in a cell (diff details) keeps its own density.
+  > thead > tr > th {
     font-weight: 600;
     color: var(--content-primary);
     background: var(--surface-subtle);
   }
 
-  td {
+  > tbody > tr > * {
     color: var(--content-primary);
   }
 }
 
 .table--md {
-  th,
-  td {
+  > thead > tr > th,
+  > tbody > tr > * {
     padding: 12px 16px;
     border-bottom: 1px solid var(--border-subtle);
   }
 
-  tbody tr:last-child > * {
+  > tbody > tr:last-child > * {
     border-bottom: 0;
   }
 }
@@ -45,15 +46,14 @@
 .table--compact {
   font-size: 14px;
 
-  th,
-  td {
+  > thead > tr > th,
+  > tbody > tr > * {
     padding: 6px 10px;
     border: 1px solid var(--border-subtle);
   }
 }
 
-.table--top td,
-.table--top th {
+.table--top > * > tr > * {
   vertical-align: top;
 }
 

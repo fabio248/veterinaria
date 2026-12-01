@@ -1,106 +1,3 @@
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-  width: 100%;
-  max-width: 960px;
-  margin: 0 auto;
-  padding: 24px 16px;
-}
-
-.heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-
-  h1 {
-    font-family: var(--font-display);
-    color: var(--content-primary);
-  }
-}
-
-.meta {
-  color: var(--content-secondary);
-}
-
-.back {
-  color: var(--content-link);
-  text-decoration: underline;
-}
-
-.tableWrap {
-  overflow-x: auto;
-  background: var(--surface-card);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-}
-
-.table {
-  width: 100%;
-  border-collapse: collapse;
-
-  th,
-  td {
-    padding: 12px 16px;
-    text-align: left;
-    color: var(--content-primary);
-    border-bottom: 1px solid var(--border-subtle);
-  }
-
-  th {
-    background: var(--surface-subtle);
-    font-weight: 600;
-  }
-
-  tr:last-child td {
-    border-bottom: 0;
-  }
-
-  a {
-    color: var(--content-link);
-    text-decoration: underline;
-  }
-}
-
-.status {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 2px 10px;
-  border-radius: var(--radius-sm);
-
-  &[data-active="true"] {
-    color: var(--feedback-success);
-    background: var(--feedback-success-subtle);
-  }
-
-  &[data-active="false"] {
-    color: var(--content-secondary);
-    background: var(--surface-subtle);
-  }
-}
-
-.section {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding: 24px;
-  background: var(--surface-card);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-
-  h2 {
-    font-size: 1.125rem;
-    color: var(--content-primary);
-  }
-
-  p {
-    color: var(--content-secondary);
-  }
-}
-
 .form {
   display: flex;
   flex-direction: column;
@@ -108,108 +5,27 @@
   max-width: 480px;
 }
 
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-
-  label {
-    color: var(--content-primary);
-  }
-
-  input,
-  select {
-    min-height: 44px;
-    padding: 8px 12px;
-    font: inherit;
-    color: var(--content-primary);
-    background: var(--surface-card);
-    border: 1px solid var(--border-input);
-    border-radius: var(--radius-md);
-
-    &[aria-invalid="true"] {
-      border-color: var(--feedback-error);
-    }
-  }
-}
-
-.hint {
-  color: var(--content-secondary);
-  font-size: 0.875rem;
-}
-
-.fieldError,
-.error {
-  color: var(--feedback-error);
-}
-
-.success {
-  color: var(--feedback-success);
-}
-
 .actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 8px;
 }
 
-.primary,
-.ghost {
-  appearance: none;
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 8px 16px;
-  font: inherit;
-  cursor: pointer;
-  border-radius: var(--radius-md);
+.text {
+  color: var(--content-secondary);
 }
 
-.primary {
+.name-link {
   font-weight: 600;
-  color: var(--content-on-action);
-  background: var(--action-primary);
-  border: 0;
+  color: var(--content-link);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
-.ghost {
-  color: var(--content-primary);
-  background: transparent;
-  border: 1px solid var(--border-default);
-}
-
-.primary:disabled,
-.ghost:disabled {
-  cursor: progress;
-  color: var(--content-disabled);
-  background: var(--surface-subtle);
-}
-
-.dialog {
-  max-width: 420px;
-  padding: 24px;
-  margin: auto;
-  color: var(--content-primary);
-  background: var(--surface-card);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-
-  p {
-    margin: 8px 0 20px;
-    color: var(--content-secondary);
-  }
-}
-
-@media (hover: hover) {
-  .primary:not(:disabled):hover {
-    background: var(--action-primary-hover);
-  }
-
-  .ghost:not(:disabled):hover {
-    background: var(--surface-subtle);
-  }
-
-  .table tbody tr:hover td {
-    background: var(--surface-subtle);
-  }
+// Same layout as the Dialog's own actions row; here the buttons must live inside the form.
+.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
 }
