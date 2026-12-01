@@ -75,6 +75,21 @@ describe("history with results", () => {
     expect(document.body).not.toHaveTextContent("c3000000");
   });
 
+  it("links back to the expediente only for an active patient whose header was loaded", () => {
+    const { unmount } = renderView(ok());
+    expect(screen.getByRole("link", { name: "Expediente de Luna" })).toHaveAttribute("href", `/pacientes/${PATIENT}`);
+    unmount();
+    renderView(ok({ patient: { ...patient, active: false }, canCreate: false }));
+    expect(screen.queryByRole("link", { name: /^Expediente/ })).not.toBeInTheDocument();
+  });
+
+  it("keeps each entry's link name short; the card's «Ver» is decorative", () => {
+    renderView(ok());
+    const items = within(screen.getByRole("list")).getAllByRole("listitem");
+    expect(within(items[0]).getAllByRole("link")).toHaveLength(1);
+    expect(within(items[0]).getByText("Ver").closest("[aria-hidden]")).toHaveAttribute("aria-hidden", "true");
+  });
+
   it("offers a new consultation only when allowed", () => {
     const { unmount } = renderView(ok());
     expect(screen.getByRole("link", { name: "Nueva consulta" })).toHaveAttribute("href", `/consultas/paciente/${PATIENT}/nueva`);
@@ -138,6 +153,7 @@ describe("empty and inactive", () => {
   it("without the patient header (no patients:read): the history and its links still work", () => {
     renderView(ok({ patient: null, canCreate: false, page: { entries: [closedEntry], nextCursor: "CURSOR_2" } }));
     expect(screen.queryByText("Luna")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^Expediente/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Nueva consulta" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Más antiguas" })).toHaveAttribute("href", `/consultas/paciente/${PATIENT}?cursor=CURSOR_2`);
   });
