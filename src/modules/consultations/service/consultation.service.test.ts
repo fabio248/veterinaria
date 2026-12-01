@@ -77,7 +77,7 @@ function summaryRow(overrides: Partial<ConsultationSummarySource> = {}): Consult
 const DETAIL = { id: CONSULTATION, marker: "detail" };
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  vi.resetAllMocks(); // also drops unconsumed mockResolvedValueOnce queues
   repository.findPatientState.mockResolvedValue({ id: PATIENT, deletedAt: null });
   repository.listActiveForPatient.mockResolvedValue([]);
   repository.lockPatientForShare.mockResolvedValue({ id: PATIENT, deletedAt: null });
@@ -96,9 +96,6 @@ function lockedRow(overrides: Record<string, unknown> = {}) {
     status: "DRAFT",
     version: 3,
     deletedAt: null,
-    chiefComplaint: null,
-    diagnosis: null,
-    plan: null,
     ...overrides,
   };
 }
@@ -123,7 +120,7 @@ function storedFields(overrides: Record<string, unknown> = {}) {
   };
 }
 
-const writer = actorWith("consultations:write");
+const writer = actorWith("consultations:read", "consultations:write");
 
 describe("authorization (checked before any database access)", () => {
   it.each([
@@ -303,6 +300,16 @@ describe("listPatientConsultations", () => {
     const [entry] = (await listPatientConsultations(reader, { patientId: PATIENT })).entries;
     expect(entry.chiefComplaintPreview).toBe(`${"🐾".repeat(CONSULTATION_PREVIEW_LENGTH)}…`);
   });
+
+  it.each([
+    ["a ZWJ emoji sequence", "🐕‍🦺"],
+    ["a decomposed accent", "e\u0301"],
+  ])("keeps %s whole when it falls on the cut", async (_label, grapheme) => {
+    const text = `${"a".repeat(CONSULTATION_PREVIEW_LENGTH - 1)}${grapheme}${"b".repeat(10)}`;
+    repository.listActiveForPatient.mockResolvedValue([summaryRow({ chiefComplaint: text })]);
+    const [entry] = (await listPatientConsultations(reader, { patientId: PATIENT })).entries;
+    expect(entry.chiefComplaintPreview).toBe(`${"a".repeat(CONSULTATION_PREVIEW_LENGTH - 1)}${grapheme}…`);
+  });
 });
 
 describe("write authorization (checked before validation, transaction or database)", () => {
@@ -317,6 +324,17 @@ describe("write authorization (checked before validation, transaction or databas
     expect(audit.runAudited).not.toHaveBeenCalled();
     expect(repository.lockPatientForShare).not.toHaveBeenCalled();
     expect(repository.lockForWrite).not.toHaveBeenCalled();
+  });
+
+  const writeOnly = actorWith("consultations:write", "patients:read", "patients:write");
+  it.each([
+    ["create", () => createConsultationDraft(writeOnly, { patientId: PATIENT })],
+    ["update", () => updateConsultationDraft(writeOnly, { id: CONSULTATION, expectedVersion: 1, plan: "x" })],
+    ["close", () => closeConsultation(writeOnly, { id: CONSULTATION, expectedVersion: 1 })],
+  ])("%s without consultations:read is forbidden (writes return the full clinical record)", async (_label, run) => {
+    await expect(run()).rejects.toMatchObject({ name: "ForbiddenError", permission: "consultations:read" });
+    expect(audit.runAudited).not.toHaveBeenCalled();
+    expect(repository.findDetailInTx).not.toHaveBeenCalled();
   });
 
   it("rejects invalid input before opening a transaction", async () => {
@@ -390,7 +408,7 @@ describe("collaborative editing: the session actor is recorded, the identity nev
   });
 
   it("another vet's close is written as that vet, without identity fields", async () => {
-    repository.lockForWrite.mockResolvedValueOnce(lockedRow(complete));
+    repository.findEditableFields.mockResolvedValueOnce(storedFields(complete));
     await closeConsultation(vetB, { id: CONSULTATION, expectedVersion: 3 });
     const data = writtenData();
     expect(data).toMatchObject({ status: "CLOSED" });
@@ -588,7 +606,7 @@ describe("closeConsultation", () => {
   const complete = { chiefComplaint: "Vómito", diagnosis: "Gastritis (provisional)", plan: "Dieta blanda" };
 
   it("closes a complete draft with the server's time and CLOSED status", async () => {
-    repository.lockForWrite.mockResolvedValueOnce(lockedRow(complete));
+    repository.findEditableFields.mockResolvedValueOnce(storedFields(complete));
     await expect(closeConsultation(writer, { id: CONSULTATION, expectedVersion: 3 })).resolves.toBe(DETAIL);
     expect(audit.auditedUpdate).toHaveBeenCalledWith(
       audit.tx,
@@ -601,7 +619,7 @@ describe("closeConsultation", () => {
   });
 
   it("saves the last changes and closes in one update, validating the merged state", async () => {
-    repository.lockForWrite.mockResolvedValueOnce(lockedRow({ chiefComplaint: "Vómito" }));
+    repository.findEditableFields.mockResolvedValueOnce(storedFields({ chiefComplaint: "Vómito" }));
     await closeConsultation(writer, { id: CONSULTATION, expectedVersion: 3, diagnosis: "Provisional", plan: "Control", weightKg: 4 });
     expect(audit.auditedUpdate).toHaveBeenCalledTimes(1);
     expect(audit.auditedUpdate.mock.calls[0][4]).toEqual({
@@ -614,7 +632,7 @@ describe("closeConsultation", () => {
   });
 
   it("rejects an incomplete merged state with field errors, without updating", async () => {
-    repository.lockForWrite.mockResolvedValueOnce(lockedRow({ ...complete, plan: "   " }));
+    repository.findEditableFields.mockResolvedValueOnce(storedFields({ ...complete, plan: "   " }));
     await expect(closeConsultation(writer, { id: CONSULTATION, expectedVersion: 3, diagnosis: null })).rejects.toMatchObject({
       code: "INVALID_INPUT",
       fieldErrors: {
@@ -626,12 +644,12 @@ describe("closeConsultation", () => {
   });
 
   it("never requires vital signs", async () => {
-    repository.lockForWrite.mockResolvedValueOnce(lockedRow(complete));
+    repository.findEditableFields.mockResolvedValueOnce(storedFields(complete));
     await expect(closeConsultation(writer, { id: CONSULTATION, expectedVersion: 3 })).resolves.toBe(DETAIL);
   });
 
   it("decides on the locked row: lock, then validate, then a single update", async () => {
-    repository.lockForWrite.mockResolvedValueOnce(lockedRow(complete));
+    repository.findEditableFields.mockResolvedValueOnce(storedFields(complete));
     await closeConsultation(writer, { id: CONSULTATION, expectedVersion: 3 });
     const [lock] = repository.lockForWrite.mock.invocationCallOrder;
     const [update] = audit.auditedUpdate.mock.invocationCallOrder;
@@ -640,9 +658,9 @@ describe("closeConsultation", () => {
   });
 
   it.each([
-    ["CLOSED", lockedRow({ ...complete, status: "CLOSED" })],
-    ["DEACTIVATED", lockedRow({ ...complete, deletedAt: new Date() })],
-    ["STALE_VERSION", lockedRow({ ...complete, version: 5 })],
+    ["CLOSED", lockedRow({ status: "CLOSED" })],
+    ["DEACTIVATED", lockedRow({ deletedAt: new Date() })],
+    ["STALE_VERSION", lockedRow({ version: 5 })],
     ["NOT_FOUND", null],
   ])("is %s without closing", async (code, row) => {
     repository.lockForWrite.mockResolvedValueOnce(row);
