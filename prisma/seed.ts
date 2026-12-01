@@ -1,6 +1,7 @@
 /**
  * Idempotent seed: syncs the permission catalog and default roles from code
- * into the database, and (outside production) creates one dev user per role.
+ * into the database, and (outside production, or on a Vercel preview) creates
+ * one dev user per role plus demo data.
  *
  * Safe to re-run: everything is an upsert or `skipDuplicates` insert.
  * Run with `npx prisma db seed`.
@@ -16,6 +17,13 @@ import { seedDemoData } from "./seed-demo";
 const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
 });
+
+/**
+ * Dev users and demo data are allowed locally and on Vercel previews (each one
+ * has its own Neon branch), never in production. Vercel builds previews with
+ * NODE_ENV=production, so VERCEL_ENV tells them apart.
+ */
+const allowDevData = process.env.NODE_ENV !== "production" || process.env.VERCEL_ENV === "preview";
 
 type DevUserSeed = { roleKey: RoleKey; nameVar: string; emailVar: string; passwordVar: string };
 
@@ -69,13 +77,13 @@ async function syncRoles() {
 }
 
 /**
- * Creates one user per role from env vars, only outside production.
+ * Creates one user per role from env vars, only when `allowDevData`.
  * Existing users are left untouched. A password login (Better Auth
  * "credential" account) is added only if the user doesn't have one yet,
  * so re-seeding never resets a password.
  */
 async function seedDevUsers() {
-  if (process.env.NODE_ENV === "production") return;
+  if (!allowDevData) return;
 
   for (const { roleKey, nameVar, emailVar, passwordVar } of DEV_USERS) {
     const email = process.env[emailVar]?.trim().toLowerCase();
@@ -114,7 +122,7 @@ async function seedDevUsers() {
 
 /** Demo patients and queue data for local development, created by the dev admin. */
 async function seedDemo() {
-  if (process.env.NODE_ENV === "production") return;
+  if (!allowDevData) return;
   const email = process.env.SEED_ADMIN_EMAIL?.trim().toLowerCase();
   const admin = email ? await prisma.user.findUnique({ where: { email }, select: sessionUserSelect }) : null;
   if (!admin) {
