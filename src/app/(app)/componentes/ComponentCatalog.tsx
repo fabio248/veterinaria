@@ -658,6 +658,14 @@ export function ComponentCatalog() {
 
       <Section id="navigation" title="PageHeader / BackLink / SegmentedControl / TabNav / Pagination" description="Encabezado de pantalla y navegación dentro de una vista.">
         <div className={styles.grid}>
+          <Demo code='<PageHeader eyebrow media>' wide>
+            <PageHeader
+              eyebrow="Expediente 2026-3"
+              media={<SpeciesIcon species="DOG" />}
+              title="Canela"
+              description="Canino · Mestiza"
+            />
+          </Demo>
           <Demo code="<PageHeader back badges actions>" wide>
             <PageHeader
               back={{ href: ROUTES.admin.users, label: 'Usuarios' }}

@@ -25,6 +25,7 @@ import {
   IconButtonLink,
   Input,
   LiveAlert,
+  PageHeader,
   PageSection,
   PasswordInput,
   SearchInput,
@@ -738,5 +739,15 @@ describe('Field layout="row" and Choice size="sm"', () => {
     await userEvent.click(screen.getByRole('radio', { name: 'Anormal' }))
     expect(screen.getByRole('radio', { name: 'Anormal' })).toBeChecked()
     expect(screen.getByRole('group', { name: 'Ojos' })).toBeInTheDocument()
+  })
+})
+
+describe('PageHeader eyebrow', () => {
+  it('renders the eyebrow before the h1, outside the heading', () => {
+    render(<PageHeader eyebrow="Expediente 2026-3" title="Canela" description="Canino · Mestiza" />)
+    const heading = screen.getByRole('heading', { level: 1 })
+    expect(heading).toHaveTextContent(/^Canela$/)
+    const eyebrow = screen.getByText('Expediente 2026-3')
+    expect(eyebrow.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 })

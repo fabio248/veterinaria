@@ -1,0 +1,29 @@
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.headline {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--content-primary);
+  overflow-wrap: anywhere;
+}
+
+.line {
+  font-size: 14px;
+  color: var(--content-primary);
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  font-size: 14px;
+  color: var(--content-secondary);
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+}
