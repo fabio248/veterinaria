@@ -17,3 +17,9 @@ Every page, server action and route handler must follow `docs/auth.md`: check **
 Every create/update/deactivate goes through `src/lib/audit` inside `runAudited`; nothing is hard-deleted. See `docs/audit.md`.
 
 @docs/audit.md
+
+## Pull requests
+
+Every PR with a visible change includes screenshots or a video in its description, captured with the chrome-devtools MCP and attached with `gh pr create --attach`. See `docs/pull-requests.md`.
+
+@docs/pull-requests.md
