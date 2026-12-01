@@ -114,7 +114,6 @@ export const recordCopy = {
   paperHistory: (fileNumber: string) => `Primera visita en el sistema. Tiene historia en papel (expediente ${fileNumber}).`,
   preview: 'Vista previa: no has iniciado la atención.',
   owner: 'Propietario',
-  consultationPlaceholder: 'Aquí irá el formulario de consulta.',
   finish: 'Marcar como atendido',
   finishing: 'Guardando…',
   release: 'Devolver a la cola',
