@@ -4,6 +4,7 @@ import { ButtonLink, EmptyState, PageContainer, PageHeader, Table } from "@/comp
 import { CLINIC_TIME_ZONE, parseAuditLogFilters } from "@/lib/audit/filters";
 import { AUDIT_ACTION_LABELS, entityLabel } from "@/lib/audit/labels";
 import { listAuditActors, listAuditEntityTypes, listAuditLog, roleNamesById } from "@/lib/audit/queries";
+import { recordKey, resolveRecordLabels } from "@/lib/audit/record-labels";
 import { auditLogHref, parseAuditLogSort, type AuditSort } from "@/lib/audit/sort";
 import type { AuditChanges, AuditLogEntry } from "@/lib/audit/types";
 import { can, requirePagePermission } from "@/lib/auth/authorize";
@@ -31,6 +32,46 @@ function entityHref(entry: AuditLogEntry, canManageUsers: boolean): string | nul
   return null;
 }
 
+/** Ids are long UUIDs: the first 8 characters identify a row on screen. Other ids (emails) stay whole. */
+function displayId(id: string): string {
+  return UUID.test(id) ? id.slice(0, 8) : id;
+}
+
+/**
+ * «Usuario · Médico Dev» plus the short id, or the type and the full id when the record has no
+ * label (not found, or not visible to the viewer). Linked when the record has a page.
+ */
+function RecordLabel({ entry, label, href }: { entry: AuditLogEntry; label: string | undefined; href: string | null }) {
+  const type = entityLabel(entry.entityType);
+  if (!label) {
+    return (
+      <span className={styles.record}>
+        {type}{" "}
+        {href ? (
+          <Link href={href} className={styles.link}>
+            {displayId(entry.entityId)}
+          </Link>
+        ) : (
+          <span className={styles.mono}>{entry.entityId}</span>
+        )}
+      </span>
+    );
+  }
+  const name = `${type} · ${label}`;
+  return (
+    <span className={styles.record}>
+      {href ? (
+        <Link href={href} className={styles.link}>
+          {name}
+        </Link>
+      ) : (
+        <span className={styles.record__name}>{name}</span>
+      )}{" "}
+      <span className={styles.mono}>{displayId(entry.entityId)}</span>
+    </span>
+  );
+}
+
 /** The pagination links say where they go in time when the log is sorted by date. */
 function paginationLabels(sort: AuditSort): { first: string; next: string } {
   if (sort.key !== "createdAt") return { first: "Ir al inicio", next: "Siguientes" };
@@ -51,6 +92,10 @@ export default async function AuditLogPage({ searchParams }: PageProps<"/adminis
     roleNamesById(),
   ]);
   const canManageUsers = can(user, "users:manage");
+  const labels = await resolveRecordLabels(page.entries, {
+    patients: can(user, "patients:read"),
+    consultations: can(user, "consultations:read"),
+  });
   const pagination = paginationLabels(sort);
 
   return (
@@ -89,16 +134,7 @@ export default async function AuditLogPage({ searchParams }: PageProps<"/adminis
                     {AUDIT_ACTION_LABELS[entry.action]}
                   </td>
                   <td role="cell" data-label="Registro">
-                    <span>
-                      {entityLabel(entry.entityType)}{" "}
-                      {href ? (
-                        <Link href={href} className={styles.link}>
-                          {entry.entityId.slice(0, 8)}
-                        </Link>
-                      ) : (
-                        <span className={styles.mono}>{entry.entityId}</span>
-                      )}
-                    </span>
+                    <RecordLabel entry={entry} label={labels.get(recordKey(entry.entityType, entry.entityId))} href={href} />
                   </td>
                   <td role="cell" data-label="Detalle">
                     <details className={styles.details}>
