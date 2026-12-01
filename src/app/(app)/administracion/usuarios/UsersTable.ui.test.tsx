@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { UserListItem } from "@/lib/users/types";
+import { filterUsers, usersSummary } from "./user-filters";
 import { DEFAULT_USER_SORT, sortUsers, UsersTable } from "./UsersTable";
 
 /** In the order `listUsers` returns them: active first, then by name. */
@@ -28,10 +29,14 @@ function headerButton(column: string, label: string) {
   return button;
 }
 
+/** The name in each row's first cell (the avatar's initials are aria-hidden, so left out). */
 function names() {
   return within(screen.getAllByRole("rowgroup", HIDDEN)[1])
     .getAllByRole("row", HIDDEN)
-    .map((row) => within(row).getAllByRole("cell", HIDDEN)[0].textContent);
+    .map((row) => {
+      const cell = within(row).getAllByRole("cell", HIDDEN)[0];
+      return Array.from(cell.querySelectorAll(":scope > span > :not([aria-hidden])"), (node) => node.textContent).join("");
+    });
 }
 
 beforeAll(() => {
@@ -87,5 +92,75 @@ describe("UsersTable", () => {
     await user.click(screen.getByRole("radio", { name: "Estado (inactivos primero)" }));
     expect(names()).toEqual(["Bruno Dev", "Admin Dev", "Médico Dev", "Óscar Dev"]);
     expect(screen.getByRole("columnheader", { ...HIDDEN, name: "Estado" })).toHaveAttribute("aria-sort", "descending");
+  });
+});
+
+describe("filterUsers", () => {
+  it("matches name or email ignoring accents and case, and filters by status", () => {
+    const ids = (users: UserListItem[]) => users.map((user) => user.id);
+    expect(ids(filterUsers(USERS, { query: "medico", status: "all" }))).toEqual(["u2"]);
+    expect(ids(filterUsers(USERS, { query: "OSCAR", status: "all" }))).toEqual(["u3"]);
+    expect(ids(filterUsers(USERS, { query: "gamma@", status: "all" }))).toEqual(["u4"]);
+    expect(ids(filterUsers(USERS, { query: "  ", status: "inactive" }))).toEqual(["u4"]);
+    expect(ids(filterUsers(USERS, { query: "dev", status: "active" }))).toEqual(["u1", "u2", "u3"]);
+  });
+
+  it("summarizes the totals for the count line", () => {
+    expect(usersSummary(USERS)).toBe("4 usuarios · 3 activos");
+    expect(usersSummary([{ active: true }])).toBe("1 usuario · 1 activo");
+  });
+});
+
+describe("UsersTable search and status filter", () => {
+  it("filters by name or email as you type, keeping the sort", async () => {
+    const user = userEvent.setup();
+    render(<UsersTable users={USERS} canManage />);
+
+    await user.click(headerButton("Nombre", "Nombre: ordenar A–Z"));
+    await user.click(headerButton("Nombre", "Nombre: ordenar Z–A"));
+    await user.type(screen.getByRole("searchbox", { name: "Buscar usuario" }), "a");
+    // «a» is in every name or email: all four rows stay, still Z–A.
+    expect(names()).toEqual(["Óscar Dev", "Médico Dev", "Bruno Dev", "Admin Dev"]);
+
+    await user.clear(screen.getByRole("searchbox", { name: "Buscar usuario" }));
+    await user.type(screen.getByRole("searchbox", { name: "Buscar usuario" }), "MÉDICO");
+    expect(names()).toEqual(["Médico Dev"]);
+    expect(screen.getByRole("status")).toHaveTextContent("1 de 4 usuarios");
+
+    await user.click(screen.getByRole("button", { name: "Borrar búsqueda" }));
+    expect(names()).toHaveLength(4);
+    expect(screen.getByRole("searchbox", { name: "Buscar usuario" })).toHaveFocus();
+  });
+
+  it("filters by status with pressed toggle buttons, not color alone", async () => {
+    const user = userEvent.setup();
+    render(<UsersTable users={USERS} canManage />);
+    const group = screen.getByRole("group", { name: "Filtrar por estado" });
+
+    expect(within(group).getByRole("button", { name: "Todos" })).toHaveAttribute("aria-pressed", "true");
+    await user.click(within(group).getByRole("button", { name: "Inactivos" }));
+    expect(within(group).getByRole("button", { name: "Inactivos" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(group).getByRole("button", { name: "Todos" })).toHaveAttribute("aria-pressed", "false");
+    expect(names()).toEqual(["Bruno Dev"]);
+
+    await user.click(within(group).getByRole("button", { name: "Activos" }));
+    expect(names()).toEqual(["Admin Dev", "Médico Dev", "Óscar Dev"]);
+  });
+
+  it("shows an empty state when nothing matches, and clears the filters from it", async () => {
+    const user = userEvent.setup();
+    render(<UsersTable users={USERS} canManage />);
+
+    await user.click(screen.getByRole("button", { name: "Inactivos" }));
+    await user.type(screen.getByRole("searchbox", { name: "Buscar usuario" }), "admin");
+    expect(screen.getByRole("heading", { name: "Ningún usuario coincide" })).toBeInTheDocument();
+    expect(screen.queryByRole("table", HIDDEN)).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("0 de 4 usuarios");
+
+    await user.click(screen.getByRole("button", { name: "Limpiar filtros" }));
+    expect(names()).toHaveLength(4);
+    expect(screen.getByRole("button", { name: "Todos" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("searchbox", { name: "Buscar usuario" })).toHaveValue("");
+    expect(screen.getByRole("searchbox", { name: "Buscar usuario" })).toHaveFocus();
   });
 });
