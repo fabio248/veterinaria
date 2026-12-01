@@ -28,6 +28,8 @@ export type ConsultationFormProps = {
   actions?: ReactNode;
   /** Extra content inside the status message, e.g. "Cargar versión actual" on a conflict. */
   statusActions?: ReactNode;
+  /** Text under the form status message (not buttons: those go in statusActions). */
+  statusDetails?: ReactNode;
 };
 
 /**
@@ -46,6 +48,7 @@ export function ConsultationForm({
   onSubmit,
   actions,
   statusActions,
+  statusDetails,
 }: ConsultationFormProps) {
   const disabled = form.readOnly || busy || disabledByScreen;
   return (
@@ -80,7 +83,9 @@ export function ConsultationForm({
       </fieldset>
       <div className={styles.footer}>
         {/* The only live region of the form: one announcement per save. */}
-        <FormStatus status={form.status}>{statusActions}</FormStatus>
+        <FormStatus status={form.status} details={statusDetails}>
+          {statusActions}
+        </FormStatus>
         {form.dirty && !form.readOnly && (
           // Static text, not announced on every keystroke.
           <InlineMessage tone="neutral" icon="edit">

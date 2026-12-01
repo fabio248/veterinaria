@@ -10,6 +10,11 @@
 .card {
   width: 100%;
   max-width: 400px;
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
   gap: 24px;
 }
 

@@ -48,11 +48,24 @@ export type LiveAlertMessage = { tone: Tone; title?: ReactNode; message: ReactNo
  * errors go into a sibling `role="alert"` (never nested: some screen readers read nested
  * live regions twice).
  */
-export function LiveAlert({ alert, actions, className }: { alert: LiveAlertMessage | null; actions?: ReactNode; className?: string }) {
+export function LiveAlert({
+  alert,
+  details,
+  actions,
+  className,
+}: {
+  alert: LiveAlertMessage | null
+  /** Extra text under the message (a warning about the action, say). */
+  details?: ReactNode
+  /** Buttons or links only. */
+  actions?: ReactNode
+  className?: string
+}) {
   const isError = alert?.tone === 'error'
   const content = alert ? (
     <Alert tone={alert.tone} title={alert.title} actions={actions}>
       {alert.message}
+      {details}
     </Alert>
   ) : null
   return (

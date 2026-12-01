@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import { Field, Input } from "@/components/ui";
 
 export type FieldBaseProps = {
@@ -26,10 +27,12 @@ export type TextFieldProps = FieldBaseProps & {
  * `required`: drafts may be incomplete, and the server decides what a save or a close needs.
  */
 export function TextField({ id, label, requirement, hint, errors, disabled, value, onChange, maxLength, autoComplete = "off" }: TextFieldProps) {
+  const generatedId = useId();
+  const controlId = id ?? generatedId;
   return (
-    <Field id={id} label={label} requirement={requirement} hint={hint} error={errors}>
+    <Field id={controlId} label={label} requirement={requirement} hint={hint} error={errors}>
       <Input
-        name={id}
+        name={controlId}
         type="text"
         value={value}
         onChange={(event) => onChange(event.target.value)}

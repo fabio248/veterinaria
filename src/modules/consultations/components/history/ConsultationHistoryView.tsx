@@ -24,24 +24,26 @@ function HistoryEntry({ entry }: { entry: ConsultationSummary }) {
   const titleId = `consulta-${entry.id}`;
   return (
     <li>
-      <Card as="article" padding="sm" aria-labelledby={titleId} className={styles.item}>
-        <div className={styles.itemHeader}>
-          <h3 id={titleId}>
-            <Link href={ROUTES.clinical.detail(entry.id)}>
-              {/* The space stays outside the hidden span: trailing whitespace inside it is dropped from the accessible name. */}
-              <span className={clinical.srOnly}>Consulta del</span> <time dateTime={entry.attendedAt.toISOString()}>{date}</time>
-            </Link>
-          </h3>
-          <ConsultationStatusBadge status={entry.status} />
+      <Card as="article" padding="sm" aria-labelledby={titleId}>
+        <div className={styles.item}>
+          <div className={styles.itemHeader}>
+            <h3 id={titleId}>
+              <Link href={ROUTES.clinical.detail(entry.id)}>
+                {/* The space stays outside the hidden span: trailing whitespace inside it is dropped from the accessible name. */}
+                <span className={clinical.srOnly}>Consulta del</span> <time dateTime={entry.attendedAt.toISOString()}>{date}</time>
+              </Link>
+            </h3>
+            <ConsultationStatusBadge status={entry.status} />
+          </div>
+          <DescriptionList
+            empty={<span className={clinical.muted}>Sin registrar</span>}
+            items={[
+              { key: "vet", term: "Responsable", detail: entry.veterinarian.name },
+              { key: "reason", term: "Motivo", detail: entry.chiefComplaintPreview },
+              { key: "diagnosis", term: "Diagnóstico", detail: entry.diagnosisPreview },
+            ]}
+          />
         </div>
-        <DescriptionList
-          empty={<span className={clinical.muted}>Sin registrar</span>}
-          items={[
-            { key: "vet", term: "Responsable", detail: entry.veterinarian.name },
-            { key: "reason", term: "Motivo", detail: entry.chiefComplaintPreview },
-            { key: "diagnosis", term: "Diagnóstico", detail: entry.diagnosisPreview },
-          ]}
-        />
       </Card>
     </li>
   );

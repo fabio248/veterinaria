@@ -11,7 +11,9 @@ export type FormStatusMessage = {
 
 export type FormStatusProps = {
   status: FormStatusMessage | null;
-  /** Extra content inside the message, e.g. "Cargar versión actual" buttons. */
+  /** Text under the message, e.g. a warning about what an action will do. */
+  details?: ReactNode;
+  /** Buttons or links of the message, e.g. "Cargar versión actual". */
   children?: ReactNode;
 };
 
@@ -19,6 +21,6 @@ export type FormStatusProps = {
  * Form-level message (saving, saved, conflict, error), announced exactly once: the shared
  * LiveAlert keeps a polite status region and puts errors in a sibling role="alert".
  */
-export function FormStatus({ status, children }: FormStatusProps) {
-  return <LiveAlert alert={status} actions={status ? children : undefined} />;
+export function FormStatus({ status, details, children }: FormStatusProps) {
+  return <LiveAlert alert={status} details={status ? details : undefined} actions={status ? children : undefined} />;
 }

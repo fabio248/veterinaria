@@ -383,18 +383,17 @@ export function EditConsultationForm({ detail, intro }: EditConsultationFormProp
 
   const detailHref = ROUTES.clinical.detail(detail.id);
   const canReload = (conflict || phase === "uncertain") && !form.readOnly;
+  const needsStateCheck = phase === "close-uncertain" || phase === "checking" || phase === "draft-unconfirmed";
+  const offersReload = !needsStateCheck && canReload;
   const statusActions =
-    phase === "close-uncertain" || phase === "checking" || phase === "draft-unconfirmed" ? (
+    needsStateCheck ? (
       <Button variant="ghost" onClick={checkCurrentState} disabled={phase === "checking"}>
         {phase === "checking" ? "Comprobando…" : phase === "draft-unconfirmed" ? "Comprobar de nuevo" : "Comprobar estado actual"}
       </Button>
-    ) : canReload ? (
-      <>
-        <p>{RELOAD_WARNING}</p>
-        <Button variant="ghost" onClick={reloadCurrent} disabled={phase === "reloading"}>
-          {phase === "reloading" ? "Cargando…" : "Cargar versión actual"}
-        </Button>
-      </>
+    ) : offersReload ? (
+      <Button variant="ghost" onClick={reloadCurrent} disabled={phase === "reloading"}>
+        {phase === "reloading" ? "Cargando…" : "Cargar versión actual"}
+      </Button>
     ) : phase === "blocked" || phase === "closed" || form.readOnly ? (
       <Link href={detailHref} className={styles.statusLink}>
         Ver la consulta
@@ -416,6 +415,7 @@ export function EditConsultationForm({ detail, intro }: EditConsultationFormProp
         disabled={phase === "blocked" || phase === "close-uncertain"} /* nothing can be written: fields locked, local values kept visible */
         onSubmit={submit}
         statusActions={statusActions}
+        statusDetails={offersReload ? <p>{RELOAD_WARNING}</p> : undefined}
         actions={
           <>
             <Button type="submit" disabled={!canSave} aria-busy={phase === "submitting" || undefined}>

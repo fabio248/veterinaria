@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import { Field, Input } from "@/components/ui";
 import type { FieldBaseProps } from "./TextField";
 
@@ -22,10 +23,12 @@ export type VitalSignFieldProps = FieldBaseProps & {
  * Values are optional and never blocked: out-of-range flags belong to a later stage.
  */
 export function VitalSignField({ id, label, requirement, hint, errors, disabled, value, onChange, unit, unitName, integer = false }: VitalSignFieldProps) {
+  const generatedId = useId();
+  const controlId = id ?? generatedId;
   return (
-    <Field id={id} label={label} requirement={requirement} hint={hint} error={errors}>
+    <Field id={controlId} label={label} requirement={requirement} hint={hint} error={errors}>
       <Input
-        name={id}
+        name={controlId}
         type="text"
         inputMode={integer ? "numeric" : "decimal"}
         autoComplete="off"
