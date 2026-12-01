@@ -19,6 +19,7 @@ const NO_HARD_DELETE_MODELS = new Set<string>([
   'Visit',
   'Appointment',
   'MedicalRecord',
+  'Consultation',
   'AuditLog',
 ])
 

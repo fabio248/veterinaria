@@ -107,6 +107,10 @@ model User {
   visitsCreated       Visit[]      @relation("VisitCreatedBy")
   visitsUpdated       Visit[]      @relation("VisitUpdatedBy")
 
+  consultationsAttended Consultation[] @relation("ConsultationVeterinarian")
+  consultationsCreated  Consultation[] @relation("ConsultationCreatedBy")
+  consultationsUpdated  Consultation[] @relation("ConsultationUpdatedBy")
+
   @@index([roleId])
   @@map("users")
 }
@@ -247,6 +251,7 @@ model Patient {
   visits         Visit[]
   appointments   Appointment[]
   medicalRecords MedicalRecord[]
+  consultations  Consultation[]
 
   @@index([ownerId])
   @@index([nameNorm(ops: raw("gin_trgm_ops"))], type: Gin)
@@ -424,6 +429,88 @@ model MedicalRecord {
 
   @@index([patientId])
   @@map("medical_records")
+}
+
+// ---------------------------------------------------------------------------
+// Clinical consultations (SOAP)
+// ---------------------------------------------------------------------------
+// Independent of the legacy MedicalRecord model, which is left untouched.
+// Written only through src/lib/audit (audited and versioned). Database guards
+// in the add_consultations migration:
+//   - CHECK: status = CLOSED <=> closedAt is set; versions >= 1; JSON sections
+//     are objects.
+//   - Trigger: every update bumps `version` by exactly one.
+//   - Trigger: a CLOSED consultation is read-only. Its only allowed update is
+//     a single logical deactivation (deletedAt NULL -> server time); it can't
+//     be reopened, edited or reactivated. A deactivated draft can't be closed.
+//   - Trigger: rows are never hard-deleted.
+//   - Trigger (consultations_identity_immutable migration): veterinarianId,
+//     patientId, createdById and createdAt never change on any update, in any
+//     status (DRAFT included).
+
+enum ConsultationStatus {
+  DRAFT
+  CLOSED
+}
+
+/// Veterinary consultation (SOAP form + vitals + physical exam).
+/// Drafts may be incomplete. Closing requires chiefComplaint, diagnosis and
+/// plan (validated by the service; provisional rule).
+model Consultation {
+  id         String             @id @default(uuid())
+  status     ConsultationStatus @default(DRAFT)
+  /// Clinical date of the visit, independent of createdAt.
+  attendedAt DateTime           @default(now())
+  closedAt   DateTime?
+  /// Optimistic concurrency: incremented on every audited write.
+  version    Int                @default(1)
+
+  // SOAP
+  /// Motivo de consulta.
+  chiefComplaint String?
+  /// S: history reported by the owner (anamnesis).
+  subjective     String?
+  /// O: general objective findings (free text).
+  objective      String?
+  /// A: diagnosis / assessment.
+  diagnosis      String?
+  /// P: treatment plan.
+  plan           String?
+
+  // Vital signs: all optional, no clinical ranges enforced yet.
+  weightKg           Float?
+  temperatureC       Float?
+  heartRateBpm       Int?
+  respiratoryRateRpm Int?
+  capillaryRefillSec Float?
+
+  // Flexible sections (versioned JSON)
+  /// Schema version of physicalExam and extraData.
+  clinicalDataVersion Int   @default(1)
+  /// Physical exam by body system, e.g. { "cardiovascular": { "status": "...", "notes": "..." } }.
+  physicalExam        Json?
+  /// Sections not yet confirmed with the clinic (mucous membranes, hydration, body condition...).
+  extraData           Json?
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  patientId String
+  patient   Patient @relation(fields: [patientId], references: [id], onDelete: Restrict)
+
+  /// Responsible veterinarian.
+  veterinarianId String
+  veterinarian   User   @relation("ConsultationVeterinarian", fields: [veterinarianId], references: [id], onDelete: Restrict)
+
+  createdById String
+  createdBy   User   @relation("ConsultationCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedById String
+  updatedBy   User   @relation("ConsultationUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
+
+  @@index([patientId, attendedAt(sort: Desc)])
+  @@index([veterinarianId, attendedAt(sort: Desc)])
+  @@map("consultations")
 }
 
 // ---------------------------------------------------------------------------

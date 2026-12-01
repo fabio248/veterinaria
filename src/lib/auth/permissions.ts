@@ -15,6 +15,7 @@ export const PERMISSIONS = {
   "patients:write": "Registrar y editar pacientes",
   "queue:manage": "Gestionar la cola de espera",
   "queue:supervise": "Devolver a la cola consultas iniciadas por otra persona",
+  "consultations:read": "Ver consultas e historial clínico",
   "consultations:write": "Crear y editar consultas",
 } as const;
 
@@ -33,6 +34,11 @@ const ADMIN_ONLY_PERMISSIONS: readonly PermissionKey[] = [
  * Default roles and the permissions each one gets when seeded.
  * Adding a role later means adding an entry here (and to ROLE_KEYS),
  * with no changes to guards.
+ *
+ * `consultations:read` gives access to full clinical records (SOAP notes,
+ * diagnosis, plan). Non-clinical roles (e.g. recepción) must not get it:
+ * list their permissions explicitly instead of deriving them from
+ * PERMISSION_KEYS. `patients:read` alone never authorizes clinical reads.
  */
 export const ROLE_DEFAULTS: Record<RoleKey, RoleDefinition> = {
   admin: {

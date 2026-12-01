@@ -21,6 +21,7 @@ const ENTITY_LABELS: Record<string, string> = {
   Visit: "Consulta",
   Appointment: "Cita",
   MedicalRecord: "Expediente",
+  Consultation: "Consulta clínica",
 };
 
 const FIELD_LABELS: Record<string, string> = {
@@ -61,6 +62,21 @@ const FIELD_LABELS: Record<string, string> = {
   closedAt: "Cerrado",
   cancelReason: "Motivo de cancelación",
   queueEntryId: "Turno",
+  // Consultation (status, closedAt, deletedAt, patientId and weightKg share the labels above)
+  attendedAt: "Fecha de atención",
+  veterinarianId: "Médico veterinario responsable",
+  chiefComplaint: "Motivo de consulta",
+  subjective: "Subjetivo (anamnesis)",
+  objective: "Objetivo",
+  diagnosis: "Diagnóstico",
+  plan: "Plan de tratamiento",
+  temperatureC: "Temperatura (°C)",
+  heartRateBpm: "Frecuencia cardiaca (lpm)",
+  respiratoryRateRpm: "Frecuencia respiratoria (rpm)",
+  capillaryRefillSec: "Tiempo de llenado capilar (s)",
+  clinicalDataVersion: "Versión de datos clínicos",
+  physicalExam: "Examen físico",
+  extraData: "Datos clínicos adicionales",
 };
 
 export function entityLabel(entityType: string): string {
