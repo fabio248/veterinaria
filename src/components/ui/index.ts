@@ -16,6 +16,20 @@ export { PasswordInput } from './Input/PasswordInput'
 export { SearchInput } from './Input/SearchInput'
 export { BackLink, PageContainer, PageHeader } from './PageHeader/PageHeader'
 export { Pagination } from './Pagination/Pagination'
+export {
+  ariaSort,
+  compareValues,
+  directionLabel,
+  nextSort,
+  sortOptionLabel,
+  sortRows,
+  type SortableValue,
+  type SortDirection,
+  type SortField,
+  type SortValue,
+} from './sort'
+export { SortSheet } from './SortSheet/SortSheet'
 export { Switch } from './Switch/Switch'
+export { SortableHeader } from './Table/SortableHeader'
 export { Table } from './Table/Table'
 export { SegmentedControl, TabNav } from './Tabs/Tabs'

@@ -21,7 +21,7 @@ demo) rather than styling a one-off.
 | Decorative or labelled icon | `Icon` | Decorative unless `label` is given |
 | Labelled form control | `Field` + `Input` / `PasswordInput` / `Textarea` / `Select` / `SearchInput` | `Field` wires id, aria-describedby, aria-invalid |
 | Number with unit (vitals) | `Input suffix="kg" suffixLabel="en kilogramos"` | Use `inputMode="decimal"`, not `type="number"` |
-| Radios / checkboxes | `ChoiceGroup` + `Choice` (`tile`, `chip`, `plain`) | `chip` for short thumb picks, `tile` for forms |
+| Radios / checkboxes | `ChoiceGroup` + `Choice` (`tile`, `chip`, `plain`, `row`) | `chip` for short thumb picks, `tile` for forms, `row` for pickers in a sheet |
 | On/off | `Switch` (`tone="alert"` for emergency) | |
 | Page or section banner | `Alert` | Pass `role` only when it appears after a user action |
 | Form-level status that changes | `LiveAlert` | Polite status region, errors as `role="alert"` |
@@ -36,6 +36,8 @@ demo) rather than styling a one-off.
 | Filter links (URL) | `TabNav` | aria-current="page" |
 | Pages of results | `Pagination` | |
 | Data table | `Table` | Plain thead/tbody inside; `density="compact"` for nested |
+| Sortable columns (tablet and up) | `SortableHeader` in the table's header row | Controlled `SortValue` (`{ key, direction }`) + `SortField`s; sort client-side with `sortRows` |
+| Sorting on phones («Orden» chip + «Ordenar por» sheet) | `SortSheet` (`phoneOnly` next to a `stackOnPhone` table) | Same `fields` / `value` / `onChange` as the headers, so one state drives both |
 | Empty, not found, no access, failed | `EmptyState` | |
 | Loading | `LoadingState`, `Skeleton` | |
 | Confirmation or small form in a modal | `Dialog` | Replaces `window.confirm` |
