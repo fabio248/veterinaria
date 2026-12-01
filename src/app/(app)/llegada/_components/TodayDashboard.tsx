@@ -11,6 +11,7 @@ import {
   EmptyState,
   Icon,
   IconButtonLink,
+  InlineMessage,
   StatGroup,
 } from '@/components/ui'
 import { QueueStatus } from '@/generated/prisma/enums'
@@ -189,4 +190,16 @@ export function TodayDashboard({ summary }: { summary: TodaySummary }) {
       ) : null}
     </div>
   )
+}
+
+/** The dashboard, or a quiet notice when the summary failed to load. The search works either way. */
+export function TodaySection({ summary }: { summary: TodaySummary | null }) {
+  if (!summary) {
+    return (
+      <InlineMessage tone="neutral" icon="info" className={styles['today-dashboard__unavailable']}>
+        {copy.loadFailed}
+      </InlineMessage>
+    )
+  }
+  return <TodayDashboard summary={summary} />
 }

@@ -58,6 +58,7 @@ export const arrivalTodayCopy = {
       : `${count} consultas de días anteriores siguen sin cerrar`,
   registerNew: 'Registrar nuevo paciente',
   loading: 'Cargando el resumen de hoy…',
+  loadFailed: 'No se pudo cargar el resumen de hoy. La búsqueda funciona igual.',
 } as const
 
 /** Status badge text on a «Llegadas de hoy» row. */

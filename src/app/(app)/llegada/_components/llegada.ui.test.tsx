@@ -9,7 +9,7 @@ import { ROUTES } from '@/lib/routes'
 import type { TodaySummary } from '@/modules/arrival/schema/today.schema'
 
 import { ArrivalSearch } from './ArrivalSearch'
-import { TodayDashboard } from './TodayDashboard'
+import { TodayDashboard, TodaySection } from './TodayDashboard'
 
 // The search request never leaves the test.
 const HIT = {
@@ -215,5 +215,21 @@ describe('ArrivalSearch with the dashboard', () => {
     expect(screen.queryByRole('link', { name: /Copito/ })).not.toBeInTheDocument()
     expect(screen.queryByText(/resultado/)).not.toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Llegadas de hoy' })).toBeInTheDocument()
+  })
+})
+
+describe('ArrivalSearch when the summary failed to load', () => {
+  it('still renders the search, with a quiet notice instead of the dashboard, and still searches', async () => {
+    const user = userEvent.setup()
+    render(withQueryClient(<ArrivalSearch subtitle="mar, 1 dic" dashboard={<TodaySection summary={null} />} />))
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Registrar llegada' })).toBeInTheDocument()
+    expect(screen.getByRole('searchbox')).toBeInTheDocument()
+    expect(screen.getByText(/No se pudo cargar el resumen de hoy/)).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Llegadas de hoy' })).not.toBeInTheDocument()
+
+    await user.type(screen.getByRole('searchbox'), 'copito')
+    expect(await screen.findByRole('link', { name: /Copito/ })).toBeInTheDocument()
   })
 })
