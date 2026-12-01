@@ -77,3 +77,32 @@
 .visually-hidden {
   @include visually-hidden;
 }
+
+// Main action full width on phones (Usuario-nuevo-movil), side by side from tablet.
+.form-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  @include from($bp-tablet) {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+}
+
+// Edit page: «Datos del usuario» next to the password and access cards on desktop.
+.edit-layout {
+  display: grid;
+  gap: 20px;
+  align-items: start;
+
+  @include from($bp-desktop) {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+}
+
+.edit-layout__side {
+  display: grid;
+  gap: 20px;
+}

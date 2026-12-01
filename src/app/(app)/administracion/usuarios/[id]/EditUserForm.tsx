@@ -1,7 +1,8 @@
 "use client";
 
 import { useActionState } from "react";
-import { Button, Field, Input, Select } from "@/components/ui";
+import { Button, ButtonLink, Field, Input, Select } from "@/components/ui";
+import { ROUTES } from "@/lib/routes";
 import type { updateUser } from "@/lib/users/actions";
 import type { RoleOption, UpdateUserFormState, UserDetail } from "@/lib/users/types";
 import { FormStatus } from "../FormStatus";
@@ -29,7 +30,13 @@ export function EditUserForm({ user, roles, action }: EditUserFormProps) {
       <Field id="name" label="Nombre completo" error={errors.name} required>
         <Input name="name" defaultValue={state.values?.name ?? user.name} autoComplete="off" />
       </Field>
-      <Field id="roleId" label="Rol" error={errors.roleId} required>
+      <Field
+        id="roleId"
+        label="Rol"
+        hint="El rol define qué puede ver y hacer. El cambio queda en la bitácora."
+        error={errors.roleId}
+        required
+      >
         <Select key={roleId} name="roleId" defaultValue={roleId}>
           <RoleOptions roles={roles} />
         </Select>
@@ -39,6 +46,9 @@ export function EditUserForm({ user, roles, action }: EditUserFormProps) {
         <Button type="submit" loading={pending}>
           {pending ? "Guardando…" : "Guardar cambios"}
         </Button>
+        <ButtonLink href={ROUTES.admin.users} variant="secondary">
+          Cancelar
+        </ButtonLink>
       </div>
     </form>
   );
