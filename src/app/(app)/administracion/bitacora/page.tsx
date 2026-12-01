@@ -58,37 +58,43 @@ export default async function AuditLogPage({ searchParams }: PageProps<"/adminis
       {page.entries.length === 0 ? (
         <EmptyState title="No hay registros con estos filtros." description="Cambia o limpia los filtros para ver más." />
       ) : (
-        <Table caption="Registro de cambios" captionHidden alignTop>
-          <thead>
-            <tr>
-              <th scope="col">Fecha y hora</th>
-              <th scope="col">Usuario</th>
-              <th scope="col">Acción</th>
-              <th scope="col">Registro</th>
-              <th scope="col">Detalle</th>
+        <Table caption="Registro de cambios" captionHidden alignTop stackOnPhone>
+          <thead role="rowgroup">
+            <tr role="row">
+              <th scope="col" role="columnheader">Fecha y hora</th>
+              <th scope="col" role="columnheader">Usuario</th>
+              <th scope="col" role="columnheader">Acción</th>
+              <th scope="col" role="columnheader">Registro</th>
+              <th scope="col" role="columnheader">Detalle</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             {page.entries.map((entry) => {
               const href = entityHref(entry, canManageUsers);
               return (
-                <tr key={entry.id}>
-                  <td className={styles.nowrap}>
+                <tr key={entry.id} role="row">
+                  <td role="cell" className={styles.nowrap}>
                     <time dateTime={entry.createdAt.toISOString()}>{dateTimeFormat.format(entry.createdAt)}</time>
                   </td>
-                  <td>{entry.actor?.name ?? <span className={styles.muted}>Sistema / sin sesión</span>}</td>
-                  <td>{AUDIT_ACTION_LABELS[entry.action]}</td>
-                  <td>
-                    {entityLabel(entry.entityType)}{" "}
-                    {href ? (
-                      <Link href={href} className={styles.link}>
-                        {entry.entityId.slice(0, 8)}
-                      </Link>
-                    ) : (
-                      <span className={styles.mono}>{entry.entityId}</span>
-                    )}
+                  <td role="cell" data-label="Usuario">
+                    {entry.actor?.name ?? <span className={styles.muted}>Sistema / sin sesión</span>}
                   </td>
-                  <td>
+                  <td role="cell" data-label="Acción">
+                    {AUDIT_ACTION_LABELS[entry.action]}
+                  </td>
+                  <td role="cell" data-label="Registro">
+                    <span>
+                      {entityLabel(entry.entityType)}{" "}
+                      {href ? (
+                        <Link href={href} className={styles.link}>
+                          {entry.entityId.slice(0, 8)}
+                        </Link>
+                      ) : (
+                        <span className={styles.mono}>{entry.entityId}</span>
+                      )}
+                    </span>
+                  </td>
+                  <td role="cell" data-label="Detalle">
                     <details className={styles.details}>
                       <summary>Ver cambios</summary>
                       <ChangesDetail changes={entry.changes as AuditChanges} roleNames={roleNames} />

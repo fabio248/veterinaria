@@ -537,29 +537,32 @@ export function ComponentCatalog() {
       </Section>
 
       <Section id="table" title="Table" description="Escribe thead/tbody/th/td normales dentro; el envoltorio es desplazable con teclado.">
-        <Table caption="Usuarios" captionHidden>
-          <thead>
-            <tr>
-              <th scope="col">Nombre</th>
-              <th scope="col">Correo</th>
-              <th scope="col">Rol</th>
-              <th scope="col">Estado</th>
+        <p className={styles.section__description}>
+          <code>stackOnPhone</code>: bajo 768px cada fila es una tarjeta de «etiqueta: valor» (estrecha la ventana para verlo).
+        </p>
+        <Table caption="Usuarios" captionHidden stackOnPhone>
+          <thead role="rowgroup">
+            <tr role="row">
+              <th scope="col" role="columnheader">Nombre</th>
+              <th scope="col" role="columnheader">Correo</th>
+              <th scope="col" role="columnheader">Rol</th>
+              <th scope="col" role="columnheader">Estado</th>
             </tr>
           </thead>
-          <tbody>
-            <tr>
-              <td>Admin Dev</td>
-              <td>admin@example.com</td>
-              <td>Administración</td>
-              <td>
+          <tbody role="rowgroup">
+            <tr role="row">
+              <td role="cell">Admin Dev</td>
+              <td role="cell" data-label="Correo">admin@example.com</td>
+              <td role="cell" data-label="Rol">Administración</td>
+              <td role="cell" data-label="Estado">
                 <Badge shape="square" tone="success" icon="check">Activo</Badge>
               </td>
             </tr>
-            <tr>
-              <td>Médico Dev</td>
-              <td>medico@example.com</td>
-              <td>Médico veterinario</td>
-              <td>
+            <tr role="row">
+              <td role="cell">Médico Dev</td>
+              <td role="cell" data-label="Correo">medico@example.com</td>
+              <td role="cell" data-label="Rol">Médico veterinario</td>
+              <td role="cell" data-label="Estado">
                 <Badge shape="square">Inactivo</Badge>
               </td>
             </tr>
