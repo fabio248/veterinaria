@@ -1,20 +1,29 @@
 import { Button, ButtonLink, Card, Field, Input, Select } from "@/components/ui";
 import { entityLabel } from "@/lib/audit/labels";
+import { AUDIT_SORT_PARAMS, auditLogHref, isDefaultAuditSort, type AuditSort } from "@/lib/audit/sort";
 import type { AuditActorOption, AuditLogFilters } from "@/lib/audit/types";
 import { ROUTES } from "@/lib/routes";
 import styles from "./bitacora.module.scss";
 
 export type AuditFiltersProps = {
   filters: AuditLogFilters;
+  /** Kept when filtering (hidden fields); the cursor isn't, so filtering starts at page one. */
+  sort: AuditSort;
   actors: AuditActorOption[];
   entityTypes: string[];
 };
 
 /** GET form: filters live in the URL so results can be shared and bookmarked. */
-export function AuditFilters({ filters, actors, entityTypes }: AuditFiltersProps) {
+export function AuditFilters({ filters, sort, actors, entityTypes }: AuditFiltersProps) {
   return (
     <Card padding="sm">
       <form method="get" action={ROUTES.admin.auditLog} className={styles.filters} aria-label="Filtros">
+        {isDefaultAuditSort(sort) ? null : (
+          <>
+            <input type="hidden" name={AUDIT_SORT_PARAMS.key} value={sort.key} />
+            <input type="hidden" name={AUDIT_SORT_PARAMS.direction} value={sort.direction} />
+          </>
+        )}
         <Field id="actorId" label="Usuario">
           <Select name="actorId" defaultValue={filters.actorId ?? ""}>
             <option value="">Todos</option>
@@ -46,7 +55,7 @@ export function AuditFilters({ filters, actors, entityTypes }: AuditFiltersProps
         </Field>
         <div className={styles["filter-actions"]}>
           <Button type="submit">Filtrar</Button>
-          <ButtonLink href={ROUTES.admin.auditLog} variant="ghost">
+          <ButtonLink href={auditLogHref({ filters: {}, sort })} variant="ghost">
             Limpiar
           </ButtonLink>
         </div>

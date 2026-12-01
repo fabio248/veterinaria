@@ -33,6 +33,7 @@ vi.mock("@/lib/prisma", async (importOriginal) => {
 
 const { prisma } = await import("@/lib/prisma");
 const { listAuditLog } = await import("./queries");
+const { AUDIT_SORT_KEYS, auditOrderBy } = await import("./sort");
 
 type Router = ReturnType<typeof import("@/test/prisma-test-transaction").createTransactionRouter<typeof prisma>>;
 const router = routing.router as Router;
@@ -89,7 +90,7 @@ describe("listAuditLog pagination (database)", () => {
       const seen: string[] = [];
       let cursor: string | undefined;
       do {
-        const page = await listAuditLog({ entityType: ENTITY_TYPE, cursor }, 3);
+        const page = await listAuditLog({ entityType: ENTITY_TYPE, cursor }, { pageSize: 3 });
         expect(page.entries.length).toBeLessThanOrEqual(3);
         pages.push(page.entries.map((entry) => entry.id));
         seen.push(...page.entries.map((entry) => entry.id));
@@ -105,10 +106,49 @@ describe("listAuditLog pagination (database)", () => {
   it("returns no next cursor on the last page", async () => {
     await withRows(async (_tx, total) => {
       expect(total).toBe(ROWS.length);
-      const page = await listAuditLog({ entityType: ENTITY_TYPE }, total);
+      const page = await listAuditLog({ entityType: ENTITY_TYPE }, { pageSize: total });
       expect(page.entries).toHaveLength(total);
       expect(page.entries.map((entry) => entry.id)).toEqual(EXPECTED_ORDER);
       expect(page.nextCursor).toBeNull();
     });
+  });
+});
+
+/** Walks every page of a sort with a small page size; returns the ids in the order read. */
+async function walk(sort: import("./sort").AuditSort, pageSize: number): Promise<string[]> {
+  const seen: string[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await listAuditLog({ entityType: ENTITY_TYPE, cursor }, { sort, pageSize });
+    seen.push(...page.entries.map((entry) => entry.id));
+    cursor = page.nextCursor ?? undefined;
+  } while (cursor);
+  return seen;
+}
+
+describe("listAuditLog sort (database)", () => {
+  /** Same five rows, with actions and entity ids that tie across page boundaries. */
+  const ACTIONS = ["UPDATE", "CREATE", "UPDATE", "CREATE", "UPDATE"] as const;
+
+  it("walks every row exactly once for every allowlisted sort and direction", async () => {
+    await router.withRollback(async (tx) => {
+      for (const [index, row] of ROWS.entries()) {
+        await tx.auditLog.create({
+          data: { ...row, action: ACTIONS[index], entityType: ENTITY_TYPE, entityId: index < 3 ? "record-a" : "record-b" },
+        });
+      }
+      for (const key of AUDIT_SORT_KEYS) {
+        for (const direction of ["asc", "desc"] as const) {
+          const sort = { key, direction };
+          const expected = await tx.auditLog.findMany({
+            where: { entityType: ENTITY_TYPE },
+            select: { id: true },
+            orderBy: auditOrderBy(sort),
+          });
+          expect(await walk(sort, 2), `${key} ${direction}`).toEqual(expected.map((row) => row.id));
+        }
+      }
+    });
+    expect(await prisma.auditLog.count({ where: { entityType: ENTITY_TYPE } })).toBe(0);
   });
 });

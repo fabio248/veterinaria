@@ -4,10 +4,12 @@ import { ButtonLink, EmptyState, PageContainer, PageHeader, Table } from "@/comp
 import { CLINIC_TIME_ZONE, parseAuditLogFilters } from "@/lib/audit/filters";
 import { AUDIT_ACTION_LABELS, entityLabel } from "@/lib/audit/labels";
 import { listAuditActors, listAuditEntityTypes, listAuditLog, roleNamesById } from "@/lib/audit/queries";
-import type { AuditChanges, AuditLogEntry, AuditLogFilters } from "@/lib/audit/types";
+import { auditLogHref, parseAuditLogSort, type AuditSort } from "@/lib/audit/sort";
+import type { AuditChanges, AuditLogEntry } from "@/lib/audit/types";
 import { can, requirePagePermission } from "@/lib/auth/authorize";
 import { ROUTES } from "@/lib/routes";
 import { AuditFilters } from "./AuditFilters";
+import { AuditSortHeader, AuditSortSheet } from "./AuditSortControls";
 import styles from "./bitacora.module.scss";
 import { ChangesDetail } from "./ChangesDetail";
 
@@ -29,31 +31,35 @@ function entityHref(entry: AuditLogEntry, canManageUsers: boolean): string | nul
   return null;
 }
 
-function pageHref(filters: AuditLogFilters, cursor?: string): string {
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries({ ...filters, cursor })) {
-    if (value) params.set(key, value);
-  }
-  const query = params.toString();
-  return query ? `${ROUTES.admin.auditLog}?${query}` : ROUTES.admin.auditLog;
+/** The pagination links say where they go in time when the log is sorted by date. */
+function paginationLabels(sort: AuditSort): { first: string; next: string } {
+  if (sort.key !== "createdAt") return { first: "Ir al inicio", next: "Siguientes" };
+  return sort.direction === "desc"
+    ? { first: "Más recientes", next: "Más antiguos" }
+    : { first: "Más antiguos", next: "Más recientes" };
 }
 
 export default async function AuditLogPage({ searchParams }: PageProps<"/administracion/bitacora">) {
   const user = await requirePagePermission("audit:read");
-  const filters = parseAuditLogFilters(await searchParams);
+  const params = await searchParams;
+  const filters = parseAuditLogFilters(params);
+  const sort = parseAuditLogSort(params);
   const [page, actors, entityTypes, roleNames] = await Promise.all([
-    listAuditLog(filters),
+    listAuditLog(filters, { sort }),
     listAuditActors(),
     listAuditEntityTypes(),
     roleNamesById(),
   ]);
   const canManageUsers = can(user, "users:manage");
+  const pagination = paginationLabels(sort);
 
   return (
     <PageContainer width="lg">
       <PageHeader title="Bitácora" description="Registro de cambios. Horas en hora de El Salvador." />
 
-      <AuditFilters filters={filters} actors={actors} entityTypes={entityTypes} />
+      <AuditFilters filters={filters} sort={sort} actors={actors} entityTypes={entityTypes} />
+
+      <AuditSortSheet sort={sort} filters={filters} />
 
       {page.entries.length === 0 ? (
         <EmptyState title="No hay registros con estos filtros." description="Cambia o limpia los filtros para ver más." />
@@ -61,10 +67,10 @@ export default async function AuditLogPage({ searchParams }: PageProps<"/adminis
         <Table caption="Registro de cambios" captionHidden alignTop stackOnPhone>
           <thead role="rowgroup">
             <tr role="row">
-              <th scope="col" role="columnheader">Fecha y hora</th>
+              <AuditSortHeader field="createdAt" sort={sort} filters={filters} />
               <th scope="col" role="columnheader">Usuario</th>
-              <th scope="col" role="columnheader">Acción</th>
-              <th scope="col" role="columnheader">Registro</th>
+              <AuditSortHeader field="action" sort={sort} filters={filters} />
+              <AuditSortHeader field="entityType" sort={sort} filters={filters} />
               <th scope="col" role="columnheader">Detalle</th>
             </tr>
           </thead>
@@ -111,13 +117,19 @@ export default async function AuditLogPage({ searchParams }: PageProps<"/adminis
       {filters.cursor || page.nextCursor ? (
         <nav aria-label="Paginación" className={styles.pagination}>
           {filters.cursor && (
-            <ButtonLink href={pageHref({ ...filters, cursor: undefined })} variant="ghost" size="sm" iconStart="arrow-left">
-              Más recientes
+            <ButtonLink href={auditLogHref({ filters, sort })} variant="ghost" size="sm" iconStart="arrow-left">
+              {pagination.first}
             </ButtonLink>
           )}
           {page.nextCursor && (
-            <ButtonLink href={pageHref(filters, page.nextCursor)} variant="ghost" size="sm" iconEnd="arrow-right" className={styles.older}>
-              Más antiguos
+            <ButtonLink
+              href={auditLogHref({ filters, sort, cursor: page.nextCursor })}
+              variant="ghost"
+              size="sm"
+              iconEnd="arrow-right"
+              className={styles.older}
+            >
+              {pagination.next}
             </ButtonLink>
           )}
         </nav>
