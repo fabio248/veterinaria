@@ -1,16 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ButtonLink, EmptyState, PageContainer, PageHeader, Table } from "@/components/ui";
+import { Badge, ButtonLink, EmptyState, PageContainer, PageHeader, Table } from "@/components/ui";
 import { CLINIC_TIME_ZONE, parseAuditLogFilters } from "@/lib/audit/filters";
 import { AUDIT_ACTION_LABELS, entityLabel } from "@/lib/audit/labels";
 import { listAuditActors, listAuditEntityTypes, listAuditLog, roleNamesById } from "@/lib/audit/queries";
 import { recordKey, resolveRecordLabels } from "@/lib/audit/record-labels";
 import { auditLogHref, parseAuditLogSort, type AuditSort } from "@/lib/audit/sort";
-import type { AuditChanges, AuditLogEntry } from "@/lib/audit/types";
+import type { AuditAction, AuditChanges, AuditLogEntry } from "@/lib/audit/types";
 import { can, requirePagePermission } from "@/lib/auth/authorize";
 import { ROUTES } from "@/lib/routes";
+import { activeFilterChips } from "./active-filters";
 import { AuditFilters } from "./AuditFilters";
-import { AuditSortHeader, AuditSortSheet } from "./AuditSortControls";
+import { AuditPhoneToolbar } from "./AuditPhoneToolbar";
+import { AuditSortHeader } from "./AuditSortControls";
 import styles from "./bitacora.module.scss";
 import { ChangesDetail } from "./ChangesDetail";
 
@@ -72,6 +74,26 @@ function RecordLabel({ entry, label, href }: { entry: AuditLogEntry; label: stri
   );
 }
 
+/** Creations stand out and failed logins need attention; the text always names the action. */
+function ActionBadge({ action }: { action: AuditAction }) {
+  const label = AUDIT_ACTION_LABELS[action];
+  if (action === "CREATE") {
+    return (
+      <Badge tone="success" icon="plus">
+        {label}
+      </Badge>
+    );
+  }
+  if (action === "LOGIN_FAILED") {
+    return (
+      <Badge tone="warning" icon="warning">
+        {label}
+      </Badge>
+    );
+  }
+  return <Badge>{label}</Badge>;
+}
+
 /** The pagination links say where they go in time when the log is sorted by date. */
 function paginationLabels(sort: AuditSort): { first: string; next: string } {
   if (sort.key !== "createdAt") return { first: "Ir al inicio", next: "Siguientes" };
@@ -102,9 +124,16 @@ export default async function AuditLogPage({ searchParams }: PageProps<"/adminis
     <PageContainer width="lg">
       <PageHeader title="Bitácora" description="Registro de cambios. Horas en hora de El Salvador." />
 
-      <AuditFilters filters={filters} sort={sort} actors={actors} entityTypes={entityTypes} />
-
-      <AuditSortSheet sort={sort} filters={filters} />
+      <AuditPhoneToolbar
+        filters={filters}
+        sort={sort}
+        actors={actors}
+        entityTypes={entityTypes}
+        chips={activeFilterChips(filters, sort, actors)}
+      />
+      <div className={styles["tablet-up"]}>
+        <AuditFilters filters={filters} sort={sort} actors={actors} entityTypes={entityTypes} />
+      </div>
 
       {page.entries.length === 0 ? (
         <EmptyState title="No hay registros con estos filtros." description="Cambia o limpia los filtros para ver más." />
@@ -122,23 +151,25 @@ export default async function AuditLogPage({ searchParams }: PageProps<"/adminis
           <tbody role="rowgroup">
             {page.entries.map((entry) => {
               const href = entityHref(entry, canManageUsers);
+              const changeCount = Object.keys(entry.changes as AuditChanges).length;
               return (
                 <tr key={entry.id} role="row">
-                  <td role="cell" className={styles.nowrap}>
+                  {/* No data-label: the time is each card's title line on phones. */}
+                  <td role="cell" className={styles.when}>
                     <time dateTime={entry.createdAt.toISOString()}>{dateTimeFormat.format(entry.createdAt)}</time>
                   </td>
                   <td role="cell" data-label="Usuario">
                     {entry.actor?.name ?? <span className={styles.muted}>Sistema / sin sesión</span>}
                   </td>
                   <td role="cell" data-label="Acción">
-                    {AUDIT_ACTION_LABELS[entry.action]}
+                    <ActionBadge action={entry.action} />
                   </td>
                   <td role="cell" data-label="Registro">
                     <RecordLabel entry={entry} label={labels.get(recordKey(entry.entityType, entry.entityId))} href={href} />
                   </td>
                   <td role="cell" data-label="Detalle">
                     <details className={styles.details}>
-                      <summary>Ver cambios</summary>
+                      <summary>{changeCount > 0 ? `Ver cambios (${changeCount})` : "Ver detalle"}</summary>
                       <ChangesDetail changes={entry.changes as AuditChanges} roleNames={roleNames} />
                       {entry.ip && <p className={styles.muted}>IP: {entry.ip}</p>}
                     </details>
