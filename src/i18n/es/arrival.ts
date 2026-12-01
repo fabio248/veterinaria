@@ -57,6 +57,7 @@ export const arrivalTodayCopy = {
       ? '1 consulta de días anteriores sigue sin cerrar'
       : `${count} consultas de días anteriores siguen sin cerrar`,
   registerNew: 'Registrar nuevo paciente',
+  loading: 'Cargando el resumen de hoy…',
 } as const
 
 /** Status badge text on a «Llegadas de hoy» row. */

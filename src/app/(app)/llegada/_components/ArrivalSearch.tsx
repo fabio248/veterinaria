@@ -80,8 +80,10 @@ export function ArrivalSearch({ subtitle, dashboard }: ArrivalSearchProps = {}) 
   const idle = trimmed.length === 0
   const showDashboard = idle && dashboard !== undefined
   const tooShort = trimmed.length > 0 && !isSearchable(trimmed)
-  const result = searchable ? search.data : undefined
-  const isRefining = search.isFetching && search.isPlaceholderData
+  // A cleared box shows nothing of the last search while the debounce catches up.
+  const result = searchable && !idle ? search.data : undefined
+  const fetching = search.isFetching && !idle
+  const isRefining = fetching && search.isPlaceholderData
   // Placeholder data belongs to the previous query: show its rows dimmed, but never
   // its count or «no encontramos» for the current query.
   const resultIsCurrent = result !== undefined && !search.isPlaceholderData && !typing
@@ -186,18 +188,18 @@ export function ArrivalSearch({ subtitle, dashboard }: ArrivalSearchProps = {}) 
           ? copy.tooShort
           : resultIsCurrent
             ? `${numeric ? copy.searchingByNumber : copy.searchingByName} · ${copy.resultCount(total)}`
-            : searchable && search.isFetching
+            : searchable && fetching
               ? copy.searching
               : ''}
       </p>
-      {isSlow ? <p className={styles['arrival-search__slow']}>{copy.slow}</p> : null}
+      {isSlow && !idle ? <p className={styles['arrival-search__slow']}>{copy.slow}</p> : null}
 
       <div
         id={resultsId}
         className={`${styles['arrival-search__results']} ${isRefining ? styles['arrival-search__results--refining'] : ''}`}
-        aria-busy={search.isFetching}
+        aria-busy={fetching}
       >
-        {showSkeleton ? (
+        {showSkeleton && !idle ? (
           <ul className={styles['arrival-search__list']} aria-hidden="true">
             {[0, 1, 2].map((index) => (
               <li key={index} className={styles['arrival-search__skeleton']} />
@@ -205,7 +207,7 @@ export function ArrivalSearch({ subtitle, dashboard }: ArrivalSearchProps = {}) 
           </ul>
         ) : null}
 
-        {search.isError && !result ? (
+        {search.isError && !idle && !result ? (
           <div role="alert" className={styles['arrival-search__error']}>
             <p>{copy.error}</p>
             <button type="button" onClick={() => search.refetch()} className={styles['arrival-search__retry']}>
@@ -241,7 +243,7 @@ export function ArrivalSearch({ subtitle, dashboard }: ArrivalSearchProps = {}) 
           </ul>
         ) : null}
 
-        {resultIsCurrent && total === 0 && !search.isFetching ? (
+        {resultIsCurrent && total === 0 && !fetching ? (
           <div className={styles['arrival-search__empty']}>
             <p className={styles['arrival-search__empty-title']}>{copy.noResults(debounced)}</p>
             <p>{copy.noResultsHint}</p>

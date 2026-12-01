@@ -12,8 +12,25 @@ import { ArrivalSearch } from './ArrivalSearch'
 import { TodayDashboard } from './TodayDashboard'
 
 // The search request never leaves the test.
+const HIT = {
+  id: 'p-hit',
+  fileNumber: '2026-77',
+  name: 'Copito',
+  species: 'CAT',
+  speciesOther: null,
+  sex: 'UNKNOWN',
+  breed: null,
+  birthDate: null,
+  birthDateEstimated: false,
+  lastVisitAt: null,
+  owner: { id: 'o1', displayName: 'Ana López', phoneMasked: null, duiMasked: null },
+  matchedOn: ['petName'],
+  matchedPerson: null,
+  todayEntries: [],
+}
+
 vi.mock('@/lib/http/api-client', () => ({
-  api: { post: vi.fn(async () => ({ patients: [], people: [] })) },
+  api: { post: vi.fn(async () => ({ patients: [HIT], people: [] })) },
 }))
 
 const NOW = '2026-12-01T16:58:00.000Z'
@@ -96,18 +113,19 @@ describe('TodayDashboard', () => {
     expect(stats).toHaveTextContent('Espera más larga: 38 min')
   })
 
-  it('lists today’s arrivals linking to their ticket, with a text status and an emergency badge', () => {
+  it('lists today’s arrivals with a text status and an emergency badge, and one link to the queue', () => {
     render(<TodayDashboard summary={SUMMARY} />)
     const section = screen.getByRole('region', { name: 'Llegadas de hoy' })
     const rows = within(section).getAllByRole('listitem')
     expect(rows).toHaveLength(3)
 
-    const canela = within(rows[0]).getByRole('link')
-    expect(canela).toHaveAttribute('href', ROUTES.arrivalTicket('e11'))
-    expect(canela).toHaveTextContent(/Turno 11.*Canela.*2026-2.*Rosa Idalia Alvarado.*En espera/)
-    expect(within(rows[1]).getByRole('link')).toHaveTextContent('Emergencia')
-    expect(within(rows[2]).getByRole('link')).toHaveTextContent('En atención')
+    expect(rows[0]).toHaveTextContent(/Turno 11.*Canela.*2026-2.*Rosa Idalia Alvarado.*En espera/)
+    expect(rows[1]).toHaveTextContent('Emergencia')
+    expect(rows[2]).toHaveTextContent('En atención')
 
+    // Rows are not links: the ticket screen (with «Deshacer») is only for right after registering.
+    for (const row of rows) expect(within(row).queryByRole('link')).not.toBeInTheDocument()
+    expect(within(section).getAllByRole('link')).toHaveLength(1)
     expect(within(section).getByRole('link', { name: 'Ver cola' })).toHaveAttribute('href', ROUTES.queue)
     expect(section).toHaveTextContent('Y 8 más en la cola.')
   })
@@ -183,6 +201,19 @@ describe('ArrivalSearch with the dashboard', () => {
     expect(screen.getAllByRole('link', { name: 'Registrar nuevo paciente', hidden: true })).toHaveLength(1)
 
     await user.click(screen.getByRole('button', { name: 'Borrar búsqueda' }))
+    expect(screen.getByRole('region', { name: 'Llegadas de hoy' })).toBeInTheDocument()
+  })
+
+  it('drops the last results the moment the box is cleared, before the debounce catches up', async () => {
+    const user = userEvent.setup()
+    renderSearch()
+    await user.type(screen.getByRole('searchbox'), 'copito')
+    expect(await screen.findByRole('link', { name: /Copito/ })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Borrar búsqueda' }))
+    // Right away, not 250 ms later: no stale row above the dashboard.
+    expect(screen.queryByRole('link', { name: /Copito/ })).not.toBeInTheDocument()
+    expect(screen.queryByText(/resultado/)).not.toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Llegadas de hoy' })).toBeInTheDocument()
   })
 })

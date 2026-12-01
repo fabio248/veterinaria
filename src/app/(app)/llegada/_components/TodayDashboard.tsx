@@ -1,5 +1,4 @@
 import {
-  ActionRowLink,
   ActionRowList,
   ActionRowNumber,
   ActionRowStatic,
@@ -38,11 +37,14 @@ function isWaitingEmergency(arrival: TodayArrival) {
   return arrival.isEmergency && WAITING_LIST_STATUSES.includes(arrival.status)
 }
 
+/**
+ * Not a link: the ticket screen is only for right after registering (it offers «Deshacer»), and
+ * the queue can't open one entry from a URL. «Ver cola» above the list goes to the queue.
+ */
 function ArrivalRow({ arrival }: { arrival: TodayArrival }) {
   const emergency = isWaitingEmergency(arrival)
   return (
-    <ActionRowLink
-      href={ROUTES.arrivalTicket(arrival.entryId)}
+    <ActionRowStatic
       leading={<ActionRowNumber value={arrival.turnNumber} label={copy.turn} tone={emergency ? 'alert' : 'neutral'} />}
       label={arrival.patient.name}
       labelMeta={arrival.patient.fileNumber}
