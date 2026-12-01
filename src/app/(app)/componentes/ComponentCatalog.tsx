@@ -5,8 +5,12 @@ import { useState, type ReactNode } from 'react'
 import {
   ActionRowButton,
   ActionRowLink,
+  ActionRowList,
+  ActionRowNumber,
+  ActionRowStatic,
   Alert,
   Avatar,
+  AlertLink,
   Badge,
   Button,
   ButtonLink,
@@ -21,6 +25,7 @@ import {
   Icon,
   ICON_NAMES,
   IconButton,
+  IconButtonLink,
   InlineMessage,
   Input,
   LiveAlert,
@@ -35,6 +40,7 @@ import {
   SortableHeader,
   SortSheet,
   sortRows,
+  StatGroup,
   Switch,
   Table,
   TabNav,
@@ -58,7 +64,8 @@ const SECTIONS = [
   ['feedback', 'Alert, InlineMessage y Toast'],
   ['badges', 'Badge y Avatar'],
   ['cards', 'Card y DescriptionList'],
-  ['rows', 'ActionRow'],
+  ['stats', 'StatGroup'],
+  ['rows', 'ActionRow y ActionRowList'],
   ['navigation', 'PageHeader, tabs y Pagination'],
   ['table', 'Table'],
   ['sorting', 'SortableHeader y SortSheet'],
@@ -232,6 +239,11 @@ export function ComponentCatalog() {
               <IconButton icon="trash" label="Quitar pregunta" variant="outlined" size="sm" />
             </div>
           </Demo>
+          <Demo code='<IconButtonLink variant="tint">'>
+            <div className={styles.row}>
+              <IconButtonLink href={ROUTES.arrival} icon="plus" variant="tint" label="Agregar a Canela a la cola" />
+            </div>
+          </Demo>
           <Demo code='variant="on-brand"'>
             <div className={styles.brand} data-surface="brand">
               <IconButton icon="more" label="Más opciones" variant="on-brand" />
@@ -385,6 +397,14 @@ export function ComponentCatalog() {
               </Alert>
             </Demo>
           ))}
+          <Demo code='<AlertLink tone="error" href>'>
+            <AlertLink href={ROUTES.queue} tone="error" icon="warning" title="1 emergencia en espera">
+              Rocky · Turno 9 · desde las 10:20 a. m.
+            </AlertLink>
+          </Demo>
+          <Demo code='<AlertLink tone="warning" icon="clock">'>
+            <AlertLink href={ROUTES.queue} tone="warning" icon="clock" title="1 consulta de días anteriores sigue sin cerrar" />
+          </Demo>
           <Demo code="actions raised" wide>
             <Alert tone="warning" raised title="Otra persona cambió la cola" actions={<Button size="sm" variant="secondary">Actualizar</Button>}>
               El turno 2 ya fue llamado desde otro dispositivo.
@@ -500,7 +520,33 @@ export function ComponentCatalog() {
         </div>
       </Section>
 
-      <Section id="rows" title="ActionRowButton / ActionRowLink" description="Filas tocables de 56px para listas: cola, resultados de búsqueda.">
+      <Section id="stats" title="StatGroup" description="Números grandes con su etiqueta (lista de descripción), dentro de una Card. Texto neutro: un conteo que es alerta va en un Alert.">
+        <div className={styles.grid}>
+          <Demo code="<Card><StatGroup title stats footer /></Card>" wide>
+            <Card as="section" aria-labelledby="demo-stats-title">
+              <StatGroup
+                title="Hoy en la clínica"
+                titleId="demo-stats-title"
+                stats={[
+                  { label: 'En espera', value: 4 },
+                  { label: 'En atención', value: 1 },
+                  { label: 'Atendidos', value: 6 },
+                ]}
+                footer={
+                  <>
+                    <Icon name="clock" />
+                    <span>
+                      Espera más larga: <strong>38 min</strong>
+                    </span>
+                  </>
+                }
+              />
+            </Card>
+          </Demo>
+        </div>
+      </Section>
+
+      <Section id="rows" title="ActionRowButton / ActionRowLink / ActionRowList" description="Filas tocables de 56px para listas: cola, resultados de búsqueda. ActionRowList las agrupa en una sola tarjeta con divisores.">
         <div className={styles.stack}>
           {[
             { turn: 1, name: 'Firulais', owner: 'Marta Alicia Henríquez', species: 'DOG' as const },
@@ -519,6 +565,36 @@ export function ComponentCatalog() {
             />
           ))}
           <ActionRowLink href={ROUTES.arrival} leading={<SpeciesIcon species="CAT" />} label="Copito" description="Expediente 2026-4 · Ana López" trailing={<Badge tone="info">En cola</Badge>} />
+          <Demo code="<ActionRowList> + <ActionRowNumber> + labelMeta" wide>
+            <ActionRowList>
+              <ActionRowLink
+                href={ROUTES.arrival}
+                leading={<ActionRowNumber value={11} label="Turno" />}
+                label="Canela"
+                labelMeta="2026-2"
+                description="Rosa Alvarado · 10:42 a. m."
+                trailing={<Badge>En espera</Badge>}
+              />
+              <ActionRowLink
+                href={ROUTES.arrival}
+                leading={<ActionRowNumber value={9} label="Turno" tone="alert" />}
+                label="Rocky"
+                labelMeta="A-123"
+                description="Douglas Flores · 10:20 a. m."
+                trailing={<Badge tone="error" icon="warning">Emergencia</Badge>}
+              />
+            </ActionRowList>
+          </Demo>
+          <Demo code="<ActionRowStatic trailing={<IconButtonLink />}>" wide>
+            <ActionRowList>
+              <ActionRowStatic
+                label="Toby"
+                labelMeta="2026-9"
+                description="Rosa Alvarado · 20 nov"
+                trailing={<IconButtonLink href={ROUTES.arrival} icon="plus" variant="tint" label="Agregar a Toby a la cola" />}
+              />
+            </ActionRowList>
+          </Demo>
         </div>
       </Section>
 

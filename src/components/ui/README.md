@@ -17,13 +17,14 @@ demo) rather than styling a one-off.
 | Clinical alert action («Marcar emergencia») | `Button tone="alert"` | Red only for clinical alerts |
 | Action that navigates | `ButtonLink` | Same props as `Button`, plus `href` |
 | Toggle button | `Button aria-pressed` (secondary/ghost) | Add a check icon or label change, not color alone |
-| Icon-only action | `IconButton` | `label` is required (aria-label) |
+| Icon-only action | `IconButton` / `IconButtonLink` | `label` is required (aria-label); `tint` for a row's quick action («+») |
 | Decorative or labelled icon | `Icon` | Decorative unless `label` is given |
 | Labelled form control | `Field` + `Input` / `PasswordInput` / `Textarea` / `Select` / `SearchInput` | `Field` wires id, aria-describedby, aria-invalid |
 | Number with unit (vitals) | `Input suffix="kg" suffixLabel="en kilogramos"` | Use `inputMode="decimal"`, not `type="number"` |
 | Radios / checkboxes | `ChoiceGroup` + `Choice` (`tile`, `chip`, `plain`, `row`) | `chip` for short thumb picks, `tile` for forms, `row` for pickers in a sheet |
 | On/off | `Switch` (`tone="alert"` for emergency) | |
 | Page or section banner | `Alert` | Pass `role` only when it appears after a user action |
+| Banner that navigates («1 emergencia en espera» → Cola) | `AlertLink` | Whole banner is the link, trailing chevron |
 | Form-level status that changes | `LiveAlert` | Polite status region, errors as `role="alert"` |
 | One-line toned text (saved ✓) | `InlineMessage` | |
 | Undo / confirmation after an action | `Toast` | Caller owns timing and placement |
@@ -31,7 +32,10 @@ demo) rather than styling a one-off.
 | Person's initials next to their name | `Avatar` (`sm` / `md` / `lg`) | Decorative (aria-hidden): always write the name beside it |
 | Container | `Card` (+ `CardHeader`) | `recessed` for panels inside a card or page |
 | Key/value facts | `DescriptionList` (`stacked` / `inline`) | |
-| Tappable list row | `ActionRowButton` / `ActionRowLink` | `accent="alert"` for emergencies |
+| At-a-glance counts («4 En espera») | `StatGroup` inside a `Card` | Neutral numbers; an alerting count goes in an `Alert` |
+| Tappable list row | `ActionRowButton` / `ActionRowLink` | `accent="alert"` for emergencies; `labelMeta` for a file number on the title line |
+| Rows grouped in one card with dividers | `ActionRowList` (+ `ActionRowNumber` for a turn tile) | Each child becomes a list item |
+| Row whose action is a trailing button/link | `ActionRowStatic` | Keeps the row text out of the link name |
 | Screen title | `PageHeader` (+ `BackLink`), `PageContainer` | One h1 per page |
 | Switch views on the page | `SegmentedControl` (`pills` / `segmented`) | aria-pressed buttons |
 | Filter links (URL) | `TabNav` | aria-current="page" |

@@ -7,6 +7,11 @@ import { emulateModalDialog } from '@/test/modal-dialog'
 
 import {
   Avatar,
+  ActionRowLink,
+  ActionRowList,
+  ActionRowNumber,
+  ActionRowStatic,
+  AlertLink,
   Button,
   Choice,
   ChoiceGroup,
@@ -14,6 +19,7 @@ import {
   Field,
   IconButton,
   initials,
+  IconButtonLink,
   Input,
   LiveAlert,
   PasswordInput,
@@ -21,6 +27,7 @@ import {
   Select,
   SortableHeader,
   SortSheet,
+  StatGroup,
   Table,
   Textarea,
   type SortField,
@@ -516,5 +523,67 @@ describe('SortSheet', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(modal.log.slice(-2)).toEqual(['close', 'focus chip'])
     expect(chip).toHaveFocus()
+  })
+})
+
+describe('StatGroup', () => {
+  it('pairs each number with its label as a term and definition, under its heading', () => {
+    render(
+      <StatGroup
+        title="Hoy en la clínica"
+        stats={[
+          { label: 'En espera', value: 4 },
+          { label: 'Atendidos', value: 6 },
+        ]}
+        footer="Espera más larga: 38 min"
+      />,
+    )
+    expect(screen.getByRole('heading', { level: 2, name: 'Hoy en la clínica' })).toBeInTheDocument()
+    expect(screen.getAllByRole('term').map((term) => term.textContent)).toEqual(['En espera', 'Atendidos'])
+    expect(screen.getAllByRole('definition').map((value) => value.textContent)).toEqual(['4', '6'])
+    expect(screen.getByText('Espera más larga: 38 min')).toBeInTheDocument()
+  })
+})
+
+describe('AlertLink', () => {
+  it('is one link named by its title and message, with the tone icon', () => {
+    render(
+      <AlertLink href="/cola" tone="error" icon="warning" title="1 emergencia en espera">
+        Rocky · Turno 9
+      </AlertLink>,
+    )
+    const link = screen.getByRole('link', { name: '1 emergencia en espera Rocky · Turno 9' })
+    expect(link).toHaveAttribute('href', '/cola')
+    expect(link).toHaveAttribute('data-tone', 'error')
+    expect(link.querySelectorAll('svg[aria-hidden="true"]')).toHaveLength(2)
+  })
+})
+
+describe('ActionRowList', () => {
+  it('puts each row in a list item and reads the turn label before the number', () => {
+    render(
+      <ActionRowList>
+        <ActionRowLink href="/a" leading={<ActionRowNumber value={11} label="Turno" />} label="Canela" labelMeta="2026-2" />
+        {null}
+        <ActionRowLink href="/b" leading={<ActionRowNumber value={9} label="Turno" tone="alert" />} label="Rocky" />
+      </ActionRowList>,
+    )
+    const items = screen.getAllByRole('listitem')
+    expect(items).toHaveLength(2)
+    expect(within(items[0]).getByRole('link')).toHaveAccessibleName('Turno 11 Canela 2026-2')
+  })
+
+  it('keeps a static row out of the tab order and names its trailing link by the label', () => {
+    render(
+      <ActionRowList>
+        <ActionRowStatic
+          label="Toby"
+          description="Rosa Alvarado · 20 nov"
+          trailing={<IconButtonLink href="/llegada/paciente/p1" icon="plus" variant="tint" label="Agregar a Toby a la cola" />}
+        />
+      </ActionRowList>,
+    )
+    expect(screen.getAllByRole('link')).toHaveLength(1)
+    expect(screen.getByRole('link', { name: 'Agregar a Toby a la cola' })).toHaveAttribute('href', '/llegada/paciente/p1')
   })
 })
