@@ -1,7 +1,9 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useRef, useState } from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { emulateModalDialog } from '@/test/modal-dialog'
 
 import {
   Button,
@@ -254,6 +256,54 @@ describe('Dialog', () => {
   })
 })
 
+describe('Dialog returnFocusRef', () => {
+  let modal: ReturnType<typeof emulateModalDialog>
+  beforeEach(() => {
+    modal = emulateModalDialog()
+  })
+  afterEach(() => modal.restore())
+
+  function Opener({ withReturnFocus = true }: { withReturnFocus?: boolean }) {
+    const [open, setOpen] = useState(false)
+    const openerRef = useRef<HTMLButtonElement>(null)
+    return (
+      <>
+        <Button ref={openerRef} onClick={() => setOpen(true)}>
+          Abrir
+        </Button>
+        <Dialog
+          open={open}
+          onClose={() => setOpen(false)}
+          title="Opciones"
+          dismissible
+          returnFocusRef={withReturnFocus ? openerRef : undefined}
+        />
+      </>
+    )
+  }
+
+  it('focuses the opener only after the dialog element is closed', async () => {
+    const user = userEvent.setup()
+    render(<Opener />)
+    const opener = screen.getByRole('button', { name: 'Abrir' })
+    await user.click(opener)
+    expect(screen.getByRole('button', { name: 'Cerrar' })).toHaveFocus()
+    modal.trackFocus(opener, 'opener')
+
+    await user.click(screen.getByRole('button', { name: 'Cerrar' }))
+    expect(modal.log).toEqual(['showModal', 'close', 'focus opener'])
+    expect(opener).toHaveFocus()
+  })
+
+  it('leaves focus to the browser without it', async () => {
+    const user = userEvent.setup()
+    render(<Opener withReturnFocus={false} />)
+    await user.click(screen.getByRole('button', { name: 'Abrir' }))
+    await user.click(screen.getByRole('button', { name: 'Cerrar' }))
+    expect(modal.log).toEqual(['showModal', 'close'])
+  })
+})
+
 describe('Table', () => {
   it('names its scroll region with the caption, even when the caption is hidden', () => {
     render(
@@ -279,16 +329,6 @@ const SORT_FIELDS: SortField<DemoKey>[] = [
     directionLabels: { asc: 'más antiguo primero', desc: 'más reciente primero' },
   },
 ]
-
-function emulateModalDialog() {
-  // jsdom has no <dialog> modal API: emulate opening and closing (the browser does the rest).
-  HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
-    this.setAttribute('open', '')
-  }
-  HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
-    this.removeAttribute('open')
-  }
-}
 
 describe('SortableHeader', () => {
   function SortableTable({ initial, onChange }: { initial: SortValue<DemoKey>; onChange?: (next: SortValue<DemoKey>) => void }) {
@@ -362,6 +402,12 @@ describe('SortableHeader', () => {
 })
 
 describe('SortSheet', () => {
+  let modal: ReturnType<typeof emulateModalDialog>
+  beforeEach(() => {
+    modal = emulateModalDialog()
+  })
+  afterEach(() => modal.restore())
+
   function ControlledSheet({ onChange }: { onChange?: (next: SortValue<DemoKey>) => void }) {
     const [sort, setSort] = useState<SortValue<DemoKey>>({ key: 'name', direction: 'asc' })
     return (
@@ -377,7 +423,6 @@ describe('SortSheet', () => {
   }
 
   it('shows the current sort on the chip and lists one option per field and direction', async () => {
-    emulateModalDialog()
     const user = userEvent.setup()
     render(<ControlledSheet />)
     const chip = screen.getByRole('button', { name: 'Orden: Nombre (A–Z)' })
@@ -399,21 +444,25 @@ describe('SortSheet', () => {
   })
 
   it('applies the chosen option, closes and returns focus to the chip', async () => {
-    emulateModalDialog()
     const user = userEvent.setup()
     const onChange = vi.fn()
     render(<ControlledSheet onChange={onChange} />)
-    await user.click(screen.getByRole('button', { name: 'Orden: Nombre (A–Z)' }))
+    const chip = screen.getByRole('button', { name: 'Orden: Nombre (A–Z)' })
+    await user.click(chip)
+    expect(chip).not.toHaveFocus()
+    modal.trackFocus(chip, 'chip')
     await user.click(screen.getByRole('radio', { name: 'Creación (más reciente primero)' }))
 
     expect(onChange).toHaveBeenCalledWith({ key: 'createdAt', direction: 'desc' })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    const chip = screen.getByRole('button', { name: 'Orden: Creación (más reciente primero)' })
+    // Focus moves only once the dialog is closed (before that the chip is inert).
+    expect(modal.log.slice(-2)).toEqual(['close', 'focus chip'])
+    expect(modal.log).not.toContain('focus blocked')
+    expect(chip).toHaveAccessibleName('Orden: Creación (más reciente primero)')
     expect(chip).toHaveFocus()
   })
 
   it('closes when the current option is tapped again, without a change', async () => {
-    emulateModalDialog()
     const user = userEvent.setup()
     const onChange = vi.fn()
     render(<ControlledSheet onChange={onChange} />)
@@ -424,7 +473,6 @@ describe('SortSheet', () => {
   })
 
   it('applies options while moving with arrow keys, and closes only on Enter', async () => {
-    emulateModalDialog()
     const user = userEvent.setup()
     const onChange = vi.fn()
     render(<ControlledSheet onChange={onChange} />)
@@ -440,14 +488,15 @@ describe('SortSheet', () => {
   })
 
   it('closes on Escape and returns focus to the chip', async () => {
-    emulateModalDialog()
     const user = userEvent.setup()
     render(<ControlledSheet />)
     const chip = screen.getByRole('button', { name: 'Orden: Nombre (A–Z)' })
     await user.click(chip)
+    modal.trackFocus(chip, 'chip')
     // The browser turns Escape on a modal <dialog> into a `cancel` event.
     fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(modal.log.slice(-2)).toEqual(['close', 'focus chip'])
     expect(chip).toHaveFocus()
   })
 })

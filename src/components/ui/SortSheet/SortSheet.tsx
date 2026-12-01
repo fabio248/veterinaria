@@ -46,10 +46,8 @@ export function SortSheet<K extends string>({ fields, value, onChange, phoneOnly
   const current = fields.find((field) => field.key === value.key) ?? fields[0]
   const currentLabel = current ? sortOptionLabel(current, current.key === value.key ? value.direction : 'asc') : ''
 
-  const close = () => {
-    setOpen(false)
-    chipRef.current?.focus()
-  }
+  // The Dialog returns focus to the chip (returnFocusRef) once it has really closed.
+  const close = () => setOpen(false)
 
   const onOptionKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (ARROW_KEYS.has(event.key)) arrowKeyRef.current = true
@@ -79,7 +77,15 @@ export function SortSheet<K extends string>({ fields, value, onChange, phoneOnly
         <span className={styles['sort-chip__prefix']}>{uiCopy.sort.chip}</span> {currentLabel}
       </button>
 
-      <Dialog open={open} onClose={close} title={uiCopy.sort.sheetTitle} placement="sheet" dismissible initialFocusRef={checkedRef}>
+      <Dialog
+        open={open}
+        onClose={close}
+        title={uiCopy.sort.sheetTitle}
+        placement="sheet"
+        dismissible
+        initialFocusRef={checkedRef}
+        returnFocusRef={chipRef}
+      >
         <ChoiceGroup legend={uiCopy.sort.sheetTitle} legendHidden layout="column">
           {fields.flatMap((field) =>
             directionsFor(field).map((direction) => {
