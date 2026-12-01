@@ -76,6 +76,23 @@ const PATHS = {
       <circle cx="19" cy="12" r="1.75" fill="currentColor" stroke="none" />
     </>
   ),
+  /** Arrow entering a door frame: registering an arrival. */
+  arrival: <path d="M4 12h12m-5-5 5 5-5 5M20 5v14" />,
+  /** Bulleted list: the waiting queue. */
+  queue: <path d="M8 6h12M8 12h12M8 18h12M4 6h.5M4 12h.5M4 18h.5" />,
+  user: (
+    <>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 20c0-4 4-6 8-6s8 2 8 6" />
+    </>
+  ),
+  /** Panel with a side column: collapse or expand the sidebar. */
+  sidebar: (
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="3" />
+      <path d="M9 4v16" />
+    </>
+  ),
 } as const
 
 export type IconName = keyof typeof PATHS

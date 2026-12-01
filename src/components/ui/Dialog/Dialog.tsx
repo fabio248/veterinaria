@@ -19,6 +19,11 @@ type DialogProps = {
   actions?: ReactNode
   /** `sm` 420px (confirmations, default) · `md` 560px (forms, summaries). */
   size?: 'sm' | 'md'
+  /**
+   * `center` (default): a card in the middle of the screen. `sheet`: docked to the bottom edge on
+   * phones (menus, pickers, «Más»), centered like `center` from the tablet breakpoint.
+   */
+  placement?: 'center' | 'sheet'
   /** Close on backdrop click and show a close button. Off for confirmations that need an explicit choice. */
   dismissible?: boolean
   /**
@@ -42,6 +47,7 @@ export function Dialog({
   children,
   actions,
   size = 'sm',
+  placement = 'center',
   dismissible = false,
   initialFocusRef,
   className,
@@ -65,7 +71,7 @@ export function Dialog({
       ref={ref}
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
-      className={cx(styles.dialog, styles[`dialog--${size}`], className)}
+      className={cx(styles.dialog, styles[`dialog--${size}`], styles[`dialog--${placement}`], className)}
       onCancel={(event) => {
         event.preventDefault()
         onClose()

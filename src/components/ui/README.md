@@ -39,6 +39,7 @@ demo) rather than styling a one-off.
 | Empty, not found, no access, failed | `EmptyState` | |
 | Loading | `LoadingState`, `Skeleton` | |
 | Confirmation or small form in a modal | `Dialog` | Replaces `window.confirm` |
+| Bottom sheet on phones (menus, pickers, «Más») | `Dialog placement="sheet"` | Docked to the bottom edge on phones, centered from tablet |
 
 ## Normalized decisions
 
