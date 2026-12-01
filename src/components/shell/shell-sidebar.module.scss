@@ -1,0 +1,219 @@
+@use '../../styles/variables' as *;
+@use '../../styles/mixins' as *;
+
+// Base styles are the icon rail (tablets, and desktop when collapsed). `expanded` restores the
+// labels from the desktop breakpoint up. The width itself is the shell's grid column
+// (--shell-sidebar-width in app-shell.module.scss).
+@mixin expanded {
+  @include from($bp-desktop) {
+    :global([data-sidebar='expanded']) & {
+      @content;
+    }
+  }
+}
+
+.shell-sidebar {
+  display: none;
+
+  @include from($bp-tablet) {
+    position: sticky;
+    top: 0;
+    grid-row: 1;
+    grid-column: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    height: 100dvh;
+    // 11px on the right: with the 1px border the rail's 72px leave exactly 48px for each target.
+    padding: max(16px, env(safe-area-inset-top)) 11px max(16px, env(safe-area-inset-bottom))
+      max(12px, env(safe-area-inset-left));
+    overflow: hidden auto;
+    background: var(--surface-card);
+    border-right: 1px solid var(--border-subtle);
+  }
+}
+
+.shell-sidebar__top {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+
+  @include expanded {
+    flex-direction: row;
+    gap: 8px;
+  }
+}
+
+.shell-sidebar__brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: $touch-target;
+  min-height: $touch-target;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--content-primary);
+  border-radius: $radius-sm;
+
+  @include expanded {
+    flex: 1;
+    justify-content: flex-start;
+    min-width: 0;
+    padding-left: 10px;
+  }
+}
+
+.shell-sidebar__mark {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+  color: var(--content-brand);
+}
+
+// Rail: hidden visually but still the link's accessible name.
+.shell-sidebar__label {
+  @include visually-hidden;
+
+  @include expanded {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: hidden;
+    clip-path: none;
+    text-overflow: ellipsis;
+  }
+}
+
+// Tablets always show the rail: the toggle only exists where the choice does. Two classes so it
+// wins over IconButton's own display.
+.shell-sidebar__top .shell-sidebar__toggle {
+  display: none;
+
+  @include from($bp-desktop) {
+    display: inline-grid;
+  }
+}
+
+.shell-sidebar__nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.shell-sidebar__list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  list-style: none;
+}
+
+// Rail: a divider stands in for the hidden «Administración» heading.
+.shell-sidebar__group-label {
+  height: 0;
+  margin: 12px 8px;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--content-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  border-top: 1px solid var(--border-subtle);
+
+  @include expanded {
+    height: auto;
+    margin: 16px 12px 4px;
+    border-top: 0;
+  }
+}
+
+.shell-sidebar__link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: $touch-target;
+  padding: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--content-secondary);
+  border-radius: $radius;
+
+  @include expanded {
+    justify-content: flex-start;
+    padding: 0 12px;
+  }
+
+  // Active: tint + link color, plus heavier weight and an indicator bar (not color alone).
+  &[aria-current='page'] {
+    font-weight: 700;
+    color: var(--content-link);
+    background: var(--surface-brand-subtle);
+
+    &::before {
+      position: absolute;
+      top: 12px;
+      bottom: 12px;
+      left: 0;
+      width: 3px;
+      content: '';
+      background: currentColor;
+      border-radius: $radius-pill;
+    }
+  }
+}
+
+.shell-sidebar__icon {
+  font-size: 16px; // icon is 1.25em → 20px
+}
+
+.shell-sidebar__account {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding-top: 16px;
+  margin-top: auto;
+  border-top: 1px solid var(--border-subtle);
+
+  @include expanded {
+    flex-direction: row;
+  }
+}
+
+.shell-sidebar__account-text {
+  display: none;
+  flex-direction: column;
+  min-width: 0;
+
+  @include expanded {
+    display: flex;
+  }
+}
+
+.shell-sidebar__account-name {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shell-sidebar__account-role {
+  overflow: hidden;
+  font-size: 13px;
+  color: var(--content-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (hover: hover) {
+  .shell-sidebar__link:not([aria-current='page']):hover {
+    color: var(--content-primary);
+    background: var(--surface-subtle);
+  }
+}

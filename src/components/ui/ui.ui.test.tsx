@@ -217,6 +217,23 @@ describe('Dialog', () => {
     render(<Confirm />)
     expect(screen.getByRole('button', { name: 'Cancelar' })).toHaveFocus()
   })
+
+  it('docks to the bottom edge with placement="sheet" and closes from its close button', async () => {
+    const user = userEvent.setup()
+    HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+      this.setAttribute('open', '')
+    }
+    const onClose = vi.fn()
+    render(
+      <Dialog open onClose={onClose} title="Ordenar por" placement="sheet" dismissible>
+        <Button variant="ghost">Nombre, A–Z</Button>
+      </Dialog>,
+    )
+    const sheet = screen.getByRole('dialog', { name: 'Ordenar por' })
+    expect(sheet).toHaveClass('dialog--sheet')
+    await user.click(screen.getByRole('button', { name: 'Cerrar' }))
+    expect(onClose).toHaveBeenCalledOnce()
+  })
 })
 
 describe('Table', () => {

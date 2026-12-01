@@ -259,7 +259,8 @@
     max(16px, env(safe-area-inset-left));
   overflow-y: auto;
   overscroll-behavior: contain;
-  background: var(--surface-card);
+  // Phone/tablet: a bottom sheet (floating UI). Desktop resets it to an in-page card below.
+  background: var(--surface-raised);
   border-radius: $radius-lg $radius-lg 0 0;
   box-shadow: var(--shadow-raised);
 
@@ -272,13 +273,13 @@
 
   @include from($bp-desktop) {
     position: sticky;
-    top: calc(#{$shell-header-height} + 16px);
+    top: calc(var(--shell-sticky-top) + 16px);
     right: auto;
     bottom: auto;
     left: auto;
     z-index: auto;
     width: auto;
-    max-height: calc(100dvh - #{$shell-header-height} - 32px);
+    max-height: calc(100dvh - var(--shell-sticky-top) - 32px);
     transform: none;
     background: var(--surface-card);
     border: 1px solid var(--border-default);

@@ -92,7 +92,7 @@ export function ComponentCatalog() {
   const [theme, setTheme] = useState<'light' | 'system' | 'dark'>('system')
   const [pressed, setPressed] = useState(true)
   const [selectedRow, setSelectedRow] = useState(1)
-  const [dialog, setDialog] = useState<'confirm' | 'form' | null>(null)
+  const [dialog, setDialog] = useState<'confirm' | 'form' | 'sheet' | null>(null)
   const [status, setStatus] = useState<LiveAlertMessage | null>({ tone: 'success', message: 'Borrador guardado.' })
 
   return (
@@ -612,6 +612,9 @@ export function ComponentCatalog() {
           <Button variant="secondary" onClick={() => setDialog('form')}>
             Publicar formulario
           </Button>
+          <Button variant="ghost" onClick={() => setDialog('sheet')}>
+            Abrir hoja inferior
+          </Button>
         </div>
         <Dialog
           open={dialog === 'confirm'}
@@ -646,6 +649,21 @@ export function ComponentCatalog() {
           <Field label="Nota de la versión" optional>
             <Textarea rows={3} />
           </Field>
+        </Dialog>
+        <Dialog
+          open={dialog === 'sheet'}
+          onClose={() => setDialog(null)}
+          dismissible
+          placement="sheet"
+          title="Ordenar por"
+          description='placement="sheet": hoja inferior en teléfonos (menús, selectores, «Más»); centrado desde tableta.'
+        >
+          <Button variant="ghost" fullWidth onClick={() => setDialog(null)}>
+            Nombre, A–Z
+          </Button>
+          <Button variant="ghost" fullWidth onClick={() => setDialog(null)}>
+            Nombre, Z–A
+          </Button>
         </Dialog>
       </Section>
     </div>

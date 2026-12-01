@@ -1,0 +1,82 @@
+@use '../../styles/variables' as *;
+@use '../../styles/mixins' as *;
+
+// 48px target around a 40px avatar.
+.shell-account__button {
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: $touch-target;
+  height: $touch-target;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: $radius-pill;
+}
+
+.shell-account__avatar {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--content-primary);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-default);
+  border-radius: $radius-pill;
+}
+
+@media (hover: hover) {
+  .shell-account__button:hover .shell-account__avatar {
+    background: var(--surface-brand-subtle);
+  }
+}
+
+// Popover: overrides the UA's centered `inset: 0; margin: auto`.
+.shell-account__panel {
+  position: fixed;
+  inset: auto;
+  top: calc(#{$shell-header-height} + env(safe-area-inset-top) + 4px);
+  right: max(8px, env(safe-area-inset-right));
+  width: min(320px, calc(100vw - 16px));
+  margin: 0;
+  padding: 16px;
+  color: var(--content-primary);
+  background: var(--surface-raised);
+  border: 1px solid var(--border-subtle);
+  border-radius: $radius-lg;
+  box-shadow: var(--shadow-raised);
+
+  // Next to the sidebar's avatar, at the bottom of the screen.
+  @include from($bp-tablet) {
+    top: auto;
+    right: auto;
+    bottom: 16px;
+    left: calc(var(--shell-sidebar-width) + 8px);
+  }
+}
+
+.shell-account__label {
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--content-secondary);
+}
+
+.shell-account__user {
+  font-weight: 700;
+}
+
+.shell-account__role {
+  font-weight: 400;
+  color: var(--content-secondary);
+}
+
+.shell-account__section {
+  padding-top: 12px;
+  margin-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+}
