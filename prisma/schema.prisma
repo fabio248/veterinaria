@@ -444,6 +444,9 @@ model MedicalRecord {
 //     a single logical deactivation (deletedAt NULL -> server time); it can't
 //     be reopened, edited or reactivated. A deactivated draft can't be closed.
 //   - Trigger: rows are never hard-deleted.
+//   - Trigger (consultations_identity_immutable migration): veterinarianId,
+//     patientId, createdById and createdAt never change on any update, in any
+//     status (DRAFT included).
 
 enum ConsultationStatus {
   DRAFT

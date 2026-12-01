@@ -16,8 +16,8 @@ import { REDACTED } from "@/lib/audit/diff";
 import { AuditedRecordDeactivatedError, AuditedRecordNotFoundError, StaleVersionError } from "@/lib/audit/errors";
 import type { AuditContext, AuditedCreateData, AuditTx } from "@/lib/audit/types";
 import type { SessionUser } from "@/lib/auth/types";
-import { normalizeText } from "@/lib/text/normalize";
-import { assertClinicalTestDatabase, CLINICAL_TEST_DATABASE } from "@/test/clinical-db-env";
+import { assertClinicalTestDatabase } from "@/test/clinical-db-env";
+import { assertConnectedToClinicalTestDatabase, seedClinicalBase } from "@/test/clinical-fixtures";
 
 assertClinicalTestDatabase(process.env.DATABASE_URL);
 
@@ -36,11 +36,7 @@ const { auditedCreate, auditedDeactivate, auditedReactivate, auditedUpdate, runA
 afterAll(() => prisma.$disconnect());
 
 // Last layer: ask the server itself (read-only) before any test writes.
-const [server] = await prisma.$queryRaw<{ db: string }[]>`SELECT current_database() AS db`;
-if (server?.db !== CLINICAL_TEST_DATABASE) {
-  await prisma.$disconnect();
-  throw new Error(`Connected to database "${server?.db}", expected "${CLINICAL_TEST_DATABASE}". Aborting.`);
-}
+await assertConnectedToClinicalTestDatabase(prisma);
 
 class Rollback extends Error {}
 
@@ -48,41 +44,15 @@ type Fixtures = { actor: SessionUser; ctx: AuditContext; patientId: string };
 
 /** Synthetic role, veterinarian, owner (Person) and patient, inside the transaction. */
 async function seed(tx: AuditTx): Promise<Fixtures> {
-  const tag = randomUUID();
-  const role = await tx.role.create({ data: { key: `test-${tag}`, name: "Rol de prueba" } });
-  const user = await tx.user.create({
-    data: { name: "Dra. Prueba", email: `vet-${tag}@test.invalid`, roleId: role.id },
-  });
-  const owner = await tx.person.create({
-    data: {
-      firstNames: "Propietario",
-      lastNames: "De Prueba",
-      nameNorm: normalizeText("Propietario De Prueba"),
-      email: `owner-${tag}@test.invalid`,
-      phone: "00000000",
-      createdById: user.id,
-    },
-  });
-  const patient = await tx.patient.create({
-    data: {
-      // Synthetic, canonical (uppercase) and unique per fixture; never an auto `YYYY-n` number.
-      fileNumber: `T-${tag.slice(0, 8).toUpperCase()}`,
-      name: "Paciente de prueba",
-      nameNorm: normalizeText("Paciente de prueba"),
-      species: PatientSpecies.DOG,
-      ownerId: owner.id,
-      createdById: user.id,
-    },
-  });
+  const { role, users, patient } = await seedClinicalBase(tx, { vet: "Dra. Prueba" });
+  const { id: patientId } = await patient("Paciente de prueba");
   const actor: SessionUser = {
-    id: user.id,
-    name: user.name,
-    email: user.email,
+    ...users.vet,
     active: true,
     role: { key: role.key, name: role.name },
     permissions: [],
   };
-  return { actor, ctx: { actor }, patientId: patient.id };
+  return { actor, ctx: { actor }, patientId };
 }
 
 /** Runs `fn` with fresh fixtures in a transaction that always rolls back. */
@@ -539,30 +509,9 @@ describe("Consultation: identity is immutable (database)", () => {
 
   /** A second user and patient, to point the identity columns somewhere valid. */
   async function others(tx: AuditTx) {
-    const tag = randomUUID();
-    const role = await tx.role.create({ data: { key: `test-${tag}`, name: "Rol de prueba" } });
-    const user = await tx.user.create({ data: { name: "Dr. Otro", email: `other-${tag}@test.invalid`, roleId: role.id } });
-    const owner = await tx.person.create({
-      data: {
-        firstNames: "Otro",
-        lastNames: "Propietario",
-        nameNorm: normalizeText("Otro Propietario"),
-        email: `owner-${tag}@test.invalid`,
-        phone: "00000000",
-        createdById: user.id,
-      },
-    });
-    const patient = await tx.patient.create({
-      data: {
-        fileNumber: `T-${tag.slice(0, 8).toUpperCase()}`,
-        name: "Otro paciente",
-        nameNorm: normalizeText("Otro paciente"),
-        species: PatientSpecies.CAT,
-        ownerId: owner.id,
-        createdById: user.id,
-      },
-    });
-    return { userId: user.id, patientId: patient.id };
+    const { users, patient } = await seedClinicalBase(tx, { other: "Dr. Otro" });
+    const { id: patientId } = await patient("Otro paciente", { species: PatientSpecies.CAT });
+    return { userId: users.other.id, patientId };
   }
 
   it("rejects changing the responsible veterinarian of a DRAFT", async () => {

@@ -15,8 +15,8 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import { ConsultationStatus, PatientSpecies } from "@/generated/prisma/enums";
 import { REDACTED } from "@/lib/audit/diff";
 import type { PermissionKey, SessionUser } from "@/lib/auth/types";
-import { normalizeText } from "@/lib/text/normalize";
-import { assertClinicalTestDatabase, CLINICAL_TEST_DATABASE } from "@/test/clinical-db-env";
+import { assertClinicalTestDatabase } from "@/test/clinical-db-env";
+import { assertConnectedToClinicalTestDatabase, seedClinicalBase, sessionUser } from "@/test/clinical-fixtures";
 import { CONCURRENT_ROLLBACK_MESSAGE, OUTSIDE_ROLLBACK_MESSAGE, type TransactionOf } from "@/test/prisma-test-transaction";
 
 assertClinicalTestDatabase(process.env.DATABASE_URL);
@@ -51,11 +51,7 @@ type Tx = TransactionOf<typeof prisma>;
 
 afterAll(() => prisma.$disconnect());
 
-const [server] = await prisma.$queryRaw<{ db: string }[]>`SELECT current_database() AS db`;
-if (server?.db !== CLINICAL_TEST_DATABASE) {
-  await prisma.$disconnect();
-  throw new Error(`Connected to database "${server?.db}", expected "${CLINICAL_TEST_DATABASE}". Aborting.`);
-}
+await assertConnectedToClinicalTestDatabase(prisma);
 
 /** Marks this run's rows so the final checks can prove nothing persisted. */
 const RUN_TAG = `itest-w-${randomUUID()}`;
@@ -69,46 +65,16 @@ type Fixtures = {
   deactivatedPatient: string;
 };
 
-function sessionUser(id: string, name: string, permissions: PermissionKey[]): SessionUser {
-  return { id, name, email: `${id}@test.invalid`, active: true, role: { key: "test", name: "Prueba" }, permissions };
-}
-
 async function seed(tx: Tx): Promise<Fixtures> {
-  const tag = randomUUID();
-  const role = await tx.role.create({ data: { key: `test-${tag}`, name: "Rol de prueba" } });
-  const user = (label: string) =>
-    tx.user.create({ data: { name: `${RUN_TAG} ${label}`, email: `${label}-${tag}@test.invalid`, roleId: role.id } });
-  const [vet, other] = [await user("vet"), await user("editor")];
-  const owner = await tx.person.create({
-    data: {
-      firstNames: "Propietario",
-      lastNames: "De Prueba",
-      nameNorm: normalizeText("Propietario De Prueba"),
-      email: `owner-${tag}@test.invalid`,
-      phone: "00000000",
-      createdById: vet.id,
-    },
-  });
-  // fileNumber: synthetic, canonical (uppercase) and unique per patient of this fixture.
-  let fileSeq = 0;
-  const patient = (deletedAt: Date | null) =>
-    tx.patient.create({
-      data: {
-        fileNumber: `T-${tag.slice(0, 8).toUpperCase()}-${++fileSeq}`,
-        name: "Paciente",
-        nameNorm: normalizeText("Paciente"),
-        species: PatientSpecies.CAT,
-        ownerId: owner.id,
-        createdById: vet.id,
-        deletedAt,
-      },
-      select: { id: true },
-    });
-  const [active, deactivated] = [await patient(null), await patient(new Date())];
+  const { users, patient } = await seedClinicalBase(tx, { vet: `${RUN_TAG} vet`, editor: `${RUN_TAG} editor` });
+  const [active, deactivated] = [
+    await patient("Paciente", { species: PatientSpecies.CAT }),
+    await patient("Paciente", { species: PatientSpecies.CAT, deletedAt: new Date() }),
+  ];
   const permissions: PermissionKey[] = ["consultations:read", "consultations:write"];
   return {
-    writer: sessionUser(vet.id, vet.name, permissions),
-    editor: sessionUser(other.id, other.name, permissions),
+    writer: sessionUser(users.vet.id, users.vet.name, permissions),
+    editor: sessionUser(users.editor.id, users.editor.name, permissions),
     activePatient: active.id,
     deactivatedPatient: deactivated.id,
   };
@@ -148,7 +114,7 @@ describe("isolation canary", () => {
   });
 
   it("a service write outside withRollback is refused, not committed", async () => {
-    const actor = sessionUser(randomUUID(), "Nadie", ["consultations:write"]);
+    const actor = sessionUser(randomUUID(), "Nadie", ["consultations:read", "consultations:write"]);
     await expect(createConsultationDraft(actor, { patientId: randomUUID() })).rejects.toThrow(OUTSIDE_ROLLBACK_MESSAGE);
   });
 });
