@@ -28,7 +28,9 @@ prisma migrate deploy && prisma db seed && next build
 
 ## Databases
 
-- Each preview gets its own Neon branch, `preview/<git-branch>`, created on its first deployment and reused by later ones. It is deleted when its Vercel deployments are (Vercel keeps them 6 months by default).
+- Each preview gets its own Neon branch, `preview/<git-branch>`, created on its first deployment and reused by later ones.
+- **The Free plan allows 10 Neon branches per project**, counting `main`, `dev` and `preview/develop`, so about 7 previews can exist at a time. When the limit is hit, new previews fail with "Resource provisioning failed".
+- **Cleanup is automatic:** `.github/workflows/neon-preview-cleanup.yml` deletes `preview/<branch>` when its PR is closed (merged or not). It never touches `develop`'s database. Neon also deletes a preview branch when the last Vercel deployment for that Git branch is deleted, so `vercel remove <deployment-url>` is the manual fallback.
 - Preview branches are copied from the Neon project's **default** branch, which is `dev`, a branch without real data. Production is pinned to the `main` Neon branch in Neon → Integrations → Vercel settings, so changing the default never moves production.
 - **Never make `main` the default again**: every new preview would start with a copy of real clinical data.
 - To open Neon: `vercel integration open neon neon-beige-button`.
@@ -69,7 +71,16 @@ The seed never creates users in production, and sign-up is disabled, so create t
 
 Already done for production (December 2026).
 
+### Cleanup workflow setup (once)
+
+1. Neon → **Settings**: copy the project ID. Then run `gh variable set NEON_PROJECT_ID` and paste it.
+2. Neon → profile menu → **Settings → API keys** → create a key. Then run `gh secret set NEON_API_KEY` and paste it. The key is shown only once. If it's lost, revoke it and create a new one.
+
+Without these the workflow fails with an error that names what is missing.
+
 ## Troubleshooting
+
+- **Preview fails with "Resource provisioning failed":** the Neon branch limit is reached. Check Neon → Branches for `preview/...` branches whose PR is closed (the cleanup workflow may have failed: see the PR's Actions tab), and delete them.
 
 - **Preview login fails with an origin error:** check that `BETTER_AUTH_URL` is not set for Preview.
 - **No dev users on a preview:** the build ran before the `SEED_*` variables existed, or the branch has no `vercel.json`. Redeploy, or merge `develop` into the branch.
