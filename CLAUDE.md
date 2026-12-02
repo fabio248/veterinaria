@@ -12,6 +12,12 @@ No `useEffect` in components: derive during render, use event handlers, `key`, r
 
 @.claude/rules/react-effects.md
 
+## Data fetching
+
+Client reads go through `useQuery` with the module's key factory and `queryOptions`; every client write goes through `useMutation` and invalidates the keys it touches. Server components prefetch with `prefetchFromServer` + `HydrateClient` instead of passing `initialData`. Pending states show skeletons, not spinners.
+
+@.claude/rules/data-fetching.md
+
 ## User guide (/ayuda)
 
 Every change a staff member would notice (a renamed or new control, a changed rule, a new feature) updates the in-app guide in the same PR. See `.claude/rules/help-guide.md`; the `update-help` skill has the steps.

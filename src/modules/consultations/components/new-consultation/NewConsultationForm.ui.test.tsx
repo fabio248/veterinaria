@@ -2,7 +2,9 @@
  * The creation flow: the real form, hook and payload model; the server action
  * and the router are mocked.
  */
-import { act, render, screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
+// Every render gets a fresh QueryClient: the forms and record actions write through useMutation.
+import { renderWithQueryClient as render } from "@/test/query-client";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ConsultationActionResult, ConsultationWriteReceipt } from "../../actions/action-result";
@@ -275,8 +277,10 @@ describe("double submission", () => {
       formElement.requestSubmit();
       formElement.requestSubmit();
     });
-    expect(action.create).toHaveBeenCalledTimes(1);
+    // The guard is synchronous; the request starts a microtask later (useMutation). One request, still.
+    await vi.waitFor(() => expect(action.create).toHaveBeenCalledTimes(1));
     await act(async () => pending.resolve(created()));
+    expect(action.create).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -15,28 +15,37 @@ import {
   Button,
   Card,
   CardHeader,
+  CardSkeleton,
   Choice,
   ChoiceGroup,
   DescriptionList,
   Dialog,
   Field,
+  FormSkeleton,
   IconButton,
   initials,
   IconButtonLink,
   Input,
+  ListSkeleton,
   LiveAlert,
+  LoadingState,
   PageHeader,
+  PageHeaderSkeleton,
   PageSection,
   PasswordInput,
   SearchInput,
   SegmentedControl,
   Select,
+  Skeleton,
+  SkeletonRegion,
   SortableHeader,
   SortSheet,
   StatGroup,
   Stepper,
   Table,
+  TableSkeleton,
   Textarea,
+  ToolbarSkeleton,
   type SortField,
   type SortValue,
 } from '.'
@@ -797,5 +806,52 @@ describe('PageHeader eyebrow', () => {
     expect(heading).toHaveTextContent(/^Canela$/)
     const eyebrow = screen.getByText('Expediente 2026-3')
     expect(eyebrow.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+})
+
+describe('Skeletons', () => {
+  it('announce the loading state once and hide every shape from screen readers', () => {
+    const { container } = render(
+      <SkeletonRegion label="Cargando usuarios…">
+        <PageHeaderSkeleton actions={1} />
+        <ToolbarSkeleton filters={3} />
+        <TableSkeleton columns={4} rows={3} />
+        <ListSkeleton rows={2} />
+        <CardSkeleton />
+        <FormSkeleton />
+      </SkeletonRegion>,
+    )
+    expect(screen.getAllByRole('status')).toHaveLength(1)
+    expect(screen.getByRole('status')).toHaveTextContent('Cargando usuarios…')
+    const region = container.querySelector('[aria-busy="true"]')
+    expect(region).not.toBeNull()
+    for (const child of region!.children) {
+      if (child.getAttribute('role') !== 'status') expect(child).toHaveAttribute('aria-hidden', 'true')
+    }
+    // No text but the status: nothing for a screen reader to read twice.
+    expect(container.textContent).toBe('Cargando usuarios…')
+  })
+
+  it('defaults the announcement to «Cargando…»', () => {
+    render(
+      <SkeletonRegion>
+        <Skeleton />
+      </SkeletonRegion>,
+    )
+    expect(screen.getByRole('status')).toHaveTextContent('Cargando…')
+  })
+
+  it('draws as many rows and columns as asked', () => {
+    const { container } = render(<TableSkeleton columns={5} rows={4} />)
+    const rows = container.querySelectorAll('[style*="--columns"]')
+    // Header + 4 rows, each with 5 cells.
+    expect(rows).toHaveLength(5)
+    expect(rows[1].children).toHaveLength(5)
+  })
+
+  it('keeps LoadingState visible and announced', () => {
+    render(<LoadingState label="Cargando historial…" rows={2} />)
+    expect(screen.getByRole('status')).toHaveTextContent('Cargando historial…')
+    expect(screen.getByRole('status')).toBeVisible()
   })
 })

@@ -1,6 +1,6 @@
 'use client'
 
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useFormik, type FormikErrors } from 'formik'
 import { useRouter } from 'next/navigation'
 import { useId, useRef, useState } from 'react'
@@ -35,15 +35,16 @@ import { api, ApiRequestError } from '@/lib/http/api-client'
 import { API_ROUTES, ROUTES } from '@/lib/routes'
 import { clinicToday } from '@/lib/time/clinic-date'
 import { BIRTH_KIND } from '@/modules/arrival/constants'
+import { arrivalKeys, arrivalQueries } from '@/modules/arrival/query/arrival.query'
 import type {
-  OwnerLookupResult,
   DuplicatePatientCandidate,
   DuplicatePersonCandidate,
   RegisterNewRequest,
 } from '@/modules/arrival/schema/arrival.schema'
 import { AGE_LIMITS, AGE_UNIT, type AgeUnit } from '@/modules/patients/age'
 import { canonicalFileNumber, FILE_NUMBER_MAX_LENGTH, isValidFileNumber } from '@/modules/patients/file-number'
-import type { FileNumberAvailability } from '@/modules/patients/service/patient.service'
+import { patientKeys, patientQueries } from '@/modules/patients/query/patient.query'
+import { queueKeys } from '@/modules/queue/query/queue.query'
 import { canonicalDui, formatDuiInput } from '@/modules/people/dui'
 import { canonicalPhone, formatPhoneInput } from '@/modules/people/phone'
 import type { ArrivalResult } from '@/modules/queue/schema/queue.schema'
@@ -194,16 +195,17 @@ export function NewPatientForm({ initialOwner }: { initialOwner: LinkedOwner | n
    */
   const submitArmed = useElapsedFlag(step === LAST_STEP, SUBMIT_ARM_MS)
 
-  const suggestion = useQuery({
-    queryKey: ['next-file-number'],
-    queryFn: ({ signal }) => api.get<{ suggested: string }>(API_ROUTES.nextFileNumber, { signal }),
-    staleTime: 0,
-  })
+  const queryClient = useQueryClient()
+  const suggestion = useQuery(patientQueries.nextFileNumber())
 
   const mutation = useMutation({
     mutationFn: (body: RegisterNewRequest) => api.post<ArrivalResult>(API_ROUTES.arrivalsNewPatient, body),
     onSuccess: (result) => {
       requestKey.clear()
+      // A new patient, a new owner (maybe) and a new turn: numbers, searches and the queue changed.
+      void queryClient.invalidateQueries({ queryKey: patientKeys.all })
+      void queryClient.invalidateQueries({ queryKey: arrivalKeys.all })
+      void queryClient.invalidateQueries({ queryKey: queueKeys.all })
       router.replace(ROUTES.arrivalTicket(result.entry.id))
     },
     onError: (error) => {
@@ -286,15 +288,8 @@ export function NewPatientForm({ initialOwner }: { initialOwner: LinkedOwner | n
   const lookupPhone = useDebouncedValue(linkedOwner ? '' : (canonicalPhone(values.ownerPhone) ?? ''), AVAILABILITY_DEBOUNCE_MS)
   const lookupDui = useDebouncedValue(linkedOwner ? '' : (canonicalDui(values.ownerDui) ?? ''), AVAILABILITY_DEBOUNCE_MS)
   const ownerLookup = useQuery({
-    queryKey: ['owner-lookup', lookupPhone, lookupDui],
-    queryFn: ({ signal }) =>
-      api.post<OwnerLookupResult>(
-        API_ROUTES.arrivalsOwnerLookup,
-        { phone: lookupPhone || undefined, dui: lookupDui || undefined },
-        { signal },
-      ),
+    ...arrivalQueries.ownerLookup({ phone: lookupPhone, dui: lookupDui }),
     enabled: !linkedOwner && Boolean(lookupPhone || lookupDui),
-    staleTime: 30_000,
   })
   // Only for what is on screen now (the debounce may lag a keystroke behind).
   const duiMatch =
@@ -318,9 +313,7 @@ export function NewPatientForm({ initialOwner }: { initialOwner: LinkedOwner | n
   const manualNumber = fileNumberEdited ? canonicalFileNumber(values.fileNumber) : ''
   const debouncedNumber = useDebouncedValue(manualNumber, AVAILABILITY_DEBOUNCE_MS)
   const availability = useQuery({
-    queryKey: ['file-number-availability', debouncedNumber],
-    queryFn: ({ signal }) =>
-      api.get<FileNumberAvailability>(API_ROUTES.fileNumberAvailability(debouncedNumber), { signal }),
+    ...patientQueries.fileNumberAvailability(debouncedNumber),
     enabled: fileNumberEdited && isValidFileNumber(debouncedNumber),
   })
 

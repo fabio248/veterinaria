@@ -3,7 +3,9 @@
  * model and the schema's closing rule; server actions, router and next/link
  * are mocked. Synthetic data only.
  */
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
+// Every render gets a fresh QueryClient: the forms and record actions write through useMutation.
+import { renderWithQueryClient as render } from "@/test/query-client";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ConsultationActionResult, ConsultationReadResult, ConsultationWriteReceipt } from "../../actions/action-result";
@@ -454,7 +456,8 @@ describe("double confirmation", () => {
       fireEvent.click(confirmButton);
       fireEvent.click(confirmButton);
     });
-    expect(actions.close).toHaveBeenCalledTimes(1);
+    // The guard is synchronous; the request starts a microtask later (useMutation). One request, still.
+    await vi.waitFor(() => expect(actions.close).toHaveBeenCalledTimes(1));
     await act(async () => pending.resolve(closed()));
     expect(actions.close).toHaveBeenCalledTimes(1);
   });

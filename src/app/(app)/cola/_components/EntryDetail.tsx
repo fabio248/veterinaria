@@ -16,11 +16,12 @@ import { focusOnMount } from '@/lib/dom/focus-on-mount'
 import { api } from '@/lib/http/api-client'
 import { API_ROUTES, ROUTES } from '@/lib/routes'
 import { MOVE_DIRECTION, QUEUE_ACTION, type MoveDirection, type QueueAction } from '@/modules/queue/constants'
+import { arrivalKeys } from '@/modules/arrival/query/arrival.query'
+import { patientKeys } from '@/modules/patients/query/patient.query'
+import { queueKeys } from '@/modules/queue/query/queue.query'
 import type { QueueActionResult, QueueEntryView } from '@/modules/queue/schema/queue.schema'
 
 import styles from './entry-detail.module.scss'
-
-export const QUEUE_QUERY_KEY = ['queue', 'today'] as const
 
 /** The signed-in user, as far as the queue's hand-off rules care. */
 export type QueueViewer = { id: string; canSupervise: boolean }
@@ -101,7 +102,12 @@ export function EntryDetail({
       }
       if (cmd.kind === 'action') onDone(copy.done[cmd.action](entry.turnNumber))
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: QUEUE_QUERY_KEY }),
+    onSettled: (_result, _error, cmd) => {
+      void queryClient.invalidateQueries({ queryKey: queueKeys.all })
+      // Searches at reception show whether a patient is in the queue (and deleted patients drop out).
+      void queryClient.invalidateQueries({ queryKey: arrivalKeys.searches() })
+      if (cmd.kind === 'deletePatient') void queryClient.invalidateQueries({ queryKey: patientKeys.all })
+    },
   })
 
   const run = (cmd: Command) => command.mutate(cmd)

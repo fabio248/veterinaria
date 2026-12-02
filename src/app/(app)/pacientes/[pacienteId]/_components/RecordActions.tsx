@@ -1,6 +1,6 @@
 'use client'
 
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
 
 import { Alert, Button, ButtonLink } from '@/components/ui'
@@ -11,6 +11,8 @@ import { api } from '@/lib/http/api-client'
 import { API_ROUTES, ROUTES } from '@/lib/routes'
 import { QUEUE_ACTION, type QueueAction } from '@/modules/queue/constants'
 import type { QueueActionResult } from '@/modules/queue/schema/queue.schema'
+import { arrivalKeys } from '@/modules/arrival/query/arrival.query'
+import { queueKeys } from '@/modules/queue/query/queue.query'
 
 import styles from './record-actions.module.scss'
 
@@ -41,9 +43,15 @@ const STAYS_ON_RECORD: ReadonlySet<QueueAction> = new Set([QUEUE_ACTION.START, Q
 
 export function RecordActions({ entry, viewer, openEntry, consultation = null }: RecordActionsProps) {
   const router = useRouter()
+  const queryClient = useQueryClient()
   const action = useMutation({
     mutationFn: ({ id, action: next }: { id: string; action: QueueAction }) =>
       api.post<QueueActionResult>(API_ROUTES.queueEntryAction(id, next), {}),
+    // Start, finish, take over, reopen: the queue and the searches that show its state change.
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: queueKeys.all })
+      void queryClient.invalidateQueries({ queryKey: arrivalKeys.searches() })
+    },
     onSuccess: (result, { action: next }) => {
       if (!STAYS_ON_RECORD.has(next)) {
         router.push(ROUTES.queue)

@@ -12,6 +12,10 @@ import {
   Icon,
   IconButtonLink,
   InlineMessage,
+  CardSkeleton,
+  ListSkeleton,
+  Skeleton,
+  SkeletonRegion,
   StatGroup,
 } from '@/components/ui'
 import { QueueStatus } from '@/generated/prisma/enums'
@@ -202,4 +206,19 @@ export function TodaySection({ summary }: { summary: TodaySummary | null }) {
     )
   }
   return <TodayDashboard summary={summary} />
+}
+
+/** While the summary streams in: the dashboard's own grid, so nothing moves when it arrives. */
+export function TodaySectionSkeleton() {
+  return (
+    <SkeletonRegion label={copy.loading}>
+      <div className={styles['today-dashboard']}>
+        <CardSkeleton lines={3} layout="tiles" className={styles['today-dashboard__stats']} />
+        <div aria-hidden="true" className={styles['today-dashboard__arrivals']}>
+          <Skeleton shape="text" width={160} height={20} />
+          <ListSkeleton rows={3} media="tile" />
+        </div>
+      </div>
+    </SkeletonRegion>
+  )
 }
