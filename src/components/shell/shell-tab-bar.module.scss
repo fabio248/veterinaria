@@ -19,9 +19,12 @@
   }
 }
 
+// The outer tabs touch the screen's edges: room for the focus ring, so it isn't cut off there.
+// The tabs give it back in height, so the bar stays $shell-tabbar-height tall.
 .tab-bar__list {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: $focus-ring-extent;
   list-style: none;
 }
 
@@ -36,7 +39,7 @@
   justify-content: center;
   gap: 2px;
   width: 100%;
-  min-height: $shell-tabbar-height;
+  min-height: calc(#{$shell-tabbar-height} - 2 * #{$focus-ring-extent});
   padding: 0;
   font: inherit;
   font-size: 13px;

@@ -60,6 +60,12 @@
   font-variant-numeric: tabular-nums;
   border-top-right-radius: 0;
   border-bottom-right-radius: 0;
+
+  // The suffix comes after the input and would paint over the right side of its focus ring.
+  &:focus-visible {
+    position: relative;
+    z-index: 1;
+  }
 }
 
 .suffix {

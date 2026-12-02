@@ -41,8 +41,17 @@
   box-shadow: inset 0 0 0 1px currentColor;
 }
 
-.tabs--pills .tabs__item {
-  border-radius: $radius-pill;
+// Long rows of pills scroll sideways, and a scroll container clips: room for the focus ring
+// inside it, taken back with a negative margin so the row doesn't move.
+.tabs--pills {
+  max-width: calc(100% + 2 * #{$focus-ring-extent});
+  padding: $focus-ring-extent;
+  margin: calc(-1 * #{$focus-ring-extent});
+  scroll-padding-inline: $focus-ring-extent;
+
+  .tabs__item {
+    border-radius: $radius-pill;
+  }
 }
 
 // 2–3 short options never need to scroll, and a scroll container would clip the focus ring.

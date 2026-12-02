@@ -18,6 +18,11 @@ $bp-desktop: 1024px;
 $bp-wide: 1440px;
 $content-max-width: 1200px;
 
+// How far the global :focus-visible ring reaches outside an element's border box (outline +
+// offset, see tokens.css). A container that clips (overflow, the screen edge) needs this much room
+// around its focusable children.
+$focus-ring-extent: calc(var(--focus-ring-width) + var(--focus-ring-gap));
+
 // Touch targets
 $touch-target: 48px;
 $touch-target-primary: 56px;
