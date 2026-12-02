@@ -19,6 +19,15 @@
   }
 }
 
+// While a text field has focus: on phones the keyboard is up and the bottom tab bar hides.
+// Sticky footers that sit above the tab bar use the same condition to drop to the edge, so they
+// never cover content the tab bar doesn't (a radio or chip with focus keeps the bar visible).
+@mixin while-typing {
+  :global(:root:has(:is(input:is([type='search'], [type='text'], [type='tel'], [type='email'], [type='number'], :not([type])), textarea):focus)) & {
+    @content;
+  }
+}
+
 @mixin reduced-motion {
   @media (prefers-reduced-motion: reduce) {
     @content;

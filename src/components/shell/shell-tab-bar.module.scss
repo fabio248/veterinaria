@@ -125,9 +125,10 @@
 }
 
 // While typing on a phone the keyboard leaves little room: give it to the content.
-:global(:root:has(:is(input:is([type='search'], [type='text'], [type='tel'], [type='email'], [type='number'], :not([type])), textarea):focus))
-  .tab-bar {
-  display: none;
+.tab-bar {
+  @include while-typing {
+    display: none;
+  }
 }
 
 @media (hover: hover) {
