@@ -24,7 +24,10 @@ type ShellTabBarProps = {
  */
 export function ShellTabBar({ items, account }: ShellTabBarProps) {
   const pathname = usePathname()
-  const [open, setOpen] = useState(false)
+  // Open only on the page it was opened from: following any link in the sheet (a destination,
+  // «Cambiar contraseña») closes it.
+  const [openOn, setOpenOn] = useState<string | null>(null)
+  const open = openOn === pathname
   const moreRef = useRef<HTMLButtonElement>(null)
 
   const mainItems = items.filter((item) => item.group === 'main')
@@ -34,7 +37,7 @@ export function ShellTabBar({ items, account }: ShellTabBarProps) {
   const moreCurrentId = useId()
 
   // The Dialog returns focus to «Más» (returnFocusRef) once it has really closed.
-  const close = () => setOpen(false)
+  const close = () => setOpenOn(null)
 
   return (
     <>
@@ -68,7 +71,7 @@ export function ShellTabBar({ items, account }: ShellTabBarProps) {
               // Same «current» cue for screen readers as the pill gives visually.
               aria-describedby={currentMoreItem ? moreCurrentId : undefined}
               data-current={currentMoreItem ? true : undefined}
-              onClick={() => setOpen(true)}
+              onClick={() => setOpenOn(pathname)}
               className={styles['tab-bar__tab']}
             >
               <span className={styles['tab-bar__icon']}>
@@ -96,7 +99,7 @@ export function ShellTabBar({ items, account }: ShellTabBarProps) {
                   <Link
                     href={item.href}
                     aria-current={isActivePath(pathname, item.href) ? 'page' : undefined}
-                    onClick={() => setOpen(false)}
+                    onClick={close}
                     className={styles['tab-bar__sheet-link']}
                   >
                     <Icon name={item.icon} />

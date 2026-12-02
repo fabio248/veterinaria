@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
-import type { createUserSchema, resetPasswordSchema, updateUserSchema } from "./schemas";
+import type { createUserSchema, updateUserSchema } from "./schemas";
 
 export const userListSelect = {
   id: true,
@@ -20,7 +20,10 @@ export const userDetailSelect = {
   roleId: true,
 } satisfies Prisma.UserSelect;
 
-export type UserDetail = Prisma.UserGetPayload<{ select: typeof userDetailSelect }>;
+export type UserDetail = Prisma.UserGetPayload<{ select: typeof userDetailSelect }> & {
+  /** False while an invited user hasn't created their password yet. */
+  hasPassword: boolean;
+};
 
 export const roleOptionSelect = { id: true, name: true } satisfies Prisma.RoleSelect;
 
@@ -28,7 +31,6 @@ export type RoleOption = Prisma.RoleGetPayload<{ select: typeof roleOptionSelect
 
 export type CreateUserInput = z.infer<typeof createUserSchema>;
 export type UpdateUserInput = z.infer<typeof updateUserSchema>;
-export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 
 /** Result of a user-management form action. */
 export type UserFormState<Field extends string = string> = {
@@ -41,4 +43,10 @@ export type UserFormState<Field extends string = string> = {
 
 export type CreateUserFormState = UserFormState<keyof CreateUserInput>;
 export type UpdateUserFormState = UserFormState<keyof UpdateUserInput>;
-export type ResetPasswordFormState = UserFormState<keyof ResetPasswordInput>;
+/** Sending an invite or reset link: no fields, only a message. */
+export type PasswordLinkFormState = UserFormState<never>;
+
+/** Creating a password from an emailed link. */
+export type SetPasswordFormState = UserFormState<"password" | "confirmPassword">;
+/** A signed-in user changing their own password. */
+export type ChangePasswordFormState = UserFormState<"currentPassword" | "password" | "confirmPassword">;

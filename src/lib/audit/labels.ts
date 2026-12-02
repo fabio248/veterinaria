@@ -10,6 +10,8 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   PASSWORD_RESET: "Restablecimiento de contraseña",
   LOGIN: "Inicio de sesión",
   LOGIN_FAILED: "Inicio de sesión fallido",
+  PASSWORD_LINK_SENT: "Envío de enlace de contraseña",
+  PASSWORD_CHANGE: "Cambio de contraseña",
 };
 
 const ENTITY_LABELS: Record<string, string> = {

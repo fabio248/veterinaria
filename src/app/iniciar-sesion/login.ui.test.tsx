@@ -19,14 +19,18 @@ vi.mock('next/navigation', () => ({ redirect: mocks.redirect }))
 // The real action signs in through Better Auth; the page only needs its result.
 vi.mock('./actions', () => ({ login: mocks.login }))
 // Vite resolves a static image import to a bare URL; Next resolves it to StaticImageData.
-vi.mock('./clinic-photo.webp', () => ({
+vi.mock('@/components/auth/clinic-photo.webp', () => ({
   default: { src: '/clinic-photo.webp', width: 500, height: 888, blurDataURL: 'data:image/webp;base64,AA==' },
 }))
 
 const { default: LoginPage } = await import('./page')
 
-async function renderPage() {
-  return render(await LoginPage())
+function pageProps(searchParams: Record<string, string> = {}) {
+  return { params: Promise.resolve({}), searchParams: Promise.resolve(searchParams) }
+}
+
+async function renderPage(searchParams?: Record<string, string>) {
+  return render(await LoginPage(pageProps(searchParams)))
 }
 
 describe('LoginPage', () => {
@@ -79,7 +83,19 @@ describe('LoginPage', () => {
   it('sends a signed-in user home instead of showing the form', async () => {
     mocks.getCurrentUser.mockResolvedValue({ id: 'user-1' })
 
-    await expect(LoginPage()).rejects.toThrow('NEXT_REDIRECT')
+    await expect(LoginPage(pageProps())).rejects.toThrow('NEXT_REDIRECT')
     expect(mocks.redirect).toHaveBeenCalledWith(ROUTES.home)
+  })
+
+  it('confirms a password just created from an emailed link', async () => {
+    await renderPage({ contrasena: 'lista' })
+
+    expect(screen.getByRole('status')).toHaveTextContent('Tu contraseña quedó guardada')
+  })
+
+  it('shows no confirmation on a plain visit', async () => {
+    await renderPage()
+
+    expect(screen.queryByText(/Tu contraseña quedó guardada/)).not.toBeInTheDocument()
   })
 })

@@ -525,9 +525,14 @@ enum AuditAction {
   DEACTIVATE
   REACTIVATE
   ROLE_CHANGE
+  /// An admin set a temporary password (before emailed links; kept for old rows).
   PASSWORD_RESET
   LOGIN
   LOGIN_FAILED
+  /// An admin emailed an invite or reset link.
+  PASSWORD_LINK_SENT
+  /// The user set their own password, through an emailed link or from their account.
+  PASSWORD_CHANGE
 }
 
 model AuditLog {

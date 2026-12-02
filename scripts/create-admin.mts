@@ -27,7 +27,7 @@ import { hashPassword } from "better-auth/crypto";
 import { auditEvent, runAudited } from "../src/lib/audit/audited";
 import { diff } from "../src/lib/audit/diff";
 import { prisma } from "../src/lib/prisma";
-import { createUserSchema } from "../src/lib/users/schemas";
+import { bootstrapAdminSchema } from "../src/lib/users/schemas";
 
 const ADMIN_ROLE_KEY = "admin";
 
@@ -88,7 +88,7 @@ async function main() {
   const password = await askHidden("Password (min. 8 characters): ");
   if ((await askHidden("Repeat password: ")) !== password) throw new Error("The passwords don't match.");
 
-  const parsed = createUserSchema.safeParse({ name, email, password, roleId: role.id });
+  const parsed = bootstrapAdminSchema.safeParse({ name, email, password, roleId: role.id });
   if (!parsed.success) {
     throw new Error(parsed.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`).join("\n"));
   }

@@ -45,6 +45,7 @@ Variables live in Vercel, not in Git. Each deployment reads them **once, at buil
 | `BETTER_AUTH_SECRET` | its own value | a different value |
 | `BETTER_AUTH_URL` | `https://veterinaria-red.vercel.app` | **unset**: each preview uses its own URL (`VERCEL_URL` / `VERCEL_BRANCH_URL`, see `src/lib/auth/auth.ts`) |
 | `SEED_ADMIN_*`, `SEED_VET_*` | unset | dev logins (`admin@example.com`, `medico@example.com`) |
+| `GMAIL_USER`, `GMAIL_APP_PASSWORD` | **required** (the app fails at boot without them): the project's Gmail account and its app password, `--sensitive` | optional: unset, invites and password links are printed in the function logs instead of sent |
 
 ### Adding a new variable
 
@@ -67,7 +68,7 @@ The seed never creates users in production, and sign-up is disabled, so create t
 
 1. Neon → **Connect** → branch **`main`**. Copy the connection string into a gitignored `.env.production.local` as `DATABASE_URL="..."`. (Vercel marks it sensitive, so `vercel env pull` can't fetch it.)
 2. Run `DOTENV_CONFIG_PATH=.env.production.local npm run admin:create` and check that the `Database:` line shows the Neon host. It asks for name, email and password, asks for confirmation, and refuses if an active user can already manage users.
-3. Sign in and create the other users from the app. Then delete `.env.production.local`.
+3. Sign in and create the other users from the app: each one gets an email to create their own password. Then delete `.env.production.local`.
 
 Already done for production (December 2026).
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { Button, ButtonLink, Field, Input, PasswordInput, Select } from "@/components/ui";
+import { Button, ButtonLink, Field, Input, Select } from "@/components/ui";
 import { ROUTES } from "@/lib/routes";
 import { createUser } from "@/lib/users/actions";
 import type { CreateUserFormState, RoleOption } from "@/lib/users/types";
@@ -23,22 +23,19 @@ export function CreateUserForm({ roles }: CreateUserFormProps) {
       <Field id="name" label="Nombre completo" error={errors.name} required>
         <Input name="name" defaultValue={values.name} autoComplete="off" />
       </Field>
-      <Field id="email" label="Correo electrónico" error={errors.email} required>
+      <Field
+        id="email"
+        label="Correo electrónico"
+        hint="Le enviaremos aquí la invitación para crear su contraseña."
+        error={errors.email}
+        required
+      >
         <Input name="email" type="email" defaultValue={values.email} autoComplete="off" />
       </Field>
       <Field id="roleId" label="Rol" error={errors.roleId} required>
         <Select key={values.roleId ?? ""} name="roleId" defaultValue={values.roleId ?? ""}>
           <RoleOptions roles={roles} />
         </Select>
-      </Field>
-      <Field
-        id="password"
-        label="Contraseña temporal"
-        hint="Mínimo 8 caracteres."
-        error={errors.password}
-        required
-      >
-        <PasswordInput name="password" autoComplete="new-password" />
       </Field>
       <FormStatus state={state} />
       <div className={styles["form-actions"]}>

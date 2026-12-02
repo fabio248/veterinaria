@@ -29,16 +29,26 @@ function signInEmail(body: unknown) {
   return typeof email === "string" ? email : undefined;
 }
 
+/**
+ * Public origin of the app, for absolute links in emails. Production and local dev set
+ * BETTER_AUTH_URL; Vercel previews fall back to their own URL.
+ */
+export const appOrigin: string | undefined = process.env.BETTER_AUTH_URL ?? vercelOrigins[0];
+
 export const auth = betterAuth({
-  // Production and local dev set BETTER_AUTH_URL; Vercel previews fall back to their own URL.
-  baseURL: process.env.BETTER_AUTH_URL ?? vercelOrigins[0],
+  baseURL: appOrigin,
   trustedOrigins: vercelOrigins,
   database: prismaAdapter(prisma, { provider: "postgresql" }),
   emailAndPassword: {
     enabled: true,
     // Accounts are created by an admin only.
     disableSignUp: true,
+    // A password set through an emailed link signs the person out everywhere.
+    revokeSessionsOnPasswordReset: true,
   },
+  // Password links are created and consumed only by our own server actions
+  // (src/lib/auth/password-links.ts), which authorize and audit them. Not over HTTP.
+  disabledPaths: ["/request-password-reset", "/reset-password"],
   user: {
     additionalFields: {
       roleId: { type: "string", required: true, input: false },
