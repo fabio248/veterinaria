@@ -43,9 +43,11 @@ export type PreparedSave = { kind: SaveKind; input: Record<string, unknown>; sna
  *   explicit user choice (e.g. "Cargar versión actual").
  */
 export function useConsultationForm(options: UseConsultationFormOptions) {
-  const initialBaseline = options.mode === "edit" ? baselineFromDetail(options.detail) : emptyBaseline();
-  const [baseline, setBaseline] = useState<ConsultationFormBaseline>(initialBaseline);
-  const [values, setValues] = useState<ConsultationFormValues>(initialBaseline.values);
+  // Lazy: the baseline is built once, on mount. `baseline` is still the initial one on that render.
+  const [baseline, setBaseline] = useState<ConsultationFormBaseline>(() =>
+    options.mode === "edit" ? baselineFromDetail(options.detail) : emptyBaseline(),
+  );
+  const [values, setValues] = useState<ConsultationFormValues>(() => baseline.values);
   const [version, setVersion] = useState(options.mode === "edit" ? options.detail.version : 0);
   const [consultationId, setConsultationId] = useState(options.mode === "edit" ? options.detail.id : null);
   const [closed, setClosed] = useState(options.mode === "edit" && options.detail.status === "CLOSED");

@@ -1,7 +1,7 @@
 'use client'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { usePathname, useSearchParams } from 'next/navigation'
 import { useCallback, useId, useRef, useState } from 'react'
 
 import { Button, ButtonLink, Icon, SegmentedControl } from '@/components/ui'
@@ -28,6 +28,8 @@ import { QueueRow } from './QueueRow'
 import { ALL_VIEWS, allEntries, entriesFor, nextToCall, PRIMARY_VIEWS, SECONDARY_VIEWS } from './queue-views'
 
 const POLL_MS = 5_000
+/** Wait minutes only change once a minute: the board doesn't need a per-second clock. */
+const WAIT_TICK_MS = 30_000
 const STALE_AFTER_MS = 30_000
 
 const DAY_LABEL = new Intl.DateTimeFormat('es-SV', {
@@ -38,7 +40,6 @@ const DAY_LABEL = new Intl.DateTimeFormat('es-SV', {
 })
 
 export function QueueBoard({ initialSnapshot }: { initialSnapshot: QueueSnapshot }) {
-  const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const queryClient = useQueryClient()
@@ -65,7 +66,10 @@ export function QueueBoard({ initialSnapshot }: { initialSnapshot: QueueSnapshot
     staleTime: 2_000,
   })
   const snapshot = queue.data
-  const now = useNow(1_000, Date.parse(initialSnapshot.serverNow))
+  // Coarse clock for the rows' wait minutes; every poll also brings it forward. The per-second
+  // «actualizado hace…» ticks inside QueueFreshness, so it doesn't re-render the board.
+  const tick = useNow(WAIT_TICK_MS, Date.parse(initialSnapshot.serverNow))
+  const now = Math.max(tick, queue.dataUpdatedAt)
   // Wait times use the server clock, not the phone's.
   const serverOffset = Date.parse(snapshot.serverNow) - queue.dataUpdatedAt
   const minutesSince = (iso: string | null) =>
@@ -86,8 +90,10 @@ export function QueueBoard({ initialSnapshot }: { initialSnapshot: QueueSnapshot
     onSettled: () => queryClient.invalidateQueries({ queryKey: QUEUE_QUERY_KEY }),
   })
 
+  // The view is client state kept in the URL: the History API updates `useSearchParams` without
+  // asking the server for the page (and a fresh snapshot) again.
   const setView = (next: QueueView) => {
-    router.replace(next === QUEUE_VIEW.WAITING ? pathname : `${pathname}?ver=${next}`, { scroll: false })
+    window.history.replaceState(null, '', next === QUEUE_VIEW.WAITING ? pathname : `${pathname}?ver=${next}`)
   }
 
   const entries = entriesFor(snapshot, view)
@@ -143,8 +149,6 @@ export function QueueBoard({ initialSnapshot }: { initialSnapshot: QueueSnapshot
     return { previous: index > 0 ? group[index - 1] : null, next: index >= 0 ? (group[index + 1] ?? null) : null }
   }
 
-  const ageMs = now - queue.dataUpdatedAt
-  const isStale = ageMs > STALE_AFTER_MS
   const lastUpdate = formatTime(new Date(queue.dataUpdatedAt).toISOString())
 
   const rowMinutes = (entry: QueueEntryView) =>
@@ -182,19 +186,12 @@ export function QueueBoard({ initialSnapshot }: { initialSnapshot: QueueSnapshot
           </h1>
           <p className={styles['queue-board__freshness']}>
             <span>{DAY_LABEL.format(new Date(snapshot.serverNow))} ·</span>{' '}
-            {isStale ? (
-              <>
-                <span className={styles['queue-board__stale']}>
-                  <Icon name="clock" />
-                  {copy.staleSince(lastUpdate)}
-                </span>
-                <Button variant="text" size="sm" onClick={() => queue.refetch()}>
-                  {copy.refresh}
-                </Button>
-              </>
-            ) : (
-              <span>{copy.updatedAgo(Math.max(0, Math.round(ageMs / 1000)))}</span>
-            )}
+            <QueueFreshness
+              dataUpdatedAt={queue.dataUpdatedAt}
+              initialNow={Date.parse(initialSnapshot.serverNow)}
+              lastUpdate={lastUpdate}
+              onRefresh={() => queue.refetch()}
+            />
           </p>
         </header>
 
@@ -398,5 +395,38 @@ export function QueueBoard({ initialSnapshot }: { initialSnapshot: QueueSnapshot
         </>
       ) : null}
     </div>
+  )
+}
+
+/**
+ * «actualizado hace N s», or the stale warning with «Actualizar». Owns the per-second clock, so
+ * only this text re-renders every second.
+ */
+function QueueFreshness({
+  dataUpdatedAt,
+  initialNow,
+  lastUpdate,
+  onRefresh,
+}: {
+  dataUpdatedAt: number
+  initialNow: number
+  lastUpdate: string
+  onRefresh: () => void
+}) {
+  const now = useNow(1_000, initialNow)
+  const ageMs = now - dataUpdatedAt
+
+  return ageMs > STALE_AFTER_MS ? (
+    <>
+      <span className={styles['queue-board__stale']}>
+        <Icon name="clock" />
+        {copy.staleSince(lastUpdate)}
+      </span>
+      <Button variant="text" size="sm" onClick={onRefresh}>
+        {copy.refresh}
+      </Button>
+    </>
+  ) : (
+    <span>{copy.updatedAgo(Math.max(0, Math.round(ageMs / 1000)))}</span>
   )
 }

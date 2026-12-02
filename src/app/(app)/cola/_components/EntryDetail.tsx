@@ -15,14 +15,8 @@ import { entryDetailCopy as copy, queueCopy } from '@/i18n/es/queue'
 import { focusOnMount } from '@/lib/dom/focus-on-mount'
 import { api } from '@/lib/http/api-client'
 import { API_ROUTES, ROUTES } from '@/lib/routes'
-import {
-  MOVE_DIRECTION,
-  QUEUE_ACTION,
-  type MoveDirection,
-  type QueueAction,
-  type QueueActionResult,
-  type QueueEntryView,
-} from '@/modules/queue/schema/queue.schema'
+import { MOVE_DIRECTION, QUEUE_ACTION, type MoveDirection, type QueueAction } from '@/modules/queue/constants'
+import type { QueueActionResult, QueueEntryView } from '@/modules/queue/schema/queue.schema'
 
 import styles from './entry-detail.module.scss'
 

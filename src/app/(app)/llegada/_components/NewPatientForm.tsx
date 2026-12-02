@@ -33,11 +33,11 @@ import { keepFocus } from '@/lib/dom/keep-focus'
 import { api, ApiRequestError } from '@/lib/http/api-client'
 import { API_ROUTES, ROUTES } from '@/lib/routes'
 import { clinicToday } from '@/lib/time/clinic-date'
-import {
-  BIRTH_KIND,
-  type DuplicatePatientCandidate,
-  type DuplicatePersonCandidate,
-  type RegisterNewRequest,
+import { BIRTH_KIND } from '@/modules/arrival/constants'
+import type {
+  DuplicatePatientCandidate,
+  DuplicatePersonCandidate,
+  RegisterNewRequest,
 } from '@/modules/arrival/schema/arrival.schema'
 import { AGE_LIMITS, AGE_UNIT, type AgeUnit } from '@/modules/patients/age'
 import { canonicalFileNumber, FILE_NUMBER_MAX_LENGTH, isValidFileNumber } from '@/modules/patients/file-number'

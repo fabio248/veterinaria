@@ -29,3 +29,33 @@ export function canTransition(from: QueueStatus, to: QueueStatus): boolean {
 export function nextTurnNumber(lastTurnNumber: number | null | undefined): number {
   return (lastTurnNumber ?? 0) + 1
 }
+
+/*
+ * Request constants. Kept here, free of zod, so client components can import them without
+ * pulling the validation library into their bundle (`schema/queue.schema.ts` re-exports them).
+ */
+
+/** `POST /api/queue/entries/:id/:action` */
+export const QUEUE_ACTION = {
+  CALL: 'call',
+  /** «Devolver a la cola» after a call: CALLED → WAITING, same place. */
+  RETURN: 'return',
+  START: 'start',
+  /** Undo a mis-tapped «Iniciar atención»: IN_CONSULTATION → WAITING, its visit cancelled. */
+  RELEASE: 'release',
+  FINISH: 'finish',
+  NO_SHOW: 'no-show',
+  REINSTATE: 'reinstate',
+  CANCEL: 'cancel',
+  RESTORE: 'restore',
+} as const
+
+export type QueueAction = (typeof QUEUE_ACTION)[keyof typeof QUEUE_ACTION]
+
+export const MOVE_DIRECTION = {
+  UP: 'up',
+  DOWN: 'down',
+  TOP: 'top',
+} as const
+
+export type MoveDirection = (typeof MOVE_DIRECTION)[keyof typeof MOVE_DIRECTION]

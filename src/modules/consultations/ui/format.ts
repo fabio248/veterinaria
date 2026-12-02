@@ -3,7 +3,7 @@
  * Pure; safe for server and client components.
  */
 import type { ConsultationStatus, PatientSpecies } from "@/generated/prisma/enums";
-import { CLINIC_TIME_ZONE } from "@/lib/audit/filters";
+import { CLINIC_TIME_ZONE } from "@/lib/time/clinic-date";
 
 const dateTimeFormat = new Intl.DateTimeFormat("es-SV", { timeZone: CLINIC_TIME_ZONE, dateStyle: "medium", timeStyle: "short" });
 const numberFormat = new Intl.NumberFormat("es-SV", { maximumFractionDigits: 3 });

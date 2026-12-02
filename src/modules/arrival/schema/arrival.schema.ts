@@ -5,6 +5,8 @@ import { AGE_LIMITS, AGE_UNIT } from '@/modules/patients/age'
 import { createPersonSchema } from '@/modules/people/schema/person.schema'
 import { visitFieldsSchema } from '@/modules/queue/schema/queue.schema'
 
+import { BIRTH_KIND } from '../constants'
+
 /** Isomorphic request schemas for registering arrivals. */
 
 const companionSchema = createPersonSchema.pick({ firstNames: true, lastNames: true, phone: true })
@@ -18,11 +20,7 @@ const broughtBySchema = z
   .union([z.object({ personId: z.uuid() }), z.object({ newPerson: companionSchema })])
   .optional()
 
-export const BIRTH_KIND = {
-  DATE: 'date',
-  APPROX: 'approx',
-  UNDER_ONE_MONTH: 'underOneMonth',
-} as const
+export { BIRTH_KIND }
 
 const birthSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal(BIRTH_KIND.DATE), date: z.iso.date() }),
