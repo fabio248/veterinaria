@@ -1,4 +1,5 @@
 import "server-only";
+import { EMPTY_CLOSING_SNAPSHOT } from "../closing";
 import { Prisma } from "@/generated/prisma/client";
 import { ConsultationStatus } from "@/generated/prisma/enums";
 import { auditedCreate, auditedUpdate, runAudited } from "@/lib/audit/audited";
@@ -259,7 +260,7 @@ export async function createClosedConsultation(actor: SessionUser, input: unknow
   authorizeWrite(actor);
   const { patientId, ...fields } = parseConsultationInput(createConsultationDraftSchema, input);
   const changes = pickConsultationChanges(fields);
-  assertClosable({ chiefComplaint: null, diagnosis: null, plan: null }, changes);
+  assertClosable(EMPTY_CLOSING_SNAPSHOT, changes);
 
   return runConsultationWrite(async (tx) => {
     const patient = await consultationRepository.lockPatientForShare(tx, patientId);

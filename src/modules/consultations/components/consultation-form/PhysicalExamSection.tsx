@@ -8,7 +8,7 @@ import { FieldError } from "../form/FieldError";
 import { PhysicalExamStatusField } from "../form/PhysicalExamStatusField";
 import { TextAreaField } from "../form/TextAreaField";
 import styles from "./consultation-form.module.scss";
-import { Card } from "@/components/ui";
+import { SectionFrame } from "./SectionFrame";
 
 export type PhysicalExamSectionProps = {
   idPrefix: string;
@@ -23,6 +23,8 @@ export type PhysicalExamSectionProps = {
   errors: ConsultationFieldErrors;
   onStatusChange: (system: PhysicalExamSystemKey, status: PhysicalExamStatus | null) => void;
   onNotesChange: (system: PhysicalExamSystemKey, notes: string) => void;
+  collapsed?: boolean;
+  hasData?: boolean;
 };
 
 export const RETAINED_NOTES_NOTICE =
@@ -49,18 +51,18 @@ function persistedNotes(storedExam: Record<string, unknown> | null, key: string,
  * exam has it under the current state with the same text (e.g. a legacy
  * observation stored under Normal); it stays visible and is resent untouched.
  */
-export function PhysicalExamSection({ idPrefix, values, storedExam, errors, onStatusChange, onNotesChange }: PhysicalExamSectionProps) {
+export function PhysicalExamSection({ idPrefix, values, storedExam, errors, onStatusChange, onNotesChange, collapsed = false, hasData = false }: PhysicalExamSectionProps) {
   const titleId = `${idPrefix}-exam-title`;
   const errorId = `${idPrefix}-exam-error`;
   return (
-    <Card as="section" aria-labelledby={titleId}>
-      <div className={styles.sectionHeader}>
-        <h2 id={titleId} className={styles.sectionTitle}>
-          Examen físico por sistemas
-        </h2>
-        <p className={styles.sectionDescription}>Ningún sistema viene marcado. Deja «sin registrar» lo que no examinaste.</p>
-        <FieldError id={errorId} messages={errors.physicalExam} />
-      </div>
+    <SectionFrame
+      titleId={titleId}
+      title="Examen físico por sistemas"
+      collapsed={collapsed}
+      hasData={hasData}
+      description="Ningún sistema viene marcado. Deja «sin registrar» lo que no examinaste."
+      header={<FieldError id={errorId} messages={errors.physicalExam} />}
+    >
       <div className={styles.systems}>
         {PHYSICAL_EXAM_SYSTEMS.map(({ key, label }) => {
           const entry = values[key];
@@ -106,6 +108,6 @@ export function PhysicalExamSection({ idPrefix, values, storedExam, errors, onSt
           );
         })}
       </div>
-    </Card>
+    </SectionFrame>
   );
 }

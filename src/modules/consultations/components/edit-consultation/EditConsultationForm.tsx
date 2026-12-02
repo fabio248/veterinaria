@@ -438,7 +438,7 @@ export function EditConsultationForm({ detail, intro }: EditConsultationFormProp
       />
       {confirmingClose && (
         <CloseConsultationDialog
-          missing={missingClosingFields(form.values.text)}
+          missing={missingClosingFields(form.values)}
           hasPendingChanges={form.dirty}
           onConfirm={confirmClose}
           onCancel={cancelClose}
