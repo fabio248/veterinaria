@@ -35,7 +35,7 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-const { EditConsultationForm, RELOAD_PROMPT } = await import("./EditConsultationForm");
+const { EditConsultationForm, EDIT_LEAVE_PROMPTS, RELOAD_PROMPT } = await import("./EditConsultationForm");
 /** The same mocked next/link, used to render the app shell's header next to the form. */
 const { default: Link } = await import("next/link");
 
@@ -320,11 +320,13 @@ describe("uncertain and blocking results", () => {
     expect(actions.update).toHaveBeenCalledTimes(1);
     // Messages and navigation stay available.
     expect(screen.getByRole("link", { name: "Ver la consulta" })).toHaveAttribute("href", DETAIL_HREF);
-    expect(screen.getByRole("link", { name: "← Ver consulta" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Cancelar" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ver consulta" })).toBeInTheDocument();
+    // Nothing can be saved any more, so the way out isn't labelled as cancelling an edit.
+    expect(screen.getByRole("link", { name: "Volver a la consulta" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Cancelar" })).not.toBeInTheDocument();
   });
 
-  it("after a save rejected as CLOSED, «Ver la consulta» asks before discarding local changes", async () => {
+  it("after a save rejected as CLOSED, «Ver la consulta» asks before discarding local data (blocked question)", async () => {
     actions.update.mockResolvedValueOnce({ ok: false, code: "CLOSED", message: "La consulta está cerrada y es de solo lectura." });
     const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
     renderForm();
@@ -334,7 +336,7 @@ describe("uncertain and blocking results", () => {
 
     // Rejected: no navigation, local values kept.
     await userEvent.click(viewLink);
-    expect(confirm).toHaveBeenCalledWith("Tienes cambios sin guardar. ¿Salir y descartarlos?");
+    expect(confirm).toHaveBeenCalledWith(EDIT_LEAVE_PROMPTS.blocked);
     expect(navigation.visited).toEqual([]);
     expect(textbox("P — Plan")).toHaveValue("Plan local");
 
@@ -364,12 +366,12 @@ describe("read-only and leaving", () => {
   it("links back to the detail without asking when nothing changed", async () => {
     const confirm = vi.spyOn(window, "confirm");
     renderForm();
-    await userEvent.click(screen.getByRole("link", { name: "← Ver consulta" }));
+    await userEvent.click(screen.getByRole("link", { name: "Ver consulta" }));
     expect(confirm).not.toHaveBeenCalled();
     expect(navigation.visited).toEqual([DETAIL_HREF]);
   });
 
-  it.each(["← Ver consulta", "Cancelar"])("%s with changes asks first: reject stays, accept leaves", async (name) => {
+  it.each(["Ver consulta", "Cancelar"])("%s with changes asks first: reject stays, accept leaves", async (name) => {
     const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
     renderForm();
     await userEvent.type(textbox("P — Plan"), "x");
@@ -579,7 +581,7 @@ describe("leaving through the app shell's links (MANUAL-BUG-01)", () => {
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     renderWithHeader();
     await userEvent.type(textbox("P — Plan"), "Plan local");
-    await userEvent.click(screen.getByRole("link", { name: "← Ver consulta" }));
+    await userEvent.click(screen.getByRole("link", { name: "Ver consulta" }));
     expect(confirm).toHaveBeenCalledTimes(1);
     expect(navigation.visited).toEqual([]);
   });
@@ -612,7 +614,7 @@ describe("leaving through the app shell's links (MANUAL-BUG-01)", () => {
 /**
  * FIX-01 (B): «Cerrar sesión» is a server-action form in the app shell (not a
  * link), and its client-side redirect never fires beforeunload. Rendered here as
- * a sibling form with a function `action`, like ShellMenu's.
+ * a sibling form with a function `action`, like ShellAccountDetails'.
  */
 describe("FIX-01: signing out from the app shell", () => {
   const renderWithLogout = (logout: () => void) =>

@@ -1,0 +1,94 @@
+@use '../../../styles/variables' as *;
+@use '../../../styles/mixins' as *;
+
+.switch {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+}
+
+.switch--card {
+  min-height: $touch-target-primary;
+  padding: 8px 16px;
+  background: var(--surface-card);
+  border: 1.5px solid var(--border-input);
+  border-radius: $radius;
+}
+
+.switch--plain {
+  min-height: $touch-target;
+}
+
+.switch--alert {
+  background: var(--feedback-error-subtle);
+  border-color: var(--feedback-error);
+}
+
+.switch--disabled {
+  color: var(--content-disabled);
+  cursor: not-allowed;
+}
+
+.switch__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.switch__label {
+  font-weight: 700;
+}
+
+.switch__description {
+  font-size: 14px;
+  color: var(--content-secondary);
+}
+
+.switch__input {
+  @include visually-hidden;
+}
+
+.switch__track {
+  position: relative;
+  flex-shrink: 0;
+  width: 52px;
+  height: 32px;
+  background: var(--border-default);
+  border-radius: $radius-pill;
+  transition: background 150ms;
+
+  .switch__input:checked + & {
+    background: var(--action-primary);
+  }
+
+  .switch--alert .switch__input:checked + & {
+    background: var(--feedback-error);
+  }
+
+  .switch__input:disabled + & {
+    opacity: 0.5;
+  }
+
+  .switch__input:focus-visible + & {
+    outline: var(--focus-ring-width) solid var(--focus-ring-outer);
+    outline-offset: var(--focus-ring-gap);
+    box-shadow: 0 0 0 var(--focus-ring-gap) var(--focus-ring-inner);
+  }
+}
+
+.switch__thumb {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 24px;
+  height: 24px;
+  background: var(--surface-card);
+  border-radius: $radius-pill;
+  box-shadow: var(--shadow-raised);
+  transition: transform 150ms;
+
+  .switch__input:checked + .switch__track & {
+    transform: translateX(20px);
+  }
+}

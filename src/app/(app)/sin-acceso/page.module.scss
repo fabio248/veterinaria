@@ -1,33 +1,40 @@
-.page {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  justify-content: center;
-  padding: 24px 16px;
-}
+@use '../../../styles/variables' as *;
 
-.card {
+.forbidden {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  width: 100%;
-  max-width: 480px;
-  padding: 32px 24px;
-  background: var(--surface-card);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
+  gap: 16px;
+  align-items: center;
+  justify-content: center;
+  // The shell's main area isn't a flex container: a min-height centers this on the screen.
+  min-height: 60dvh;
+  padding: 24px 0;
+  text-align: center;
 }
 
-.title {
-  font-family: var(--font-display);
-  color: var(--content-primary);
+.forbidden__icon {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  color: var(--content-secondary);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-default);
+  border-radius: $radius-pill;
 }
 
-.text {
+.forbidden__title {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.forbidden__text {
+  max-width: 36ch;
+  line-height: 1.5;
   color: var(--content-secondary);
 }
 
-.link {
-  color: var(--content-link);
-  text-decoration: underline;
+.forbidden__action {
+  margin-top: 8px;
 }

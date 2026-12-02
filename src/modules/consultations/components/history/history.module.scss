@@ -1,124 +1,99 @@
-// Clinical history list. Cards on every width (no table): readable on phones.
-
-.toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-
-  a {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    padding: 8px 14px;
-    color: var(--content-primary);
-    border: 1px solid var(--border-default);
-    border-radius: var(--radius-md);
-
-    &[aria-current="page"] {
-      font-weight: 600;
-      background: var(--surface-brand-subtle);
-    }
-  }
-}
-
-.listTitle {
-  font-size: 1.125rem;
-  color: var(--content-primary);
-}
+@use '../../../../styles/variables' as *;
 
 .list {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
   padding: 0;
   margin: 0;
   list-style: none;
 }
 
+// Anchor for the heading link's ::after, which makes the whole card the link's tap target.
+.entry {
+  position: relative;
+}
+
 .item {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 16px;
-  background: var(--surface-card);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
+  gap: 8px;
+  padding: 2px;
 }
 
 .itemHeader {
   display: flex;
   flex-wrap: wrap;
+  gap: 8px;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-
-  h3 {
-    font-size: 1rem;
-  }
-
-  a {
-    color: var(--content-link);
-    text-decoration: underline;
-  }
 }
 
-.facts {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 6px 16px;
-
-  @media (min-width: 640px) {
-    grid-template-columns: max-content 1fr;
-  }
-
-  dt {
-    font-weight: 600;
-    color: var(--content-primary);
-  }
-
-  dd {
-    margin: 0;
-    color: var(--content-primary);
-    overflow-wrap: anywhere;
-  }
+.itemDate {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 600;
 }
 
-.empty {
+.itemLink {
   color: var(--content-secondary);
+
+  &::after {
+    position: absolute;
+    inset: 0;
+    content: '';
+    border-radius: inherit;
+  }
+}
+
+.reason {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--content-primary);
+  overflow-wrap: anywhere;
+}
+
+.diagnosis {
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--content-primary);
+  overflow-wrap: anywhere;
+}
+
+.itemFooter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 8px;
+  font-size: 14px;
+  color: var(--content-secondary);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.cta {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  font-weight: 600;
+  color: var(--content-link);
 }
 
 .pagination {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
   gap: 12px;
-
-  a {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    padding: 8px 14px;
-    color: var(--content-primary);
-    border: 1px solid var(--border-default);
-    border-radius: var(--radius-md);
-  }
+  justify-content: space-between;
 }
 
 @media (hover: hover) {
-  .filters a:hover,
-  .pagination a:hover {
+  .entry:hover {
     background: var(--surface-subtle);
   }
 
-  .filters a[aria-current="page"]:hover {
-    background: var(--surface-brand-subtle);
+  .entry:hover .itemLink {
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
 }

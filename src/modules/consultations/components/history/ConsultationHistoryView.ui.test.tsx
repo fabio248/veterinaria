@@ -32,7 +32,7 @@ const closedEntry = entry({
 });
 
 function ok(overrides: Partial<Extract<HistoryLoadResult, { kind: "ok" }>> = {}): HistoryLoadResult {
-  return { kind: "ok", patient, page: { entries: [entry(), closedEntry], nextCursor: null }, filter: "todas", cursor: undefined, canCreate: true, ...overrides };
+  return { kind: "ok", patientId: PATIENT, patient, page: { entries: [entry(), closedEntry], nextCursor: null }, filter: "todas", cursor: undefined, canCreate: true, ...overrides };
 }
 
 const renderView = (result: HistoryLoadResult) => render(<ConsultationHistoryView result={result} patientId={PATIENT} />);
@@ -58,7 +58,7 @@ describe("history with results", () => {
     expect(items[1]).toHaveTextContent("Cerrada");
     expect(items[1]).toHaveTextContent("Dr. B");
     expect(items[1]).toHaveTextContent("Sano");
-    expect(within(items[0]).getByText("✎")).toHaveAttribute("aria-hidden", "true"); // icon + text, not color alone
+    expect(within(items[0]).getByText("Borrador").querySelector("svg")).toHaveAttribute("aria-hidden", "true"); // icon + text, not color alone
   });
 
   it("links each entry to its detail with a descriptive name", () => {
@@ -73,6 +73,21 @@ describe("history with results", () => {
     expect(document.body).not.toHaveTextContent(PATIENT);
     expect(document.body).not.toHaveTextContent("vet-a");
     expect(document.body).not.toHaveTextContent("c3000000");
+  });
+
+  it("links back to the expediente only for an active patient whose header was loaded", () => {
+    const { unmount } = renderView(ok());
+    expect(screen.getByRole("link", { name: "Expediente de Luna" })).toHaveAttribute("href", `/pacientes/${PATIENT}`);
+    unmount();
+    renderView(ok({ patient: { ...patient, active: false }, canCreate: false }));
+    expect(screen.queryByRole("link", { name: /^Expediente/ })).not.toBeInTheDocument();
+  });
+
+  it("keeps each entry's link name short; the card's «Ver» is decorative", () => {
+    renderView(ok());
+    const items = within(screen.getByRole("list")).getAllByRole("listitem");
+    expect(within(items[0]).getAllByRole("link")).toHaveLength(1);
+    expect(within(items[0]).getByText("Ver").closest("[aria-hidden]")).toHaveAttribute("aria-hidden", "true");
   });
 
   it("offers a new consultation only when allowed", () => {
@@ -98,18 +113,18 @@ describe("filters and pagination", () => {
   it("links to the next page with the backend cursor, keeping the filter", () => {
     renderView(ok({ filter: "cerradas", page: { entries: [closedEntry], nextCursor: "CURSOR_2" } }));
     const nav = screen.getByRole("navigation", { name: "Paginación" });
-    expect(within(nav).getByRole("link", { name: "Más antiguas →" })).toHaveAttribute(
+    expect(within(nav).getByRole("link", { name: "Más antiguas" })).toHaveAttribute(
       "href",
       `/consultas/paciente/${PATIENT}?estado=cerradas&cursor=CURSOR_2`,
     );
-    expect(within(nav).queryByRole("link", { name: "← Más recientes" })).not.toBeInTheDocument();
+    expect(within(nav).queryByRole("link", { name: "Más recientes" })).not.toBeInTheDocument();
   });
 
   it("on a later page links back to the first one", () => {
     renderView(ok({ cursor: "CURSOR_2", page: { entries: [closedEntry], nextCursor: null } }));
     const nav = screen.getByRole("navigation", { name: "Paginación" });
-    expect(within(nav).getByRole("link", { name: "← Más recientes" })).toHaveAttribute("href", `/consultas/paciente/${PATIENT}`);
-    expect(within(nav).queryByRole("link", { name: "Más antiguas →" })).not.toBeInTheDocument();
+    expect(within(nav).getByRole("link", { name: "Más recientes" })).toHaveAttribute("href", `/consultas/paciente/${PATIENT}`);
+    expect(within(nav).queryByRole("link", { name: "Más antiguas" })).not.toBeInTheDocument();
   });
 
   it("has no pagination on a single page", () => {
@@ -133,6 +148,14 @@ describe("empty and inactive", () => {
   it("explains an empty filter", () => {
     renderView(ok({ filter: "borradores", page: { entries: [], nextCursor: null } }));
     expect(screen.getByText("Este paciente no tiene borradores pendientes.")).toBeInTheDocument();
+  });
+
+  it("without the patient header (no patients:read): the history and its links still work", () => {
+    renderView(ok({ patient: null, canCreate: false, page: { entries: [closedEntry], nextCursor: "CURSOR_2" } }));
+    expect(screen.queryByText("Luna")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^Expediente/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Nueva consulta" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Más antiguas" })).toHaveAttribute("href", `/consultas/paciente/${PATIENT}?cursor=CURSOR_2`);
   });
 
   it("shows a deactivated patient's history with a notice and no new consultation", () => {

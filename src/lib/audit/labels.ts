@@ -22,7 +22,7 @@ const ENTITY_LABELS: Record<string, string> = {
   Visit: "Consulta",
   Appointment: "Cita",
   MedicalRecord: "Expediente",
-  Consultation: "Consulta",
+  Consultation: "Consulta clínica",
   FormDefinition: "Formulario",
   FormVersion: "Versión de formulario",
 };

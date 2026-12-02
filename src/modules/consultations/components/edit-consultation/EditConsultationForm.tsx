@@ -2,6 +2,7 @@
 
 import type { RenderedForm } from "../../ui/form-model";
 import Link from "next/link";
+import { BackLink, Button, ButtonLink } from "@/components/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ROUTES } from "@/lib/routes";
@@ -12,7 +13,6 @@ import { CONSULTATION_ERROR_MESSAGES } from "../../errors";
 import { closingFieldErrors } from "../../schema/consultation.schema";
 import type { ConsultationDetail } from "../../types";
 import { SOAP_FIELDS } from "../../ui/clinical-catalog";
-import clinical from "../clinical/clinical.module.scss";
 import { ConsultationForm } from "../consultation-form/ConsultationForm";
 import { useConsultationForm, type PreparedSave } from "../consultation-form/useConsultationForm";
 import { useUnsavedChangesWarning } from "../consultation-form/useUnsavedChangesWarning";
@@ -114,6 +114,9 @@ export const EDIT_LEAVE_PROMPTS = {
   /** close-uncertain / draft-unconfirmed: the outcome of an irreversible close isn't known yet (not "unsaved changes"). */
   uncertainClose:
     "No se ha podido confirmar si la consulta quedó cerrada. Si sales ahora, no podrás comprobarlo desde aquí y se descartarán los datos del formulario que no se hayan guardado. ¿Salir de todos modos?",
+  /** blocked (e.g. found CLOSED): nothing can be saved any more, so it isn't "unsaved changes" to keep editing. */
+  blocked:
+    "Esta consulta ya no se puede modificar desde aquí. Si sales, se perderán los datos de este formulario que no se guardaron; cópialos si los necesitas. ¿Salir de todos modos?",
 } as const;
 
 const FIELD_LABELS: ReadonlyMap<string, string> = new Map(SOAP_FIELDS.map((field) => [field.key, field.label]));
@@ -379,23 +382,23 @@ export function EditConsultationForm({ detail, intro, form: renderedForm = null,
     if (phase === "closed") return null;
     // Same conditions as the beforeunload warning: an unconfirmed close asks even with a clean form.
     if (closeUnconfirmed) return EDIT_LEAVE_PROMPTS.uncertainClose;
-    return form.dirty ? EDIT_LEAVE_PROMPTS.unsaved : null;
+    if (!form.dirty) return null;
+    return phase === "blocked" ? EDIT_LEAVE_PROMPTS.blocked : EDIT_LEAVE_PROMPTS.unsaved;
   }
 
   const detailHref = ROUTES.clinical.detail(detail.id);
   const canReload = (conflict || phase === "uncertain") && !form.readOnly;
+  const needsStateCheck = phase === "close-uncertain" || phase === "checking" || phase === "draft-unconfirmed";
+  const offersReload = !needsStateCheck && canReload;
   const statusActions =
-    phase === "close-uncertain" || phase === "checking" || phase === "draft-unconfirmed" ? (
-      <button type="button" className={styles.ghost} onClick={checkCurrentState} disabled={phase === "checking"}>
+    needsStateCheck ? (
+      <Button variant="ghost" onClick={checkCurrentState} disabled={phase === "checking"}>
         {phase === "checking" ? "Comprobando…" : phase === "draft-unconfirmed" ? "Comprobar de nuevo" : "Comprobar estado actual"}
-      </button>
-    ) : canReload ? (
-      <>
-        <p>{RELOAD_WARNING}</p>
-        <button type="button" className={styles.ghost} onClick={reloadCurrent} disabled={phase === "reloading"}>
-          {phase === "reloading" ? "Cargando…" : "Cargar versión actual"}
-        </button>
-      </>
+      </Button>
+    ) : offersReload ? (
+      <Button variant="ghost" onClick={reloadCurrent} disabled={phase === "reloading"}>
+        {phase === "reloading" ? "Cargando…" : "Cargar versión actual"}
+      </Button>
     ) : phase === "blocked" || phase === "closed" || form.readOnly ? (
       <Link href={detailHref} className={styles.statusLink}>
         Ver la consulta
@@ -408,9 +411,7 @@ export function EditConsultationForm({ detail, intro, form: renderedForm = null,
 
   return (
     <>
-      <Link href={detailHref} className={clinical.back}>
-        ← Ver consulta
-      </Link>
+      <BackLink href={detailHref}>Ver consulta</BackLink>
       {intro}
       <ConsultationForm
         afterFields={afterFields}
@@ -420,26 +421,26 @@ export function EditConsultationForm({ detail, intro, form: renderedForm = null,
         disabled={phase === "blocked" || phase === "close-uncertain"} /* nothing can be written: fields locked, local values kept visible */
         onSubmit={submit}
         statusActions={statusActions}
+        statusDetails={offersReload ? <p>{RELOAD_WARNING}</p> : undefined}
         actions={
           <>
-            <button type="submit" className={styles.primary} disabled={!canSave} aria-busy={phase === "submitting" || undefined}>
+            <Button type="submit" disabled={!canSave} aria-busy={phase === "submitting" || undefined}>
               {phase === "submitting" ? "Guardando…" : "Guardar cambios"}
-            </button>
+            </Button>
             {!form.readOnly && phase !== "closed" && (
-              <button
+              <Button
                 ref={closeButtonRef}
-                type="button"
-                className={styles.ghost}
+                variant="ghost"
                 onClick={requestClose}
                 disabled={!canClose}
                 aria-busy={phase === "closing" || undefined}
               >
                 {phase === "closing" ? "Cerrando…" : "Cerrar consulta"}
-              </button>
+              </Button>
             )}
-            <Link href={detailHref} className={styles.ghost}>
-              {form.dirty && phase !== "closed" ? "Cancelar" : "Volver a la consulta"}
-            </Link>
+            <ButtonLink href={detailHref} variant="ghost">
+              {form.dirty && phase !== "closed" && phase !== "blocked" ? "Cancelar" : "Volver a la consulta"}
+            </ButtonLink>
           </>
         }
       />

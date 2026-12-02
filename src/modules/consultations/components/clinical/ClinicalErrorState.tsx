@@ -1,5 +1,6 @@
 "use client";
 
+import { Button, EmptyState } from "@/components/ui";
 import styles from "./clinical.module.scss";
 
 /** The error digest Next.js attaches to server errors, if any (never the message). */
@@ -16,17 +17,18 @@ export function ClinicalErrorState({ error, retry }: { error: unknown; retry: ()
   const reference = errorReference(error);
   return (
     <main className={styles.page}>
-      <section className={styles.message} role="alert">
-        <h2 className={styles.messageTitle}>
-          <span aria-hidden="true">✖</span>
-          No se pudo mostrar esta pantalla
-        </h2>
-        <p>Ocurrió un error inesperado. Intenta de nuevo; si el problema continúa, avisa a la administración.</p>
-        {reference && <p>Referencia del error: {reference}</p>}
-        <button type="button" className={styles.primaryLink} onClick={() => retry()}>
-          Reintentar
-        </button>
-      </section>
+      <EmptyState
+        role="alert"
+        tone="error"
+        title="No se pudo mostrar esta pantalla"
+        description={
+          <>
+            <p>Ocurrió un error inesperado. Intenta de nuevo; si el problema continúa, avisa a la administración.</p>
+            {reference && <p>Referencia del error: {reference}</p>}
+          </>
+        }
+        action={<Button onClick={() => retry()}>Reintentar</Button>}
+      />
     </main>
   );
 }

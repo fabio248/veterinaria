@@ -1,10 +1,11 @@
-import Link from "next/link";
+import { Alert, BackLink, ButtonLink, Card, CardHeader, DescriptionList, Icon, PageHeader, PageSection } from "@/components/ui";
 import { ROUTES } from "@/lib/routes";
+import { PHYSICAL_EXAM_STATUS } from "../../constants";
 import type { DetailLoadResult } from "../../loaders/detail.loader";
 import type { ConsultationDetail } from "../../types";
-import { SOAP_FIELDS, VITAL_SIGN_FIELDS } from "../../ui/clinical-catalog";
+import { PHYSICAL_EXAM_SYSTEMS, SOAP_FIELDS, VITAL_SIGN_FIELDS } from "../../ui/clinical-catalog";
 import { formatDateTime, formatMeasurement } from "../../ui/format";
-import { physicalExamView, unrecordedCatalogSystems } from "../../ui/physical-exam-view";
+import { physicalExamView, unrecordedCatalogSystems, type PhysicalExamViewEntry } from "../../ui/physical-exam-view";
 import clinical from "../clinical/clinical.module.scss";
 import { ConsultationStatusBadge } from "../clinical/ConsultationStatusBadge";
 import { PageMessage } from "../clinical/PageMessage";
@@ -63,63 +64,66 @@ function DetailContent({ consultation, patient, canEdit, fields }: Omit<Extract<
   const closed = consultation.status === "CLOSED";
   return (
     <main className={clinical.page}>
-      <Link href={ROUTES.clinical.history(consultation.patientId)} className={clinical.back}>
-        ← {patient ? `Historial clínico de ${patient.name}` : "Historial clínico del paciente"}
-      </Link>
-
-      <div className={clinical.heading}>
-        <h1>
-          Consulta del <time dateTime={consultation.attendedAt.toISOString()}>{formatDateTime(consultation.attendedAt)}</time>
-        </h1>
-      </div>
-
+      <BackLink href={ROUTES.clinical.history(consultation.patientId)}>
+        {patient ? `Historial clínico de ${patient.name}` : "Historial clínico del paciente"}
+      </BackLink>
       {patient && <PatientClinicalHeaderCard patient={patient} />}
-
-      <dl className={styles.meta} aria-label="Datos de la consulta">
-        <dt>Estado</dt>
-        <dd>
-          <ConsultationStatusBadge status={consultation.status} />
-        </dd>
-        <dt>Fecha de atención</dt>
-        <dd>{formatDateTime(consultation.attendedAt)}</dd>
-        {consultation.closedAt && (
+      <PageHeader
+        title={
           <>
-            <dt>Fecha de cierre</dt>
-            <dd>
-              <time dateTime={consultation.closedAt.toISOString()}>{formatDateTime(consultation.closedAt)}</time>
-            </dd>
+            Consulta del <time dateTime={consultation.attendedAt.toISOString()}>{formatDateTime(consultation.attendedAt)}</time>
           </>
-        )}
-        <dt>Veterinario responsable</dt>
-        <dd>{consultation.veterinarian.name}</dd>
-        {consultation.visit && (
-          <>
-            <dt>Motivo de la visita</dt>
-            <dd>
-              Turno {consultation.visit.queueEntry.turnNumber}
-              {consultation.visit.queueEntry.reasons.length > 0
-                ? ` · ${consultation.visit.queueEntry.reasons.map((reason) => VISIT_REASON_LABEL[reason]).join(", ")}`
-                : ""}
-            </dd>
-          </>
-        )}
-      </dl>
+        }
+        actions={
+          canEdit ? (
+            <ButtonLink href={ROUTES.clinical.edit(consultation.id)} iconStart="edit">
+              Editar borrador
+            </ButtonLink>
+          ) : undefined
+        }
+      />
 
-      <p className={clinical.notice}>
-        <span aria-hidden="true">{closed ? "🔒" : "✎"}</span>
+      <Card padding="sm">
+        <DescriptionList
+          label="Datos de la consulta"
+          items={[
+            { key: "status", term: "Estado", detail: <ConsultationStatusBadge status={consultation.status} /> },
+            { key: "attended", term: "Fecha de atención", detail: formatDateTime(consultation.attendedAt) },
+            ...(consultation.closedAt
+              ? [
+                  {
+                    key: "closed",
+                    term: "Fecha de cierre",
+                    detail: <time dateTime={consultation.closedAt.toISOString()}>{formatDateTime(consultation.closedAt)}</time>,
+                  },
+                ]
+              : []),
+            { key: "vet", term: "Veterinario responsable", detail: consultation.veterinarian.name },
+            ...(consultation.visit
+              ? [
+                  {
+                    key: "visit",
+                    term: "Motivo de la visita",
+                    detail: `Turno ${consultation.visit.queueEntry.turnNumber}${
+                      consultation.visit.queueEntry.reasons.length > 0
+                        ? ` · ${consultation.visit.queueEntry.reasons.map((reason) => VISIT_REASON_LABEL[reason]).join(", ")}`
+                        : ""
+                    }`,
+                  },
+                ]
+              : []),
+          ]}
+        />
+      </Card>
+
+      <Alert tone="info" icon={closed ? "lock" : "edit"}>
         {closed
           ? "Consulta cerrada: solo lectura. No se puede modificar ni reabrir."
           : "Borrador: la consulta aún no está cerrada y puede completarse."}
-      </p>
+      </Alert>
 
-      {canEdit && (
-        <Link href={ROUTES.clinical.edit(consultation.id)} className={clinical.primaryLink}>
-          Editar borrador
-        </Link>
-      )}
-
-      <SoapBlock consultation={consultation} />
       <VitalsBlock consultation={consultation} />
+      <SoapBlock consultation={consultation} />
       <PhysicalExamBlock stored={consultation.physicalExam} />
       {fields && <ConfigurableFieldsBlock fields={fields} />}
       <LegacyExtraDataBlock stored={consultation.extraData} />
@@ -127,77 +131,90 @@ function DetailContent({ consultation, patient, canEdit, fields }: Omit<Extract<
   );
 }
 
+const notRecorded = <span className={styles.empty}>{NOT_RECORDED}</span>;
+
 function SoapBlock({ consultation }: { consultation: ConsultationDetail }) {
   return (
-    <section className={styles.section} aria-labelledby="detalle-soap">
-      <h2 id="detalle-soap">Motivo y notas SOAP</h2>
-      <dl className={styles.blocks}>
-        {SOAP_FIELDS.map(({ key, label }) => (
-          <div key={key}>
-            <dt>{label}</dt>
-            <dd>{consultation[key] ?? <span className={styles.empty}>{NOT_RECORDED}</span>}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
+    <Card as="section" aria-labelledby="detalle-soap">
+      <CardHeader titleId="detalle-soap" title="Motivo y notas SOAP" />
+      <DescriptionList
+        layout="single"
+        empty={notRecorded}
+        items={SOAP_FIELDS.map(({ key, label }) => ({ key, term: label, detail: consultation[key] }))}
+      />
+    </Card>
   );
 }
 
+/**
+ * Vital signs as compact tiles. Values are never flagged here: the app has no
+ * reference ranges by species (VITAL_SIGN_FIELDS has units only), and a range
+ * shown without one would be invented. DescriptionList's `alert` is ready for
+ * when ranges exist.
+ */
 function VitalsBlock({ consultation }: { consultation: ConsultationDetail }) {
   return (
-    <section className={styles.section} aria-labelledby="detalle-vitales">
-      <h2 id="detalle-vitales">Signos vitales</h2>
-      <dl className={styles.vitals}>
-        {VITAL_SIGN_FIELDS.map(({ key, label, unit, unitName }) => {
+    <PageSection title="Signos vitales">
+      <DescriptionList
+        layout="tiles"
+        empty={notRecorded}
+        items={VITAL_SIGN_FIELDS.map(({ key, label, unit, unitName }) => {
           const value = consultation[key];
-          return (
-            <div key={key}>
-              <dt>{label}</dt>
-              <dd>
-                {value === null ? (
-                  <span className={styles.empty}>{NOT_RECORDED}</span>
-                ) : (
-                  <>
-                    {formatMeasurement(value)} <abbr title={unitName}>{unit}</abbr>
-                  </>
-                )}
-              </dd>
-            </div>
-          );
+          return {
+            key,
+            term: label,
+            detail:
+              value === null ? null : (
+                <>
+                  {formatMeasurement(value)} <abbr title={unitName}>{unit}</abbr>
+                </>
+              ),
+          };
         })}
-      </dl>
-    </section>
+      />
+    </PageSection>
+  );
+}
+
+/** «Anormal» is a finding that needs attention: warning tone with icon and its text, never color alone. */
+function ExamEntry({ entry }: { entry: PhysicalExamViewEntry }) {
+  const abnormal = entry.status === PHYSICAL_EXAM_STATUS.ABNORMAL;
+  return (
+    <li className={abnormal ? styles.systemAbnormal : styles.system}>
+      {abnormal && <Icon name="warning" className={styles.systemIcon} />}
+      <span className={styles.systemName}>
+        {entry.label}
+        {entry.additional && <span className={styles.empty}> (sistema adicional)</span>}
+      </span>
+      <span className={entry.status === PHYSICAL_EXAM_STATUS.NORMAL || abnormal ? styles.systemStatus : styles.systemStatusMuted}>{entry.statusLabel}</span>
+      {entry.notes && <span className={styles.systemNotes}>{entry.notes}</span>}
+    </li>
   );
 }
 
 function PhysicalExamBlock({ stored }: { stored: unknown }) {
   const entries = physicalExamView(stored);
   const unrecorded = unrecordedCatalogSystems(stored);
+  const recorded = PHYSICAL_EXAM_SYSTEMS.length - unrecorded.length;
   return (
-    <section className={styles.section} aria-labelledby="detalle-examen">
-      <h2 id="detalle-examen">Examen físico por sistemas</h2>
+    <PageSection title="Examen físico por sistemas" meta={entries.length > 0 ? `${recorded} de ${PHYSICAL_EXAM_SYSTEMS.length} sistemas registrados` : undefined}>
       {entries.length === 0 ? (
         <p className={styles.empty}>No se registró examen físico por sistemas.</p>
       ) : (
-        <ul className={styles.systems}>
-          {entries.map((entry) => (
-            <li key={entry.key}>
-              <span className={styles.systemName}>
-                {entry.label}
-                {entry.additional && <span className={styles.empty}> (sistema adicional)</span>}
-              </span>
-              <span className={styles.systemStatus}>{entry.statusLabel}</span>
-              {entry.notes && <span className={styles.systemNotes}>{entry.notes}</span>}
-            </li>
-          ))}
-        </ul>
+        <Card padding="none">
+          <ul className={styles.systems}>
+            {entries.map((entry) => (
+              <ExamEntry key={entry.key} entry={entry} />
+            ))}
+          </ul>
+        </Card>
       )}
       {entries.length > 0 && unrecorded.length > 0 && (
         <p className={styles.empty}>
           {NOT_RECORDED}: {unrecorded.join(", ")}.
         </p>
       )}
-    </section>
+    </PageSection>
   );
 }
 

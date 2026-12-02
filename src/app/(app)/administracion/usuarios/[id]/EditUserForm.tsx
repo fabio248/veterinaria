@@ -1,11 +1,12 @@
 "use client";
 
 import { useActionState } from "react";
+import { Button, ButtonLink, Field, Input, Select } from "@/components/ui";
+import { ROUTES } from "@/lib/routes";
 import type { updateUser } from "@/lib/users/actions";
 import type { RoleOption, UpdateUserFormState, UserDetail } from "@/lib/users/types";
-import { FormField } from "../FormField";
 import { FormStatus } from "../FormStatus";
-import { RoleSelect } from "../RoleSelect";
+import { RoleOptions } from "../RoleOptions";
 import styles from "../users.module.scss";
 
 type BoundUpdateUser = (prev: UpdateUserFormState, formData: FormData) => ReturnType<typeof updateUser>;
@@ -22,23 +23,32 @@ const initialState: UpdateUserFormState = {};
 export function EditUserForm({ user, roles, action }: EditUserFormProps) {
   const [state, formAction, pending] = useActionState(action, initialState);
   const errors = state.fieldErrors ?? {};
+  const roleId = state.values?.roleId ?? user.roleId;
 
   return (
     <form action={formAction} className={styles.form} noValidate>
-      <FormField
-        id="name"
-        label="Nombre completo"
-        errors={errors.name}
-        inputProps={{ defaultValue: state.values?.name ?? user.name, autoComplete: "off", required: true }}
-      />
-      <FormField id="roleId" label="Rol" errors={errors.roleId}>
-        <RoleSelect key={state.values?.roleId ?? user.roleId} roles={roles} defaultValue={state.values?.roleId ?? user.roleId} invalid={Boolean(errors.roleId)} />
-      </FormField>
+      <Field id="name" label="Nombre completo" error={errors.name} required>
+        <Input name="name" defaultValue={state.values?.name ?? user.name} autoComplete="off" />
+      </Field>
+      <Field
+        id="roleId"
+        label="Rol"
+        hint="El rol define qué puede ver y hacer. El cambio queda en la bitácora."
+        error={errors.roleId}
+        required
+      >
+        <Select key={roleId} name="roleId" defaultValue={roleId}>
+          <RoleOptions roles={roles} />
+        </Select>
+      </Field>
       <FormStatus state={state} />
       <div className={styles.actions}>
-        <button type="submit" className={styles.primary} disabled={pending}>
+        <Button type="submit" loading={pending}>
           {pending ? "Guardando…" : "Guardar cambios"}
-        </button>
+        </Button>
+        <ButtonLink href={ROUTES.admin.users} variant="secondary">
+          Cancelar
+        </ButtonLink>
       </div>
     </form>
   );

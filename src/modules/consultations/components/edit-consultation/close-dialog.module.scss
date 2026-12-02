@@ -1,17 +1,25 @@
-// Close-confirmation dialog. Semantic tokens only; focus left to the global ring.
+@use '../../../../styles/variables' as *;
+
+// Close-confirmation dialog: the same look as the shared Dialog (kept native here for its
+// focus-on-Cancel and jsdom fallback). Semantic tokens only; focus left to the global ring.
 
 .dialog {
   width: min(100% - 32px, 480px);
   padding: 24px;
   margin: auto;
   color: var(--content-primary);
-  background: var(--surface-card);
+  background: var(--surface-raised);
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
+  border-radius: $radius-lg;
+  box-shadow: var(--shadow-raised);
+
+  &::backdrop {
+    background: var(--surface-scrim);
+  }
 
   h2 {
     margin-bottom: 12px;
-    font-size: 1.25rem;
+    font-size: 22px;
   }
 }
 
@@ -25,22 +33,15 @@
 .missing {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 12px 16px;
-  color: var(--feedback-warning);
-  background: var(--feedback-warning-subtle);
-  border-radius: var(--radius-md);
-
-  ul {
-    padding-left: 20px;
-    margin: 0;
-  }
+  gap: 4px;
+  padding-left: 20px;
+  margin: 0;
 }
 
 .actions {
   display: flex;
   flex-wrap: wrap;
+  gap: 8px;
   justify-content: flex-end;
-  gap: 12px;
   margin-top: 20px;
 }

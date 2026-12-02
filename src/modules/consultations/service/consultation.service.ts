@@ -72,10 +72,25 @@ function authorize(actor: SessionUser, permission: PermissionKey): void {
   if (!can(actor, permission)) throw new ForbiddenError(permission);
 }
 
-/** Cuts text to a preview by characters (code points), adding an ellipsis when cut. */
+/**
+ * Writes return the full clinical record (findDetailInTx), so they need
+ * consultations:read as well as consultations:write.
+ */
+function authorizeWrite(actor: SessionUser): void {
+  authorize(actor, CONSULTATION_PERMISSIONS.write);
+  authorize(actor, CONSULTATION_PERMISSIONS.read);
+}
+
+const graphemes = new Intl.Segmenter("es", { granularity: "grapheme" });
+
+/**
+ * Cuts text to a preview by user-perceived characters (graphemes), so a
+ * multi-code-point emoji or a decomposed accent is never split. Adds an
+ * ellipsis when cut.
+ */
 function preview(text: string | null): string | null {
   if (!text) return null;
-  const characters = Array.from(text);
+  const characters = Array.from(graphemes.segment(text), ({ segment }) => segment);
   if (characters.length <= CONSULTATION_PREVIEW_LENGTH) return text;
   return `${characters.slice(0, CONSULTATION_PREVIEW_LENGTH).join("").trimEnd()}…`;
 }
@@ -292,10 +307,10 @@ function isUniqueViolation(error: unknown): boolean {
  * New DRAFT for an active patient. SOAP, vitals and exam may be partial or
  * absent. The responsible veterinarian is the actor; status, version and
  * clinicalDataVersion are set here, never from input.
- * Permission: CONSULTATION_PERMISSIONS.write.
+ * Permission: CONSULTATION_PERMISSIONS.write and .read.
  */
 export async function createConsultationDraft(actor: SessionUser, input: unknown): Promise<ConsultationDetail> {
-  authorize(actor, CONSULTATION_PERMISSIONS.write);
+  authorizeWrite(actor);
   const { patientId, visitId, ...fields } = parseConsultationInput(createConsultationDraftSchema, input);
 
   try {
@@ -338,10 +353,10 @@ export async function createConsultationDraft(actor: SessionUser, input: unknown
  * no audit row; the current detail is returned. auditedUpdate always updates
  * and bumps, so it is only called when there is a real change, and only with
  * the changed fields.
- * Permission: CONSULTATION_PERMISSIONS.write.
+ * Permission: CONSULTATION_PERMISSIONS.write and .read.
  */
 export async function updateConsultationDraft(actor: SessionUser, input: unknown): Promise<ConsultationDetail> {
-  authorize(actor, CONSULTATION_PERMISSIONS.write);
+  authorizeWrite(actor);
   const { id, expectedVersion, ...fields } = parseConsultationInput(updateConsultationDraftSchema, input);
   const changes = pickConsultationChanges(fields);
 
@@ -376,17 +391,17 @@ export async function updateConsultationDraft(actor: SessionUser, input: unknown
  * the database clock; they are separate events and are never compared with
  * closedAt. Switching to PostgreSQL now() would need raw SQL outside
  * auditedUpdate, losing its version check and audit row.
- * Permission: CONSULTATION_PERMISSIONS.write.
+ * Permission: CONSULTATION_PERMISSIONS.write and .read.
  */
 export async function closeConsultation(actor: SessionUser, input: unknown): Promise<ConsultationDetail> {
-  authorize(actor, CONSULTATION_PERMISSIONS.write);
+  authorizeWrite(actor);
   const { id, expectedVersion, ...fields } = parseConsultationInput(closeConsultationSchema, input);
   const changes = pickConsultationChanges(fields);
 
   return runConsultationWrite(async (tx) => {
-    const locked = await lockEditableDraft(tx, id, expectedVersion);
-    assertClosable({ chiefComplaint: locked.chiefComplaint, diagnosis: locked.diagnosis, plan: locked.plan }, changes);
+    await lockEditableDraft(tx, id, expectedVersion);
     const stored = await consultationRepository.findEditableFields(tx, id);
+    assertClosable(stored, changes);
     // Required configurable fields are checked on what gets written, with the form it is closed with.
     const version = await consultationForm(tx, changes.formVersionId, stored.formVersionId);
     const resolved = withFieldValues(changes, version, stored.fieldValues);

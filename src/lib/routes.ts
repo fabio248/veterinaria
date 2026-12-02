@@ -13,6 +13,8 @@ export const ROUTES = {
   arrivalPatient: (patientId: string) => `/llegada/paciente/${encodeURIComponent(patientId)}`,
   arrivalTicket: (entryId: string) => `/llegada/turno/${encodeURIComponent(entryId)}`,
   queue: '/cola',
+  /** Shared UI component catalog (development only; see src/components/ui/README.md). */
+  componentCatalog: '/componentes',
   /** Expediente; `visitId` = the consultation just started from the queue. */
   patientRecord: (patientId: string, options?: { visitId?: string }) =>
     `/pacientes/${encodeURIComponent(patientId)}${options?.visitId ? `?visita=${encodeURIComponent(options.visitId)}` : ''}`,

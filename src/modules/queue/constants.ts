@@ -21,3 +21,11 @@ export const WAITING_LIST_STATUSES: readonly QueueStatus[] = [WAITING, CALLED]
 export function canTransition(from: QueueStatus, to: QueueStatus): boolean {
   return (QUEUE_TRANSITIONS[from] as readonly QueueStatus[]).includes(to)
 }
+
+/**
+ * The turn the next arrival of the day gets: turns start at 1 and are never reused.
+ * Mirrors the assignment in `enqueueInTransaction` (queue.service.ts); keep them in sync.
+ */
+export function nextTurnNumber(lastTurnNumber: number | null | undefined): number {
+  return (lastTurnNumber ?? 0) + 1
+}

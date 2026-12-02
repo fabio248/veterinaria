@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import styles from "../new-consultation/new-consultation.module.scss";
+import { Alert, Button } from "@/components/ui";
 import dialogStyles from "./close-dialog.module.scss";
 
 export type MissingClosingField = { field: string; label: string; message: string };
@@ -59,28 +59,25 @@ export function CloseConsultationDialog({ missing, hasPendingChanges, onConfirm,
         </p>
         {hasPendingChanges && canConfirm && <p>Los cambios sin guardar del formulario se guardarán en el mismo cierre.</p>}
         {!canConfirm && (
-          <div role="alert" className={dialogStyles.missing}>
-            <p>
-              <span aria-hidden="true">⚠</span> Para cerrar, completa:
-            </p>
-            <ul>
+          <Alert role="alert" tone="warning" title="Para cerrar, completa:">
+            <ul className={dialogStyles.missing}>
               {missing.map((item) => (
                 <li key={item.field}>
                   <strong>{item.label}:</strong> {item.message}
                 </li>
               ))}
             </ul>
-          </div>
+          </Alert>
         )}
       </div>
       <div className={dialogStyles.actions}>
-        <button ref={cancelRef} type="button" className={styles.ghost} onClick={onCancel}>
+        <Button ref={cancelRef} variant="ghost" onClick={onCancel}>
           {canConfirm ? "Cancelar" : "Volver al formulario"}
-        </button>
+        </Button>
         {canConfirm && (
-          <button type="button" className={styles.primary} onClick={onConfirm}>
+          <Button onClick={onConfirm}>
             Sí, cerrar consulta
-          </button>
+          </Button>
         )}
       </div>
     </dialog>

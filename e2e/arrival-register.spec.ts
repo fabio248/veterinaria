@@ -58,13 +58,21 @@ test('registers a new patient with the suggested file number', async ({ page }) 
   await expect(page.getByText('Sugerido')).toBeVisible()
   await expect(page.getByLabel('Nombre', { exact: true })).toHaveValue(petName)
 
-  await page.getByRole('button', { name: 'Guardar y agregar a la cola' }).click()
-  await expect(page.getByText('Faltan 4 datos')).toBeVisible()
+  // Three steps (Mascota, Propietario, Hoy): «Siguiente» checks only the step on screen.
+  const next = page.getByRole('button', { name: /^Siguiente/ })
+  await next.click()
+  await expect(page.getByText('Faltan 2 datos')).toBeVisible()
 
   await page.getByText('Felino').click()
   await page.getByText('Hembra').click()
+  await next.click()
+  await expect(page.getByRole('heading', { name: 'Propietario', exact: true })).toBeVisible()
+  await next.click()
+  await expect(page.getByText('Faltan 2 datos')).toBeVisible()
+
   await page.getByLabel('Nombres').fill('Prueba')
   await page.getByLabel('Apellidos').fill('Automática')
+  await next.click()
   await page.getByRole('button', { name: 'Guardar y agregar a la cola' }).click()
 
   await expect(page).toHaveURL(/\/llegada\/turno\//)

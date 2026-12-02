@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useId, useState } from 'react'
 
 import { TextField } from '@/components/form/TextField'
+import { Button, Icon } from '@/components/ui'
 import { errorMessage } from '@/i18n/es/errors'
 import { fileNumberEditCopy as copy, recordCopy } from '@/i18n/es/queue'
 import { api } from '@/lib/http/api-client'
@@ -34,21 +35,22 @@ export function FileNumberEditor({ patientId, fileNumber }: { patientId: string;
   if (!editing) {
     return (
       <p className={styles['file-number-editor']}>
-        <span className={styles['file-number-editor__value']}>
-          {recordCopy.title} {fileNumber}
+        <span>
+          {recordCopy.title} <strong className={styles['file-number-editor__value']}>{fileNumber}</strong>
         </span>
-        <button
-          type="button"
+        <Button
+          variant="text"
+          size="sm"
           onClick={() => {
             setValue(fileNumber)
             setEditing(true)
           }}
-          className={styles['file-number-editor__link']}
         >
           {copy.change}
-        </button>
+        </Button>
         {saved ? (
           <span role="status" id={statusId} className={styles['file-number-editor__saved']}>
+            <Icon name="check" />
             {copy.saved(saved)}
           </span>
         ) : null}
@@ -76,12 +78,12 @@ export function FileNumberEditor({ patientId, fileNumber }: { patientId: string;
         error={save.isError ? errorMessage(save.error) : undefined}
       />
       <div className={styles['file-number-editor__actions']}>
-        <button type="submit" disabled={save.isPending} className={styles['file-number-editor__save']}>
+        <Button type="submit" disabled={save.isPending} aria-busy={save.isPending || undefined}>
           {save.isPending ? copy.saving : copy.save}
-        </button>
-        <button type="button" onClick={() => setEditing(false)} className={styles['file-number-editor__link']}>
+        </Button>
+        <Button variant="ghost" onClick={() => setEditing(false)}>
           {copy.cancel}
-        </button>
+        </Button>
       </div>
     </form>
   )

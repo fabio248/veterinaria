@@ -2,18 +2,23 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 
 import { can, requirePagePermission } from '@/lib/auth/authorize'
-import { FormScope } from '@/generated/prisma/enums'
-import { ROUTES } from '@/lib/routes'
 import { DynamicFieldsView } from '@/modules/forms/components/DynamicFieldsView'
 import { toUiValues } from '@/modules/forms/definition/ui-values'
 import { retiredKeys } from '@/modules/forms/definition/values'
 import { loadCurrentForm, loadRecordFields } from '@/modules/forms/service/form-render'
 import { PatientProfileForm } from '@/modules/patients/components/PatientProfileForm'
-import Link from 'next/link'
 import { SpeciesIcon } from '@/components/SpeciesIcon'
-import { QueueStatus } from '@/generated/prisma/enums'
-import { SPECIES_LABEL, VISIT_REASON_LABEL } from '@/i18n/es/enums'
+import { ButtonLink, Card, CardHeader, DescriptionList, PageHeader } from '@/components/ui'
+import { FormScope, PatientSex, QueueStatus } from '@/generated/prisma/enums'
+import { SEX_LABEL, SPECIES_LABEL, VISIT_REASON_LABEL } from '@/i18n/es/enums'
+import { formatAge } from '@/i18n/es/format'
+import { patientRecordCopy as recordText } from '@/i18n/es/patient-record'
 import { recordCopy as copy } from '@/i18n/es/queue'
+import { ROUTES } from '@/lib/routes'
+import { clinicToday } from '@/lib/time/clinic-date'
+import { LatestConsultationCard } from '@/modules/consultations/components/latest/LatestConsultationCard'
+import { loadLatestConsultation } from '@/modules/consultations/loaders/latest-consultation.loader'
+import { ageInMonths } from '@/modules/patients/age'
 import { maskPhone } from '@/modules/people/phone'
 import { patientService } from '@/modules/patients/service/patient.service'
 
@@ -32,13 +37,17 @@ function displayName(person: { firstNames: string; lastNames: string }) {
 }
 
 /**
- * Hand-off target of «Iniciar atención». Placeholder until the consultation workstream
- * builds the clinical record: it shows who is being attended and lets the queue continue.
+ * Hand-off target of «Iniciar atención»: who is being attended, the owner, and (only with
+ * consultations:read) the latest consultation. The queue continues from here.
  */
 export default async function PatientRecordPage({ params, searchParams }: PageProps<'/pacientes/[pacienteId]'>) {
   const user = await requirePagePermission('patients:read')
   const [{ pacienteId }, { visita }] = await Promise.all([params, searchParams])
-  const summary = await patientService.getRecordSummary(pacienteId, typeof visita === 'string' ? visita : null)
+  const [summary, latestConsultation] = await Promise.all([
+    patientService.getRecordSummary(pacienteId, typeof visita === 'string' ? visita : null),
+    // Null without consultations:read, and then nothing clinical is queried.
+    loadLatestConsultation(user, pacienteId),
+  ])
   if (!summary) notFound()
 
   const { patient, visit, isFirstVisit, openEntry } = summary
@@ -61,38 +70,67 @@ export default async function PatientRecordPage({ params, searchParams }: PagePr
     banner = copy.preview
   }
 
+  const species = patient.speciesOther ?? SPECIES_LABEL[patient.species]
+  const age = patient.birthDate
+    ? formatAge(ageInMonths(patient.birthDate.toISOString().slice(0, 10), clinicToday()), patient.birthDateEstimated)
+    : null
+
   return (
     <article className={styles.paciente}>
-      <header className={styles['paciente__header']}>
-        <span className={styles['paciente__icon']}>
-          <SpeciesIcon species={patient.species} label={patient.speciesOther ?? undefined} />
-        </span>
-        <div>
-          <FileNumberEditor patientId={patient.id} fileNumber={patient.fileNumber} />
-          <h1 className={styles['paciente__name']}>{patient.name}</h1>
-          <p className={styles['paciente__meta']}>
-            {patient.speciesOther ?? SPECIES_LABEL[patient.species]}
-            {patient.breed ? ` · ${patient.breed}` : ''}
-          </p>
-        </div>
-      </header>
+      <PageHeader
+        back={{ href: ROUTES.queue, label: copy.backToQueue }}
+        media={
+          // Decorative: the species is written in the description.
+          <span className={styles['paciente__icon']} aria-hidden="true">
+            <SpeciesIcon species={patient.species} label={patient.speciesOther ?? undefined} />
+          </span>
+        }
+        eyebrow={<FileNumberEditor patientId={patient.id} fileNumber={patient.fileNumber} />}
+        title={patient.name}
+        description={patient.breed ? `${species} · ${patient.breed}` : species}
+      />
 
-      <p className={`${styles['paciente__banner']} ${entry ? '' : styles['paciente__banner--preview']}`} role="status">
-        {banner}
-      </p>
+      <DescriptionList
+        layout="tiles"
+        label={recordText.facts}
+        empty={recordText.notRecorded}
+        items={[
+          { key: 'sex', term: recordText.sex, detail: patient.sex === PatientSex.UNKNOWN ? null : SEX_LABEL[patient.sex] },
+          { key: 'age', term: recordText.age, detail: age },
+        ]}
+      />
 
-      <dl className={styles['paciente__owner']}>
-        <dt>{copy.owner}</dt>
-        <dd>
-          {displayName(patient.owner)}
-          {patient.owner.phone ? ` · ${maskPhone(patient.owner.phone)}` : ''}
-        </dd>
-      </dl>
+      <Card as="section" padding="sm" aria-labelledby="atencion-hoy">
+        <CardHeader size="sm" titleId="atencion-hoy" title={recordText.visit} />
+        <p className={entry ? styles['paciente__status'] : styles['paciente__status--preview']} role="status">
+          {banner}
+        </p>
+        {visit && entry?.status === QueueStatus.IN_CONSULTATION ? (
+          <ButtonLink href={ROUTES.clinical.forVisit(visit.id)} variant="primary" iconEnd="chevron-right">
+            {copy.openConsultation}
+          </ButtonLink>
+        ) : null}
+        <RecordActions
+          entryId={entry?.id ?? null}
+          isInConsultation={entry?.status === QueueStatus.IN_CONSULTATION}
+          openEntry={openEntry}
+        />
+      </Card>
 
-      <section className={styles['paciente__datos']} aria-labelledby="datos-paciente-titulo">
-        <h2 id="datos-paciente-titulo" className={styles['paciente__section-title']}>
-          {copy.profileTitle}
-        </h2>
+      <Card as="section" padding="sm" aria-labelledby="propietario">
+        <CardHeader size="sm" titleId="propietario" title={copy.owner} />
+        <DescriptionList
+          items={[
+            { key: 'name', term: recordText.ownerName, detail: displayName(patient.owner) },
+            ...(patient.owner.phone ? [{ key: 'phone', term: recordText.phone, detail: maskPhone(patient.owner.phone) }] : []),
+            ...(broughtBy ? [{ key: 'brought', term: recordText.broughtBy, detail: broughtBy }] : []),
+          ]}
+        />
+      </Card>
+
+      {/* «Datos del paciente» (dynamic expediente): autosaved with the current form, or read-only with its own version. */}
+      <Card as="section" padding="sm" aria-labelledby="datos-paciente-titulo">
+        <CardHeader size="sm" titleId="datos-paciente-titulo" title={copy.profileTitle} />
         {canEdit && currentForm ? (
           <PatientProfileForm
             patientId={patient.id}
@@ -113,24 +151,9 @@ export default async function PatientRecordPage({ params, searchParams }: PagePr
         ) : (
           <DynamicFieldsView definition={fields.definition} values={fields.values} retiredDefinitions={fields.retired} headingLevel={3} />
         )}
-      </section>
+      </Card>
 
-      <nav className={styles['paciente__links']} aria-label={copy.linksLabel}>
-        {visit && entry?.status === QueueStatus.IN_CONSULTATION ? (
-          <Link href={ROUTES.clinical.forVisit(visit.id)} className={styles['paciente__link']}>
-            {copy.openConsultation}
-          </Link>
-        ) : null}
-        <Link href={ROUTES.clinical.history(patient.id)} className={styles['paciente__link']}>
-          {copy.clinicalHistory}
-        </Link>
-      </nav>
-
-      <RecordActions
-        entryId={entry?.id ?? null}
-        isInConsultation={entry?.status === QueueStatus.IN_CONSULTATION}
-        openEntry={openEntry}
-      />
+      {latestConsultation ? <LatestConsultationCard result={latestConsultation} patientId={patient.id} /> : null}
     </article>
   )
 }

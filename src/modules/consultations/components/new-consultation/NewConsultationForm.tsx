@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { BackLink, Button, ButtonLink } from "@/components/ui";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type ReactNode } from "react";
 import { ROUTES } from "@/lib/routes";
 import type { ConsultationActionErrorCode } from "../../actions/action-result";
 import { createConsultationDraftAction } from "../../actions/consultation.actions";
-import clinical from "../clinical/clinical.module.scss";
 import { ConsultationForm } from "../consultation-form/ConsultationForm";
 import { useConsultationForm } from "../consultation-form/useConsultationForm";
 import { useUnsavedChangesWarning } from "../consultation-form/useUnsavedChangesWarning";
@@ -162,9 +162,7 @@ export function NewConsultationForm({ patientId, intro, form: renderedForm = nul
 
   return (
     <>
-      <Link href={history} className={clinical.back}>
-        ← Historial clínico
-      </Link>
+      <BackLink href={history}>Historial clínico</BackLink>
       {intro}
       <ConsultationForm
         form={form}
@@ -174,12 +172,12 @@ export function NewConsultationForm({ patientId, intro, form: renderedForm = nul
         statusActions={statusActions}
         actions={
           <>
-            <button type="submit" className={styles.primary} disabled={phase !== "idle"} aria-busy={phase === "submitting" || undefined}>
+            <Button type="submit" disabled={phase !== "idle"} aria-busy={phase === "submitting" || undefined}>
               {phase === "submitting" ? "Guardando…" : phase === "created" ? "Borrador creado" : "Guardar borrador"}
-            </button>
-            <Link href={history} className={styles.ghost}>
+            </Button>
+            <ButtonLink href={history} variant="ghost">
               {phase === "created" ? "Volver al historial" : "Cancelar"}
-            </Link>
+            </ButtonLink>
           </>
         }
       />

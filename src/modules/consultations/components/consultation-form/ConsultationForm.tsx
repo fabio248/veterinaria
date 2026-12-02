@@ -8,6 +8,7 @@ import { PhysicalExamSection } from "./PhysicalExamSection";
 import { SoapSection } from "./SoapSection";
 import type { ConsultationFormState } from "./useConsultationForm";
 import { VitalSignsSection } from "./VitalSignsSection";
+import { Alert, InlineMessage } from "@/components/ui";
 
 export type ConsultationFormProps = {
   form: ConsultationFormState;
@@ -28,6 +29,8 @@ export type ConsultationFormProps = {
   actions?: ReactNode;
   /** Extra content inside the status message, e.g. "Cargar versión actual" on a conflict. */
   statusActions?: ReactNode;
+  /** Text under the form status message (not buttons: those go in statusActions). */
+  statusDetails?: ReactNode;
   /** Read-only content after the fields, e.g. values of retired configurable fields. */
   afterFields?: ReactNode;
 };
@@ -39,6 +42,10 @@ export type ConsultationFormProps = {
  *
  * Read-only (closed consultation), busy and disabled states disable every
  * control through one native `<fieldset disabled>`.
+ *
+ * Layout only depends on the form's own width (container query): one column
+ * on phones and tablets, SOAP | vital signs + exam on a wide desktop, with
+ * compact one-line vital and exam rows from desktop width.
  */
 export function ConsultationForm({
   form,
@@ -48,6 +55,7 @@ export function ConsultationForm({
   onSubmit,
   actions,
   statusActions,
+  statusDetails,
   afterFields,
 }: ConsultationFormProps) {
   const disabled = form.readOnly || busy || disabledByScreen;
@@ -64,45 +72,53 @@ export function ConsultationForm({
       }}
     >
       {form.readOnly && (
-        <p className={styles.readOnlyNotice}>
-          <span aria-hidden="true">🔒</span>
+        <Alert tone="info" icon="lock">
           Consulta cerrada: solo lectura. No se puede modificar ni reabrir.
-        </p>
+        </Alert>
       )}
       {/* Unnamed on purpose: it only disables every control at once; each section is its own labelled region. */}
       <fieldset className={styles.fields} disabled={disabled}>
         <SoapSection idPrefix={idPrefix} values={form.values.text} errors={form.fieldErrors} onChange={form.setText} />
-        <VitalSignsSection idPrefix={idPrefix} values={form.values.vitals} errors={form.fieldErrors} onChange={form.setVital} />
-        <PhysicalExamSection
-          idPrefix={idPrefix}
-          values={form.values.exam}
-          storedExam={form.baseline.storedExam}
-          errors={form.fieldErrors}
-          onStatusChange={form.setExamStatus}
-          onNotesChange={form.setExamNotes}
-        />
-        {form.renderedForm && (
-          <DynamicFields
-            definition={form.renderedForm.definition}
-            values={form.values.custom ?? {}}
-            onChange={form.setCustom}
+        {/* Second column on a wide desktop (SOAP on the left); stacked under SOAP otherwise. */}
+        <div className={styles.side}>
+          <VitalSignsSection idPrefix={idPrefix} values={form.values.vitals} errors={form.fieldErrors} onChange={form.setVital} />
+          <PhysicalExamSection
+            idPrefix={idPrefix}
+            values={form.values.exam}
+            storedExam={form.baseline.storedExam}
             errors={form.fieldErrors}
-            idPrefix={`${idPrefix}-campo`}
-            requiredLabel="Necesario para cerrar"
-            disabled={disabled}
+            onStatusChange={form.setExamStatus}
+            onNotesChange={form.setExamNotes}
           />
+        </div>
+        {/* Configurable sections (dynamic expediente): full width under both columns. */}
+        {(form.renderedForm || afterFields) && (
+          <div className={styles.extra}>
+            {form.renderedForm && (
+              <DynamicFields
+                definition={form.renderedForm.definition}
+                values={form.values.custom ?? {}}
+                onChange={form.setCustom}
+                errors={form.fieldErrors}
+                idPrefix={`${idPrefix}-campo`}
+                requiredLabel="Obligatorio para cerrar"
+                disabled={disabled}
+              />
+            )}
+            {afterFields}
+          </div>
         )}
-        {afterFields}
       </fieldset>
       <div className={styles.footer}>
         {/* The only live region of the form: one announcement per save. */}
-        <FormStatus status={form.status}>{statusActions}</FormStatus>
+        <FormStatus status={form.status} details={statusDetails}>
+          {statusActions}
+        </FormStatus>
         {form.dirty && !form.readOnly && (
           // Static text, not announced on every keystroke.
-          <p className={styles.pending}>
-            <span aria-hidden="true">●</span>
+          <InlineMessage tone="neutral" icon="edit">
             Tienes cambios sin guardar.
-          </p>
+          </InlineMessage>
         )}
         {actions && <div className={styles.actions}>{actions}</div>}
       </div>

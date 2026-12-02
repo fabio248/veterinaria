@@ -1,0 +1,216 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { PatientSex, PatientSpecies, QueueStatus, VisitReason } from '@/generated/prisma/enums'
+import type { QueueEntryView, QueueSnapshot } from '@/modules/queue/schema/queue.schema'
+
+import { QueueBoard } from './QueueBoard'
+import { QueueRow } from './QueueRow'
+import { nextToCall } from './queue-views'
+
+const navigation = vi.hoisted(() => ({ replace: vi.fn(), search: '' }))
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ replace: navigation.replace, push: vi.fn(), refresh: vi.fn() }),
+  usePathname: () => '/cola',
+  useSearchParams: () => new URLSearchParams(navigation.search),
+}))
+// Phone and desktop render the same list; the detail placement doesn't matter here.
+vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => false }))
+// Polling and «Llamar siguiente» never leave the test.
+vi.mock('@/lib/http/api-client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/http/api-client')>()),
+  api: { get: vi.fn(() => new Promise(() => {})), post: vi.fn(async () => ({ entry: {} })) },
+}))
+
+const NOW = '2026-12-01T16:58:00.000Z'
+
+function entry(turnNumber: number, name: string, overrides: Partial<QueueEntryView> = {}): QueueEntryView {
+  return {
+    id: `e${turnNumber}`,
+    turnNumber,
+    status: QueueStatus.WAITING,
+    isEmergency: false,
+    reasons: [VisitReason.CONSULTATION],
+    note: null,
+    arrivedAt: '2026-12-01T16:40:00.000Z',
+    calledAt: null,
+    startedAt: null,
+    cancelReason: null,
+    noShowAuto: false,
+    visitId: null,
+    timesToday: 1,
+    patient: {
+      id: `p${turnNumber}`,
+      name,
+      fileNumber: `2026-${turnNumber}`,
+      species: PatientSpecies.DOG,
+      speciesOther: null,
+      sex: PatientSex.MALE,
+      isNew: false,
+      canDelete: false,
+    },
+    owner: { id: `o${turnNumber}`, displayName: 'Rosa Idalia Alvarado', phoneMasked: null },
+    broughtBy: null,
+    ...overrides,
+  }
+}
+
+function snapshot(overrides: Partial<QueueSnapshot> = {}): QueueSnapshot {
+  return {
+    clinicDate: '2026-12-01',
+    serverNow: NOW,
+    // Server order: emergencies first, then the sort key, then the turn.
+    waiting: [
+      entry(9, 'Rocky', { isEmergency: true, reasons: [VisitReason.EMERGENCY] }),
+      entry(7, 'Simba', { status: QueueStatus.CALLED, calledAt: '2026-12-01T16:50:00.000Z' }),
+      entry(11, 'Canela'),
+    ],
+    inConsultation: [entry(8, 'Michi', { status: QueueStatus.IN_CONSULTATION, startedAt: '2026-12-01T16:30:00.000Z' })],
+    noShow: [],
+    done: [entry(6, 'Toby', { status: QueueStatus.DONE }), entry(5, 'Nala', { status: QueueStatus.DONE })],
+    cancelled: [entry(4, 'Coco', { status: QueueStatus.CANCELLED })],
+    openFromPreviousDays: [],
+    ...overrides,
+  }
+}
+
+function renderBoard(initial: QueueSnapshot = snapshot()) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(
+    <QueryClientProvider client={client}>
+      <QueueBoard initialSnapshot={initial} />
+    </QueryClientProvider>,
+  )
+}
+
+beforeEach(() => {
+  navigation.search = ''
+  navigation.replace.mockClear()
+})
+
+describe('nextToCall', () => {
+  it('takes the first WAITING entry in the server order, so an emergency comes first', () => {
+    expect(nextToCall(snapshot().waiting)?.patient.name).toBe('Rocky')
+  })
+
+  it('skips entries that were already called', () => {
+    const waiting = [entry(7, 'Simba', { status: QueueStatus.CALLED }), entry(11, 'Canela'), entry(12, 'Luna')]
+    expect(nextToCall(waiting)?.patient.name).toBe('Canela')
+  })
+
+  it('is null when nobody is waiting to be called', () => {
+    expect(nextToCall([])).toBeNull()
+    expect(nextToCall([entry(7, 'Simba', { status: QueueStatus.CALLED })])).toBeNull()
+  })
+})
+
+describe('QueueBoard count tabs', () => {
+  it('shows three tabs with the counts already loaded, the current view pressed', () => {
+    renderBoard()
+    const tabs = screen.getByRole('group', { name: 'Estado de la cola' })
+    expect(within(tabs).getAllByRole('button')).toHaveLength(3)
+    expect(within(tabs).getByRole('button', { name: 'En espera 3' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(tabs).getByRole('button', { name: 'En atención 1' })).toHaveAttribute('aria-pressed', 'false')
+    expect(within(tabs).getByRole('button', { name: 'Atendidos 2' })).toHaveAttribute('aria-pressed', 'false')
+    // The less frequent views stay reachable, with their counts.
+    expect(screen.getByRole('button', { name: 'No se presentaron (0)' })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('button', { name: 'Cancelados (1)' })).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('switches the view through the URL', async () => {
+    renderBoard()
+    await userEvent.click(screen.getByRole('button', { name: /^Atendidos/ }))
+    expect(navigation.replace).toHaveBeenCalledWith('/cola?ver=atendidos', { scroll: false })
+    await userEvent.click(screen.getByRole('button', { name: /^Cancelados/ }))
+    expect(navigation.replace).toHaveBeenCalledWith('/cola?ver=cancelados', { scroll: false })
+  })
+
+  it('presses the tab of the view in the URL and lists only its entries', () => {
+    navigation.search = 'ver=atendidos'
+    renderBoard()
+    expect(screen.getByRole('button', { name: /^Atendidos/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Turno 6, Toby' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Turno 11, Canela' })).not.toBeInTheDocument()
+    // «Llamar siguiente» belongs to the waiting list only.
+    expect(screen.queryByRole('button', { name: /^Llamar siguiente/ })).not.toBeInTheDocument()
+  })
+
+  it('marks a secondary view as pressed and none of the tabs', () => {
+    navigation.search = 'ver=cancelados'
+    renderBoard()
+    expect(screen.getByRole('button', { name: /^Cancelados/ })).toHaveAttribute('aria-pressed', 'true')
+    const tabs = screen.getByRole('group', { name: 'Estado de la cola' })
+    for (const tab of within(tabs).getAllByRole('button')) expect(tab).toHaveAttribute('aria-pressed', 'false')
+  })
+})
+
+describe('QueueBoard «Llamar siguiente»', () => {
+  it('names the next patient, emergencies first', () => {
+    renderBoard()
+    const button = screen.getByRole('button', { name: 'Llamar siguiente: Turno 9 · Rocky · Emergencia' })
+    expect(button).toBeEnabled()
+    expect(button).toHaveTextContent('Turno 9 · Rocky · Emergencia')
+  })
+
+  it('names the first waiting patient when there is no emergency', () => {
+    renderBoard(snapshot({ waiting: [entry(10, 'Luna'), entry(11, 'Canela')] }))
+    expect(screen.getByRole('button', { name: 'Llamar siguiente: Turno 10 · Luna' })).toBeEnabled()
+  })
+
+  it('is disabled and says why when nobody is waiting', () => {
+    renderBoard(snapshot({ waiting: [] }))
+    const button = screen.getByRole('button', { name: /^Llamar siguiente/ })
+    expect(button).toBeDisabled()
+    expect(button).toHaveAccessibleName('Llamar siguiente: no hay pacientes en espera')
+    expect(button).toHaveTextContent('No hay pacientes en espera')
+  })
+})
+
+describe('QueueRow', () => {
+  function renderRow(row: QueueEntryView, minutes: number | null = 12, selected = false) {
+    const onSelect = vi.fn()
+    render(
+      <ul>
+        <QueueRow entry={row} minutes={minutes} selected={selected} onSelect={onSelect} />
+      </ul>,
+    )
+    return { button: screen.getByRole('button'), onSelect }
+  }
+
+  it('keeps «Turno N, Mascota» as the name and shows owner, file number, wait and reasons', () => {
+    const { button } = renderRow(entry(11, 'Canela', { reasons: [VisitReason.VACCINATION] }))
+    expect(button).toHaveAccessibleName('Turno 11, Canela')
+    expect(button).toHaveTextContent('2026-11')
+    expect(button).toHaveTextContent('Rosa Idalia Alvarado')
+    expect(button).toHaveTextContent('12 min')
+    expect(button).toHaveTextContent('Vacunas')
+    expect(button).not.toHaveTextContent('Emergencia')
+  })
+
+  it('flags an emergency with text, not color alone, and shows the other badges', () => {
+    const { button } = renderRow(
+      entry(9, 'Rocky', {
+        isEmergency: true,
+        reasons: [VisitReason.EMERGENCY],
+        status: QueueStatus.CALLED,
+        timesToday: 2,
+        broughtBy: { id: 'b1', displayName: 'Douglas Flores' },
+      }),
+    )
+    expect(button).toHaveTextContent('Emergencia')
+    expect(button).toHaveTextContent('Llamado')
+    expect(button).toHaveTextContent('2.ª vez hoy')
+    expect(button).toHaveTextContent('trae: Douglas Flores')
+  })
+
+  it('reports selection with aria-pressed and calls onSelect', async () => {
+    const { button, onSelect } = renderRow(entry(11, 'Canela'), null, true)
+    expect(button).toHaveAttribute('aria-pressed', 'true')
+    expect(button).toHaveAttribute('data-entry-id', 'e11')
+    await userEvent.click(button)
+    expect(onSelect).toHaveBeenCalledOnce()
+  })
+})

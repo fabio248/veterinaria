@@ -608,12 +608,30 @@ describe("FIX-01: leaving while a close is unconfirmed", () => {
     expect(unloadIsBlocked()).toBe(true);
   });
 
+  it("found CLOSED with local edits: leaving asks the blocked question, not «unsaved changes»", async () => {
+    noResponse();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    renderWithHeader();
+    await userEvent.type(textbox("P — Plan"), " y control");
+    await closeAndConfirm();
+    actions.read.mockResolvedValueOnce({ ok: true, data: consultationDetail({ ...complete, version: 4, status: "CLOSED", closedAt: new Date() }) });
+    await userEvent.click(checkButton());
+    expect(screen.getByRole("status")).toHaveTextContent("La consulta aparece cerrada");
+
+    expect(screen.queryByRole("link", { name: "Cancelar" })).not.toBeInTheDocument();
+    await userEvent.click(headerLink());
+    expect(confirm).toHaveBeenCalledWith(EDIT_LEAVE_PROMPTS.blocked);
+    expect(confirm).not.toHaveBeenCalledWith(EDIT_LEAVE_PROMPTS.unsaved);
+    expect(navigation.visited).toEqual([]);
+    expect(textbox("P — Plan")).toHaveValue("Reposo y control");
+  });
+
   it("close-uncertain: this screen's own link asks too, and confirming leaves", async () => {
     noResponse();
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     renderWithHeader();
     await closeAndConfirm();
-    await userEvent.click(screen.getByRole("link", { name: "← Ver consulta" }));
+    await userEvent.click(screen.getByRole("link", { name: "Ver consulta" }));
     expect(confirm).toHaveBeenCalledWith(EDIT_LEAVE_PROMPTS.uncertainClose);
     expect(navigation.visited).toEqual([DETAIL_HREF]);
   });

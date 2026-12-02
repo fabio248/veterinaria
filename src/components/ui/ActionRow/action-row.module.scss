@@ -1,0 +1,169 @@
+@use '../../../styles/variables' as *;
+@use '../../../styles/mixins' as *;
+
+.action-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  min-height: $touch-target-primary;
+  padding: 12px;
+  color: var(--content-primary);
+  text-align: left;
+  cursor: pointer;
+  background: var(--surface-card);
+  border: 1px solid var(--border-default);
+  border-radius: $radius;
+
+  &:active {
+    background: var(--surface-subtle);
+  }
+
+  &[aria-pressed='true'] {
+    background: var(--surface-brand-subtle);
+    border-color: var(--action-primary);
+    box-shadow: inset 0 0 0 1px var(--action-primary);
+
+    // Box-shadows don't stack: keep the focus ring's inner ring with the selected border.
+    &:focus-visible {
+      box-shadow:
+        0 0 0 var(--focus-ring-gap) var(--focus-ring-inner),
+        inset 0 0 0 1px var(--action-primary);
+    }
+  }
+}
+
+.action-row--accent-brand {
+  border-left: 4px solid var(--action-primary);
+}
+
+.action-row--accent-alert {
+  border-left: 4px solid var(--feedback-error);
+}
+
+.action-row__media {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+}
+
+.action-row__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.action-row__title {
+  font-size: 17px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.action-row__title-meta {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--content-secondary);
+
+  &::before {
+    content: ' · ';
+  }
+}
+
+.action-row__description {
+  font-size: 14px;
+  color: var(--content-secondary);
+}
+
+.action-row__meta {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.action-row--static {
+  cursor: default;
+
+  &:active {
+    background: var(--surface-card);
+  }
+}
+
+.action-row__number {
+  display: grid;
+  place-items: center;
+  min-width: 40px;
+  height: 40px;
+  padding: 0 6px;
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--content-primary);
+  background: var(--surface-subtle);
+  border-radius: $radius;
+}
+
+.action-row__number--alert {
+  color: var(--feedback-error);
+  background: var(--feedback-error-subtle);
+}
+
+.action-row__sr {
+  @include visually-hidden;
+}
+
+// Grouped rows: one card, dividers between rows, no per-row border.
+.action-row-list {
+  display: flex;
+  flex-direction: column;
+  list-style: none;
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: $radius-lg;
+}
+
+.action-row-list__item + .action-row-list__item {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.action-row-list .action-row {
+  border: 0;
+  border-radius: 0;
+  // Keep the focus ring above the neighbouring rows.
+  &:focus-visible {
+    position: relative;
+    z-index: 1;
+  }
+}
+
+.action-row-list__item:first-child .action-row {
+  border-top-left-radius: $radius-lg;
+  border-top-right-radius: $radius-lg;
+}
+
+.action-row-list__item:last-child .action-row {
+  border-bottom-right-radius: $radius-lg;
+  border-bottom-left-radius: $radius-lg;
+}
+
+.action-row-list .action-row--accent-brand {
+  border-left: 4px solid var(--action-primary);
+}
+
+.action-row-list .action-row--accent-alert {
+  border-left: 4px solid var(--feedback-error);
+}
+
+@media (hover: hover) {
+  .action-row-list .action-row:not(.action-row--static):hover {
+    background: var(--surface-subtle);
+  }
+
+  .action-row:hover:not([aria-pressed='true'], .action-row--static) {
+    border-color: var(--border-input);
+  }
+}

@@ -23,6 +23,7 @@
     "db:migrate": "prisma migrate dev",
     "db:reset": "prisma migrate reset",
     "db:seed": "prisma db seed",
+    "admin:create": "tsx --conditions=react-server scripts/create-admin.mts",
     "test:e2e": "playwright test"
   },
   "dependencies": {

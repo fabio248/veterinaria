@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Alert, BackLink, ButtonLink, Card, Icon, PageHeader, TabNav } from "@/components/ui";
 import { ROUTES } from "@/lib/routes";
 import type { HistoryLoadResult } from "../../loaders/history.loader";
 import type { ConsultationSummary } from "../../types";
@@ -21,27 +22,41 @@ export function historyHref(patientId: string, filter: HistoryFilterValue, curso
 function HistoryEntry({ entry }: { entry: ConsultationSummary }) {
   const date = formatDateTime(entry.attendedAt);
   const titleId = `consulta-${entry.id}`;
+  const notRecorded = <span className={clinical.muted}>Sin registrar</span>;
   return (
-    <li className={styles.item}>
-      <article aria-labelledby={titleId}>
-        <div className={styles.itemHeader}>
-          <h3 id={titleId}>
-            <Link href={ROUTES.clinical.detail(entry.id)}>
-              {/* The space stays outside the hidden span: trailing whitespace inside it is dropped from the accessible name. */}
-              <span className={clinical.srOnly}>Consulta del</span> <time dateTime={entry.attendedAt.toISOString()}>{date}</time>
-            </Link>
-          </h3>
-          <ConsultationStatusBadge status={entry.status} />
+    <li>
+      {/* The heading's link covers the whole card (::after), so the card is one tap target with a short accessible name. */}
+      <Card as="article" padding="sm" aria-labelledby={titleId} className={styles.entry}>
+        <div className={styles.item}>
+          <div className={styles.itemHeader}>
+            <h3 id={titleId} className={styles.itemDate}>
+              <Link href={ROUTES.clinical.detail(entry.id)} className={styles.itemLink}>
+                {/* The space stays outside the hidden span: trailing whitespace inside it is dropped from the accessible name. */}
+                <span className={clinical.srOnly}>Consulta del</span> <time dateTime={entry.attendedAt.toISOString()}>{date}</time>
+              </Link>
+            </h3>
+            <ConsultationStatusBadge status={entry.status} />
+          </div>
+          <p className={styles.reason}>
+            <span className={clinical.srOnly}>Motivo: </span>
+            {entry.chiefComplaintPreview ?? notRecorded}
+          </p>
+          <p className={styles.diagnosis}>
+            <span className={clinical.muted}>Diagnóstico:</span> {entry.diagnosisPreview ?? notRecorded}
+          </p>
+          <div className={styles.itemFooter}>
+            <span>
+              <span className={clinical.srOnly}>Responsable: </span>
+              {entry.veterinarian.name}
+            </span>
+            {/* Visual affordance only: the card's link already goes there. */}
+            <span className={styles.cta} aria-hidden="true">
+              Ver
+              <Icon name="chevron-right" />
+            </span>
+          </div>
         </div>
-        <dl className={styles.facts}>
-          <dt>Responsable</dt>
-          <dd>{entry.veterinarian.name}</dd>
-          <dt>Motivo</dt>
-          <dd>{entry.chiefComplaintPreview ?? <span className={clinical.muted}>Sin registrar</span>}</dd>
-          <dt>Diagnóstico</dt>
-          <dd>{entry.diagnosisPreview ?? <span className={clinical.muted}>Sin registrar</span>}</dd>
-        </dl>
-      </article>
+      </Card>
     </li>
   );
 }
@@ -57,12 +72,23 @@ const FILTER_EMPTY_TEXT: Record<HistoryFilterValue, string> = {
  * only, no client JS): filters and pagination are plain URLs.
  */
 export function ConsultationHistoryView({ result, patientId }: { result: HistoryLoadResult; patientId: string }) {
+  const ok = result.kind === "ok" ? result : null;
   return (
     <main className={clinical.page}>
-      <div className={clinical.heading}>
-        <h1>Historial clínico</h1>
-        <p className={clinical.muted}>Consultas del paciente, de la más reciente a la más antigua.</p>
-      </div>
+      {/* The expediente only opens for an active patient the user can read (the header is there). */}
+      {ok?.patient?.active && <BackLink href={ROUTES.patientRecord(ok.patientId)}>Expediente de {ok.patient.name}</BackLink>}
+      {ok?.patient && <PatientClinicalHeaderCard patient={ok.patient} />}
+      <PageHeader
+        title="Historial clínico"
+        description="Consultas del paciente, de la más reciente a la más antigua."
+        actions={
+          ok?.canCreate ? (
+            <ButtonLink href={ROUTES.clinical.newDraft(ok.patientId)} iconStart="plus">
+              Nueva consulta
+            </ButtonLink>
+          ) : undefined
+        }
+      />
       <HistoryBody result={result} patientId={patientId} />
     </main>
   );
@@ -116,31 +142,21 @@ function HistoryBody({ result, patientId }: { result: HistoryLoadResult; patient
 }
 
 function HistoryContent({ result }: { result: Extract<HistoryLoadResult, { kind: "ok" }> }) {
-  const { patient, page, filter, cursor } = result;
+  const { patientId, patient, page, filter, cursor } = result;
   return (
     <>
-      <PatientClinicalHeaderCard patient={patient} />
-      {!patient.active && (
-        <p className={clinical.notice}>
-          <span aria-hidden="true">ℹ</span>
-          Paciente desactivado: puedes consultar su historial, pero no registrar consultas nuevas.
-        </p>
+      {patient && !patient.active && (
+        <Alert tone="info">Paciente desactivado: puedes consultar su historial, pero no registrar consultas nuevas.</Alert>
       )}
 
-      <div className={styles.toolbar}>
-        <nav aria-label="Filtrar por estado" className={styles.filters}>
-          {HISTORY_FILTERS.map((option) => (
-            <Link key={option.value} href={historyHref(patient.id, option.value)} aria-current={option.value === filter ? "page" : undefined}>
-              {option.label}
-            </Link>
-          ))}
-        </nav>
-        {result.canCreate && (
-          <Link href={ROUTES.clinical.newDraft(patient.id)} className={clinical.primaryLink}>
-            Nueva consulta
-          </Link>
-        )}
-      </div>
+      <TabNav
+        label="Filtrar por estado"
+        items={HISTORY_FILTERS.map((option) => ({
+          href: historyHref(patientId, option.value),
+          label: option.label,
+          current: option.value === filter,
+        }))}
+      />
 
       <section aria-labelledby="historial-consultas">
         <h2 id="historial-consultas" className={clinical.srOnly}>
@@ -159,8 +175,18 @@ function HistoryContent({ result }: { result: Extract<HistoryLoadResult, { kind:
 
       {(cursor || page.nextCursor) && (
         <nav aria-label="Paginación" className={styles.pagination}>
-          {cursor ? <Link href={historyHref(patient.id, filter)}>← Más recientes</Link> : <span />}
-          {page.nextCursor && <Link href={historyHref(patient.id, filter, page.nextCursor)}>Más antiguas →</Link>}
+          {cursor ? (
+            <ButtonLink href={historyHref(patientId, filter)} variant="ghost" size="sm" iconStart="arrow-left">
+              Más recientes
+            </ButtonLink>
+          ) : (
+            <span />
+          )}
+          {page.nextCursor && (
+            <ButtonLink href={historyHref(patientId, filter, page.nextCursor)} variant="ghost" size="sm" iconEnd="arrow-right">
+              Más antiguas
+            </ButtonLink>
+          )}
         </nav>
       )}
     </>

@@ -1,5 +1,6 @@
 import type { FormScope } from "@/generated/prisma/enums";
 import { VISIT_REASON_LABEL } from "@/i18n/es/enums";
+import { Table } from "@/components/ui";
 import { fieldLabel } from "@/lib/audit/labels";
 import type { AuditChanges } from "@/lib/audit/types";
 import type { FieldDefinition } from "@/modules/forms/definition/schema";
@@ -59,7 +60,7 @@ export function ChangesDetail(props: ChangesDetailProps) {
   if (fields.length === 0) return <p className={styles.muted}>Sin cambios de campos.</p>;
 
   return (
-    <table className={styles.changes}>
+    <Table caption="Cambios" captionHidden density="compact" alignTop className={styles.changes}>
       <thead>
         <tr>
           <th scope="col">Campo</th>
@@ -80,6 +81,6 @@ export function ChangesDetail(props: ChangesDetailProps) {
           </tr>
         ))}
       </tbody>
-    </table>
+    </Table>
   );
 }

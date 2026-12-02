@@ -118,7 +118,7 @@ async function signInAsVet(browser: Browser) {
   const page = await context.newPage()
   await page.goto('/iniciar-sesion')
   await page.getByLabel('Correo electrónico').fill(process.env.SEED_VET_EMAIL!)
-  await page.getByLabel('Contraseña').fill(process.env.SEED_VET_PASSWORD!)
+  await page.getByLabel('Contraseña', { exact: true }).fill(process.env.SEED_VET_PASSWORD!)
   await page.getByRole('button', { name: 'Iniciar sesión' }).click()
   await expect(page).toHaveURL(/\/llegada$/)
   return context

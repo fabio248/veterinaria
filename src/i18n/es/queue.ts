@@ -26,10 +26,11 @@ export const QUEUE_VIEW_EMPTY = {
   [QUEUE_VIEW.CANCELLED]: 'No hay turnos cancelados hoy.',
 } satisfies Record<QueueView, string>
 
+const queueCallNextDetail = (turn: number, pet: string, isEmergency: boolean) =>
+  `Turno ${turn} · ${pet}${isEmergency ? ' · Emergencia' : ''}`
+
 export const queueCopy = {
   title: 'Cola de hoy',
-  summary: (waiting: number, inConsultation: number, done: number) =>
-    `${waiting} en espera · ${inConsultation} en atención · ${done} atendidos`,
   updatedAgo: (seconds: number) => (seconds < 5 ? 'Actualizado ahora' : `Actualizado hace ${seconds} s`),
   staleSince: (time: string) => `Sin actualizar desde las ${time}`,
   refresh: 'Actualizar',
@@ -37,7 +38,9 @@ export const queueCopy = {
   needSignal: 'Necesitas señal para cambiar la cola.',
   loadFailed: 'No pudimos cargar la cola.',
   retry: 'Reintentar',
-  viewsLabel: 'Ver',
+  viewsLabel: 'Estado de la cola',
+  moreViews: 'Además:',
+  secondaryView: (label: string, count: number) => `${label} (${count})`,
   emptyDay: 'Aún no hay nadie en la cola.',
   registerArrival: 'Registrar llegada',
   allDone: (done: number) => `No hay pacientes en espera. ${done} atendidos hoy.`,
@@ -52,8 +55,12 @@ export const queueCopy = {
   broughtBy: (name: string) => `trae: ${name}`,
   wait: (minutes: number) =>
     minutes < 1 ? 'recién' : minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`,
-  callNext: (turn: number, pet: string) => `Llamar siguiente: Turno ${turn} · ${pet}`,
+  callNextTitle: 'Llamar siguiente',
+  callNextDetail: (turn: number, pet: string, isEmergency = false) => queueCallNextDetail(turn, pet, isEmergency),
+  callNext: (turn: number, pet: string, isEmergency = false) =>
+    `Llamar siguiente: ${queueCallNextDetail(turn, pet, isEmergency)}`,
   callNextEmpty: 'No hay pacientes en espera',
+  callNextEmptyLabel: 'Llamar siguiente: no hay pacientes en espera',
   calling: 'Llamando…',
   headChanged: (turn: number, pet: string) => `La cola cambió. Siguiente ahora: Turno ${turn} · ${pet}`,
   callInstead: (pet: string) => `Llamar a ${pet}`,
@@ -107,7 +114,6 @@ export const recordCopy = {
   paperHistory: (fileNumber: string) => `Primera visita en el sistema. Tiene historia en papel (expediente ${fileNumber}).`,
   preview: 'Vista previa: no has iniciado la atención.',
   owner: 'Propietario',
-  consultationPlaceholder: 'Aquí irá el formulario de consulta.',
   profileTitle: 'Datos del paciente',
   linksLabel: 'Expediente clínico',
   openConsultation: 'Abrir la consulta de esta visita',
