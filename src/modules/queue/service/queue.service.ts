@@ -4,14 +4,17 @@ import type { Prisma } from '@/generated/prisma/client'
 import { QueueCancelReason, QueueStatus, VisitReason, VisitStatus } from '@/generated/prisma/enums'
 import { auditedCreate, auditedDeactivate, auditedReactivate, auditedUpdate, runAudited } from '@/lib/audit/audited'
 import type { AuditContext, AuditTx } from '@/lib/audit/types'
+import { ForbiddenError } from '@/lib/auth/authorize'
 import { DomainError, ERROR_CODE } from '@/lib/errors'
 import { prisma, transaction } from '@/lib/prisma'
 import { ROUTES } from '@/lib/routes'
 import { clinicToday, dateOnly } from '@/lib/time/clinic-date'
+import { closeVisitDraftInTx, ensureVisitDraftInTx } from '@/modules/consultations/service/consultation.service'
 import { maskPhone } from '@/modules/people/phone'
 
 import { ACTIVE_STATUSES, WAITING_LIST_STATUSES } from '../constants'
 import { queueEntryAudit } from '../repository/queue-audit'
+import { withEmergencyReason } from './entry-reasons'
 import { queueRepository, type EntryWithRelations } from '../repository/queue.repository'
 import {
   MOVE_DIRECTION,
@@ -23,6 +26,8 @@ import {
   type QueueSnapshot,
 } from '../schema/queue.schema'
 
+export { setEntryReasons } from './entry-reasons'
+
 const { WAITING, CALLED, IN_CONSULTATION, DONE, NO_SHOW, CANCELLED } = QueueStatus
 
 export type EnqueueInput = {
@@ -33,24 +38,6 @@ export type EnqueueInput = {
   note?: string
   isEmergency: boolean
   allowDuplicate: boolean
-}
-
-/** «Emergencia» also records the EMERGENCY motivo (PO round 3), kept in sync with the flag. */
-function withEmergencyReason(reasons: VisitReason[], isEmergency: boolean): VisitReason[] {
-  const others = reasons.filter((reason) => reason !== VisitReason.EMERGENCY)
-  return isEmergency ? [VisitReason.EMERGENCY, ...others] : others
-}
-
-/**
- * Changes the motivos of a queue entry (edited from its consultation). The
- * EMERGENCY motivo stays in sync with the entry's emergency flag, which only
- * the queue changes (it decides the order). Audited on the entry: `reasons`,
- * before -> after.
- */
-export async function setEntryReasons(tx: AuditTx, ctx: AuditContext, entryId: string, reasons: VisitReason[]) {
-  const entry = await tx.queueEntry.findUniqueOrThrow({ where: { id: entryId }, select: { isEmergency: true } })
-  const unique = [...new Set(reasons)]
-  return queueEntryAudit.update(tx, ctx, entryId, { reasons: withEmergencyReason(unique, entry.isEmergency) })
 }
 
 function displayName(person: { firstNames: string; lastNames: string }) {
@@ -175,6 +162,19 @@ async function requireLivePatient({ tx, entry }: ActionContext) {
   }
 }
 
+async function closeVisitConsultation(tx: AuditTx, audit: AuditContext, visitId: string) {
+  let result
+  try {
+    result = await closeVisitDraftInTx(tx, audit.actor, visitId)
+  } catch (error) {
+    if (error instanceof ForbiddenError) throw new DomainError(ERROR_CODE.FORBIDDEN)
+    throw error
+  }
+  if (result.kind === 'incomplete') {
+    throw new DomainError(ERROR_CODE.CONSULTATION_INCOMPLETE, { consultationId: result.consultationId, missing: result.missing })
+  }
+}
+
 /** Every status change the queue screen can make. Each one is a compare-and-swap. */
 const ACTIONS: Record<QueueAction, ActionDefinition> = {
   [QUEUE_ACTION.CALL]: {
@@ -195,10 +195,13 @@ const ACTIONS: Record<QueueAction, ActionDefinition> = {
     ownerOf: (entry) => entry.startedById,
     before: requireLivePatient,
     // One visit per entry: starting again after «Devolver a la cola» reopens the cancelled one.
+    // Its consultation draft is created now (or the existing one kept), so nothing typed in it
+    // depends on a first save.
     after: async ({ tx, audit, entry }) => {
       const existing = await tx.visit.findUnique({ where: { queueEntryId: entry.id } })
       if (existing) await auditedReactivate(tx, audit, 'Visit', existing.id)
-      else await auditedCreate(tx, audit, 'Visit', { patientId: entry.patientId, queueEntryId: entry.id })
+      const visit = existing ?? (await auditedCreate(tx, audit, 'Visit', { patientId: entry.patientId, queueEntryId: entry.id }))
+      await ensureVisitDraftInTx(tx, audit.actor, { id: visit.id, patientId: entry.patientId })
     },
   },
   [QUEUE_ACTION.RELEASE]: {
@@ -208,7 +211,7 @@ const ACTIONS: Record<QueueAction, ActionDefinition> = {
     // Only whoever started it (or a supervisor) may undo someone's consultation. Checked in
     // the swap itself, so a stale screen can't release a consultation restarted by someone else.
     guard: ({ actorId, canManage }) => (canManage ? {} : { startedById: actorId }),
-    // The visit is still the empty hand-off stub; the consultation team adds a guard once it holds notes.
+    // The visit is cancelled; its consultation draft stays as it is and continues when it restarts.
     after: async ({ tx, audit, entry }) => {
       const visit = await tx.visit.findUnique({ where: { queueEntryId: entry.id } })
       if (visit) await auditedDeactivate(tx, audit, 'Visit', visit.id)
@@ -219,9 +222,13 @@ const ACTIONS: Record<QueueAction, ActionDefinition> = {
     to: DONE,
     data: ({ now }) => ({ closedAt: now }),
     allowPastDay: true,
+    // Attended = consultation closed: the visit's draft closes in the same transaction, or, with
+    // required fields blank, nothing happens and the blank fields are returned.
     after: async ({ tx, audit, entry }) => {
       const visit = await tx.visit.findUnique({ where: { queueEntryId: entry.id } })
-      if (visit) await auditedUpdate(tx, audit, 'Visit', visit.id, { status: VisitStatus.COMPLETED })
+      if (!visit) return
+      await closeVisitConsultation(tx, audit, visit.id)
+      await auditedUpdate(tx, audit, 'Visit', visit.id, { status: VisitStatus.COMPLETED })
     },
   },
   [QUEUE_ACTION.NO_SHOW]: {

@@ -2,7 +2,7 @@
  * The edit flow: the real form, hook and payload model; the server actions
  * and next/link are mocked. Synthetic data only.
  */
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ConsultationActionResult, ConsultationReadResult, ConsultationWriteReceipt } from "../../actions/action-result";
@@ -15,7 +15,12 @@ vi.mock("../../actions/consultation.actions", () => ({
   getConsultationForEditAction: actions.read,
   closeConsultationAction: actions.close,
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: (href: string) => navigation.visited.push(href) }) }));
+const queueApi = vi.hoisted(() => ({ post: vi.fn() }));
+vi.mock("@/lib/http/api-client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/http/api-client")>()),
+  api: { post: queueApi.post },
+}));
 
 /** next/link as an anchor that, like the real one, navigates only when onClick didn't cancel. */
 const navigation = vi.hoisted(() => ({ visited: [] as string[] }));
@@ -101,7 +106,7 @@ describe("loading an existing draft", () => {
     expect(textbox("Hallazgos — Ojos")).toHaveValue("Secreción");
   });
 
-  it("has nothing to save until something changes, and never autosaves", async () => {
+  it("has nothing to save until something changes; moving between its fields doesn't save", async () => {
     renderForm();
     expect(saveButton()).toBeDisabled();
     await userEvent.type(textbox("P — Plan"), "Control");
@@ -187,7 +192,8 @@ describe("double submission", () => {
     expect(actions.update).toHaveBeenCalledTimes(1);
     expect(saveButton()).toHaveTextContent("Guardando…");
     expect(saveButton()).toBeDisabled();
-    expect(textbox("P — Plan")).toBeDisabled();
+    // A save never locks the fields: typing continues while it is in flight (autosave).
+    expect(textbox("P — Plan")).toBeEnabled();
     await act(async () => pending.resolve(saved(4)));
   });
 
@@ -371,16 +377,26 @@ describe("read-only and leaving", () => {
     expect(navigation.visited).toEqual([DETAIL_HREF]);
   });
 
-  it.each(["Ver consulta", "Cancelar"])("%s with changes asks first: reject stays, accept leaves", async (name) => {
-    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+  it.each(["Ver consulta", "Cancelar"])("%s with changes saves them first, then leaves, without asking", async (name) => {
+    const confirm = vi.spyOn(window, "confirm");
+    actions.update.mockResolvedValue(saved(4));
     renderForm();
     await userEvent.type(textbox("P — Plan"), "x");
     await userEvent.click(screen.getByRole("link", { name }));
-    expect(confirm).toHaveBeenCalledWith("Tienes cambios sin guardar. ¿Salir y descartarlos?");
+    await waitFor(() => expect(navigation.visited).toEqual([DETAIL_HREF]));
+    expect(actions.update).toHaveBeenCalledTimes(1);
+    expect(actions.update.mock.calls[0][0]).toMatchObject({ plan: "x" });
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it("a save that fails before leaving keeps the user here with the values", async () => {
+    actions.update.mockResolvedValue(stale(5));
+    renderForm();
+    await userEvent.type(textbox("P — Plan"), "x");
+    await userEvent.click(screen.getByRole("link", { name: "Ver consulta" }));
+    await waitFor(() => expect(actions.update).toHaveBeenCalled());
     expect(navigation.visited).toEqual([]);
     expect(textbox("P — Plan")).toHaveValue("x");
-    await userEvent.click(screen.getByRole("link", { name }));
-    expect(navigation.visited).toEqual([DETAIL_HREF]);
   });
 
   it("warns on unload only with unsaved changes, and stops after a confirmed save", async () => {
@@ -556,47 +572,30 @@ describe("leaving through the app shell's links (MANUAL-BUG-01)", () => {
     expect(navigation.visited).toEqual([QUEUE]);
   });
 
-  it("unsaved changes, cancelled: stays, keeps the values and still warns on reload / close", async () => {
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+  it("unsaved changes: saved first, then the header link is followed, without asking", async () => {
+    const confirm = vi.spyOn(window, "confirm");
+    actions.update.mockResolvedValue(saved(4));
     renderWithHeader();
     await userEvent.type(textbox("P — Plan"), "Plan local");
     await userEvent.click(headerLink());
-    expect(confirm).toHaveBeenCalledTimes(1);
-    expect(confirm).toHaveBeenCalledWith("Tienes cambios sin guardar. ¿Salir y descartarlos?");
-    expect(navigation.visited).toEqual([]);
-    expect(textbox("P — Plan")).toHaveValue("Plan local");
-    expect(unloadIsBlocked()).toBe(true);
+    await waitFor(() => expect(navigation.visited).toEqual([QUEUE]));
+    expect(actions.update).toHaveBeenCalledTimes(1);
+    expect(confirm).not.toHaveBeenCalled();
   });
 
-  it("unsaved changes, confirmed: leaves (the local values are discarded)", async () => {
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
-    renderWithHeader();
-    await userEvent.type(textbox("P — Plan"), "Plan local");
-    await userEvent.click(headerLink());
-    expect(confirm).toHaveBeenCalledTimes(1);
-    expect(navigation.visited).toEqual([QUEUE]);
-  });
-
-  it("this screen's own links still ask exactly once", async () => {
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
-    renderWithHeader();
-    await userEvent.type(textbox("P — Plan"), "Plan local");
-    await userEvent.click(screen.getByRole("link", { name: "Ver consulta" }));
-    expect(confirm).toHaveBeenCalledTimes(1);
-    expect(navigation.visited).toEqual([]);
-  });
-
-  it("while a save is pending, the header asks with the busy question", async () => {
+  it("while a save is pending, the header link waits for it, then leaves", async () => {
     const pending = deferred<Result>();
     actions.update.mockReturnValueOnce(pending.promise);
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const confirm = vi.spyOn(window, "confirm");
     renderWithHeader();
     await userEvent.type(textbox("P — Plan"), "x");
     await userEvent.click(saveButton());
     await userEvent.click(headerLink());
-    expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/^Se está guardando o cargando la consulta/));
     expect(navigation.visited).toEqual([]);
     await act(async () => pending.resolve(saved(4)));
+    await waitFor(() => expect(navigation.visited).toEqual([QUEUE]));
+    expect(actions.update).toHaveBeenCalledTimes(1);
+    expect(confirm).not.toHaveBeenCalled();
   });
 
   it("after a confirmed save, the header navigates without asking", async () => {
@@ -637,26 +636,16 @@ describe("FIX-01: signing out from the app shell", () => {
     expect(logout).toHaveBeenCalledTimes(1);
   });
 
-  it("unsaved changes, cancelled: keeps the session and the values", async () => {
+  it("unsaved changes: saved first, then signs out, without asking", async () => {
     const logout = vi.fn();
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const confirm = vi.spyOn(window, "confirm");
+    actions.update.mockResolvedValue(saved(4));
     renderWithLogout(logout);
     await userEvent.type(textbox("P — Plan"), "Plan local");
     await userEvent.click(logoutButton());
-    expect(confirm).toHaveBeenCalledTimes(1);
-    expect(confirm).toHaveBeenCalledWith("Tienes cambios sin guardar. ¿Salir y descartarlos?");
-    expect(logout).not.toHaveBeenCalled();
-    expect(textbox("P — Plan")).toHaveValue("Plan local");
-  });
-
-  it("unsaved changes, confirmed: signs out", async () => {
-    const logout = vi.fn();
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
-    renderWithLogout(logout);
-    await userEvent.type(textbox("P — Plan"), "Plan local");
-    await userEvent.click(logoutButton());
-    expect(confirm).toHaveBeenCalledTimes(1);
-    expect(logout).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(logout).toHaveBeenCalledTimes(1));
+    expect(actions.update).toHaveBeenCalledTimes(1);
+    expect(confirm).not.toHaveBeenCalled();
   });
 
   it("the form's own save is never asked about, and after it signing out doesn't ask", async () => {
@@ -669,5 +658,82 @@ describe("FIX-01: signing out from the app shell", () => {
     await userEvent.click(logoutButton());
     expect(confirm).not.toHaveBeenCalled();
     expect(logout).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("autosave", () => {
+  it("saves a moment after the last change, with the changed fields only", async () => {
+    actions.update.mockResolvedValue(saved(4));
+    renderForm();
+    await userEvent.type(textbox("P — Plan"), "Control");
+    expect(actions.update).not.toHaveBeenCalled();
+    await waitFor(() => expect(actions.update).toHaveBeenCalledTimes(1), { timeout: 3000 });
+    expect(actions.update.mock.calls[0][0]).toMatchObject({ plan: "Control", expectedVersion: draft.version });
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/Borrador guardado a las/));
+  });
+
+  it("saves when focus leaves the form", async () => {
+    actions.update.mockResolvedValue(saved(4));
+    render(
+      <>
+        <button type="button">Fuera</button>
+        <EditConsultationForm detail={draft} />
+      </>,
+    );
+    await userEvent.type(textbox("P — Plan"), "Control");
+    await userEvent.click(screen.getByRole("button", { name: "Fuera" }));
+    expect(actions.update).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("«Marcar como atendido» (visit in consultation)", () => {
+  const ENTRY = "00000000-0000-4000-8000-0000000000e1";
+  const renderVisit = (detail: ConsultationDetail = draft) => render(<EditConsultationForm detail={detail} visit={{ entryId: ENTRY }} />);
+  const finishButton = () => screen.getByRole("button", { name: /Marcar como atendido|Guardando…/ });
+
+  it("replaces «Cerrar consulta»: one button closes the consultation and finishes the visit", () => {
+    renderVisit();
+    expect(finishButton()).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Devolver a la cola" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Cerrar consulta" })).not.toBeInTheDocument();
+  });
+
+  it("with required fields blank: lists them, focuses the first, sends nothing", async () => {
+    renderVisit(consultationDetail({ ...draft, chiefComplaint: null, diagnosis: null, plan: null }));
+    await userEvent.click(finishButton());
+    expect(screen.getByText("Faltan datos para cerrar la consulta")).toBeInTheDocument();
+    expect(screen.getByText(/Completa: Motivo de consulta, A — Diagnóstico, P — Plan\./)).toBeInTheDocument();
+    expect(textbox("Motivo de consulta")).toHaveFocus();
+    expect(queueApi.post).not.toHaveBeenCalled();
+    expect(actions.update).not.toHaveBeenCalled();
+  });
+
+  it("saves the pending changes, then finishes the visit and returns to the queue", async () => {
+    const order: string[] = [];
+    actions.update.mockImplementation(async () => {
+      order.push("save");
+      return saved(4);
+    });
+    queueApi.post.mockImplementation(async (url: string) => {
+      order.push(url);
+      return { entry: {} };
+    });
+    renderVisit(consultationDetail({ ...draft, chiefComplaint: "Tos", diagnosis: "Traqueobronquitis" }));
+    await userEvent.type(textbox("P — Plan"), "Reposo");
+    await userEvent.click(finishButton());
+    await waitFor(() => expect(navigation.visited).toEqual(["/cola"]));
+    expect(order).toEqual(["save", `/api/queue/entries/${ENTRY}/finish`]);
+  });
+
+  it("the server's answer (fields blank on what is stored) is shown and the visit stays", async () => {
+    const { ApiRequestError } = await import("@/lib/http/api-client");
+    queueApi.post.mockRejectedValue(
+      new ApiRequestError("http", 409, "CONSULTATION_INCOMPLETE", { missing: [{ key: "diagnosis", label: "A — Diagnóstico", configurable: false }] }),
+    );
+    renderVisit(consultationDetail({ ...draft, chiefComplaint: "Tos", diagnosis: "Algo", plan: "Reposo" }));
+    await userEvent.click(finishButton());
+    expect(await screen.findByText(/Falta: A — Diagnóstico\./)).toBeInTheDocument();
+    expect(navigation.visited).toEqual([]);
+    expect(finishButton()).toBeEnabled();
   });
 });

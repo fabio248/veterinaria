@@ -17,7 +17,7 @@ import {
 } from "@/modules/forms/definition/values";
 import { resolvePublishedVersion } from "@/modules/forms/service/form.service";
 import type { FormVersionView } from "@/modules/forms/types";
-import { setEntryReasons } from "@/modules/queue/service/queue.service";
+import { setEntryReasons } from "@/modules/queue/service/entry-reasons";
 import { CLINICAL_DATA_VERSION, CONSULTATION_PERMISSIONS, CONSULTATION_PREVIEW_LENGTH } from "../constants";
 import {
   ConsultationClosedError,
@@ -35,6 +35,7 @@ import { consultationRepository, type LockedConsultation } from "../repository/c
 import {
   assertClosable,
   closeConsultationSchema,
+  closingFieldErrors,
   consultationIdSchema,
   createConsultationDraftSchema,
   encodeConsultationCursor,
@@ -44,6 +45,7 @@ import {
   updateConsultationDraftSchema,
   type ConsultationChanges,
 } from "../schema/consultation.schema";
+import { SOAP_FIELDS } from "../ui/clinical-catalog";
 import type {
   ConsultationDetail,
   ConsultationEditableFields,
@@ -419,6 +421,94 @@ export async function closeConsultation(actor: SessionUser, input: unknown): Pro
     );
     return consultationRepository.findDetailInTx(tx, id);
   });
+}
+
+// ---------------------------------------------------------------------------
+// The queue visit's consultation («Iniciar atención» / «Marcar como atendido»)
+// ---------------------------------------------------------------------------
+//
+// Both run inside the queue's own runAudited transaction (queue.service), so the
+// visit's status change and the consultation write commit together or not at all.
+
+/** A field still blank that closing the visit's consultation requires. */
+export type MissingClosingField = {
+  /** Core text field (chiefComplaint, diagnosis, plan) or a configurable field's key. */
+  key: string;
+  label: string;
+  /** true for a configurable field of the «Consulta» form («Obligatorio para cerrar»). */
+  configurable: boolean;
+};
+
+export type VisitDraftCloseResult =
+  /** No open draft on the visit (none, already closed or deactivated): nothing to close. */
+  | { kind: "none" }
+  | { kind: "closed"; consultationId: string }
+  /** Required fields are blank: nothing was written. */
+  | { kind: "incomplete"; consultationId: string; missing: MissingClosingField[] };
+
+const CORE_FIELD_LABELS: ReadonlyMap<string, string> = new Map(SOAP_FIELDS.map((field) => [field.key, field.label]));
+
+/**
+ * «Iniciar atención»: the visit's DRAFT, created at once (empty) so the
+ * consultation exists before anything is typed, and every later save is an
+ * update. Idempotent: the visit's existing consultation is returned as is
+ * (unique visitId: one per visit; restarting after «Devolver a la cola» reuses
+ * it). The responsible veterinarian is the actor. Audited as a CREATE.
+ * Returns null, writing nothing, when the actor can't write consultations: the
+ * visit still starts, and the consultation screen creates the draft for whoever
+ * opens it.
+ */
+export async function ensureVisitDraftInTx(
+  tx: AuditTx,
+  actor: SessionUser,
+  visit: { id: string; patientId: string },
+): Promise<{ id: string } | null> {
+  if (!can(actor, CONSULTATION_PERMISSIONS.write) || !can(actor, CONSULTATION_PERMISSIONS.read)) return null;
+  const existing = await tx.consultation.findUnique({ where: { visitId: visit.id }, select: { id: true } });
+  if (existing) return existing;
+  const version = await resolvePublishedVersion(tx, FormScope.CONSULTATION, null);
+  const created = await auditedCreate(tx, { actor }, "Consultation", {
+    patientId: visit.patientId,
+    visitId: visit.id,
+    veterinarianId: actor.id,
+    status: ConsultationStatus.DRAFT,
+    clinicalDataVersion: CLINICAL_DATA_VERSION,
+    formVersionId: version?.id ?? null,
+  });
+  return { id: created.id };
+}
+
+/**
+ * «Marcar como atendido»: closes the visit's open DRAFT with what is stored
+ * (the screen autosaves first). Same closing rule as closeConsultation: the
+ * core fields and the form's «Obligatorio para cerrar» fields must be filled;
+ * otherwise nothing is written and the blank fields are returned, so the
+ * queue refuses to finish the visit. Requires consultations:write and :read
+ * (ForbiddenError) when there is a draft to close.
+ */
+export async function closeVisitDraftInTx(tx: AuditTx, actor: SessionUser, visitId: string): Promise<VisitDraftCloseResult> {
+  const found = await tx.consultation.findUnique({ where: { visitId }, select: { id: true } });
+  if (!found) return { kind: "none" };
+  const row = await consultationRepository.lockForWrite(tx, found.id);
+  if (!row || row.deletedAt || row.status === ConsultationStatus.CLOSED) return { kind: "none" };
+  authorizeWrite(actor);
+
+  const stored = await consultationRepository.findEditableFields(tx, found.id);
+  const missing: MissingClosingField[] = Object.keys(closingFieldErrors(stored, {}) ?? {}).map((key) => ({
+    key,
+    label: CORE_FIELD_LABELS.get(key) ?? key,
+    configurable: false,
+  }));
+  const version = await resolvePublishedVersion(tx, FormScope.CONSULTATION, stored.formVersionId);
+  if (version) {
+    for (const field of missingRequired(version.definition, asFieldValues(stored.fieldValues))) {
+      missing.push({ key: field.key, label: field.label, configurable: true });
+    }
+  }
+  if (missing.length > 0) return { kind: "incomplete", consultationId: found.id, missing };
+
+  await updateConsultationRow(tx, actor, found.id, { status: ConsultationStatus.CLOSED, closedAt: new Date() }, row.version);
+  return { kind: "closed", consultationId: found.id };
 }
 
 // ---------------------------------------------------------------------------

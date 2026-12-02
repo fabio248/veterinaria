@@ -32,9 +32,13 @@ test('starts a consultation, opens the expediente and finishes it', async ({ pag
   await page.getByRole('button', { name: `Turno ${entry.turnNumber}, Nube` }).click()
   await page.getByRole('button', { name: 'Iniciar atención' }).click()
 
-  // «Iniciar atención» opens the visit's consultation (dynamic expediente).
-  await expect(page).toHaveURL(/\/consultas\/visita\//)
+  // «Iniciar atención» opens the visit's consultation draft (dynamic expediente).
+  await expect(page).toHaveURL(/\/consultas\/[^/]+\/editar$/)
   await expect(page.getByText('Nube', { exact: true })).toBeVisible()
+  // Attended = consultation closed: its required fields come first.
+  await page.getByLabel('Motivo de consulta').fill('Control')
+  await page.getByLabel('A — Diagnóstico').fill('Sano')
+  await page.getByLabel('P — Plan').fill('Sin tratamiento')
   await page.getByRole('button', { name: 'Marcar como atendido' }).click()
 
   await expect(page).toHaveURL(/\/cola$/)
@@ -109,7 +113,13 @@ test('puts a started consultation back in the queue and reopens the same visit',
 
   const restarted = await act('start')
   expect(restarted.visitId).toBe(started.visitId)
-  expect(await act('finish')).toMatchObject({ status: 'DONE', visitId: started.visitId })
+
+  // The visit's consultation draft is still blank: «Marcar como atendido» is refused, listing what's missing.
+  const refused = await request.post(`/api/queue/entries/${entry.id}/finish`, { data: {} })
+  expect(refused.status()).toBe(409)
+  const body = (await refused.json()) as { error: { code: string; details: { missing: { label: string }[] } } }
+  expect(body.error.code).toBe('CONSULTATION_INCOMPLETE')
+  expect(body.error.details.missing.map((field) => field.label)).toEqual(['Motivo de consulta', 'A — Diagnóstico', 'P — Plan'])
 })
 
 /** A second session, as the seeded vet (no `queue:supervise`). */

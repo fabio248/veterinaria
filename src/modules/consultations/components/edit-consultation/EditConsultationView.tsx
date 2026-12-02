@@ -1,3 +1,4 @@
+import { QueueStatus } from "@/generated/prisma/enums";
 import { Alert, BackLink, Card, DescriptionList, PageHeader } from "@/components/ui";
 import { ROUTES } from "@/lib/routes";
 import type { EditLoadResult } from "../../loaders/edit.loader";
@@ -46,6 +47,7 @@ export function EditConsultationView({ result }: { result: Exclude<EditLoadResul
         <EditConsultationForm
           detail={consultation}
           form={form}
+          visit={consultation.visit?.queueEntry.status === QueueStatus.IN_CONSULTATION ? { entryId: consultation.visit.queueEntry.id } : null}
           afterFields={
             retired.length > 0 && fields ? (
               <DynamicFieldsView definition={form!.definition} values={Object.fromEntries(retired.map((key) => [key, fields.values[key]]))} retiredDefinitions={fields.retired} answeredOnly />
@@ -59,7 +61,7 @@ export function EditConsultationView({ result }: { result: Exclude<EditLoadResul
                 <Alert tone="info">Paciente desactivado: puedes completar este borrador, pero no registrar consultas nuevas.</Alert>
               )}
               <ConsultationFacts consultation={consultation} />
-              {consultation.visit && <VisitPanel visitId={consultation.visit.id} entry={consultation.visit.queueEntry} />}
+              {consultation.visit && <VisitPanel visitId={consultation.visit.id} entry={consultation.visit.queueEntry} actions={false} />}
             </>
           }
         />

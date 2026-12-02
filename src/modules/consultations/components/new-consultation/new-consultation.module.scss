@@ -6,3 +6,8 @@
   color: inherit;
   text-decoration: underline;
 }
+
+// Wraps the edit form only to listen for blur (autosave); adds no box of its own.
+.autosaveScope {
+  display: contents;
+}

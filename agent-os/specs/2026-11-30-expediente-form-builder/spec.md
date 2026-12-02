@@ -443,9 +443,19 @@ Decided — the implementation on `feat/expediente-form-builder` follows these:
     shown and flagged («Faltan datos obligatorios») but don't block saving, because that section
     autosaves (blocking would lose typed data). The seeded patient form has no required fields.
 
-Still open:
-
-- Should a consultation draft also be created automatically by «Iniciar atención» (today it is created on
-  the first save of the visit's consultation screen, so «Devolver a la cola» never leaves an empty draft)?
-- When a visit is «Devuelta a la cola» after its consultation draft has notes, should the queue block it
-  (the RELEASE action notes this as the consultation team's job)?
+11. **Q-draft** (decided by Gustavo, 2026-12-02, after typed notes were lost: the draft only existed
+    after a first manual save and «Marcar como atendido» finished the visit without it):
+    - «Iniciar atención» creates the visit's consultation DRAFT at once, in the queue's transaction
+      (audited CREATE; idempotent: one per visit, unique `visitId`). A visit in consultation without one
+      gets it when its page opens.
+    - The draft autosaves (debounced, when focus leaves the form, when the tab is hidden, and before any
+      in-app navigation), with «Guardando…» / «Borrador guardado a las …».
+    - «Marcar como atendido» closes the consultation too: the queue's FINISH closes the visit's draft and
+      completes the visit in one transaction, or, with the core closing fields (motivo, diagnóstico,
+      plan) or a configurable «Obligatorio para cerrar» field blank, does neither and returns the blank
+      fields (`CONSULTATION_INCOMPLETE`); the consultation screen lists them and focuses the first one.
+      The same rule applies wherever «Marcar como atendido» exists (queue detail, expediente).
+    - Drafts are never invisible: history and «Última consulta» show them as «Borrador» (to roles with
+      `consultations:read`).
+12. **Q-devolver** (decided): «Devolver a la cola» is not blocked. It saves the draft first; the draft
+    stays on the (cancelled) visit and continues when the visit restarts (the same visit is reopened).

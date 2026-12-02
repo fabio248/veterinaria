@@ -99,7 +99,9 @@ test('vet fills a consultation from «Iniciar atención» with the new question 
   await page.getByRole('button', { name: `Turno ${entry.turnNumber}, Firulais` }).click()
   await page.getByRole('button', { name: 'Iniciar atención' }).click()
 
-  await expect(page).toHaveURL(/\/consultas\/visita\//)
+  // The visit's draft exists from «Iniciar atención»: it opens for editing, and autosaves.
+  await expect(page).toHaveURL(/\/consultas\/[^/]+\/editar$/)
+  const editUrl = page.url()
   await expect(page.getByRole('heading', { name: `Visita · turno ${entry.turnNumber}` })).toBeVisible()
 
   // Motivo de la visita: saved on each tap.
@@ -111,15 +113,17 @@ test('vet fills a consultation from «Iniciar atención» with the new question 
   await page.getByLabel('P — Plan').fill('Control en un año')
   await tapChip(page, 'radio', 'Rosadas')
   await page.getByLabel(NEW_FIELD).fill('96')
-  await page.getByRole('button', { name: 'Guardar borrador' }).click()
+  await expect(page.getByText(/Borrador guardado a las/)).toBeVisible()
+  await expect(page.getByText('Tienes cambios sin guardar.')).toBeHidden()
 
-  await expect(page).toHaveURL(/\/consultas\/[^/]+\/editar$/)
+  await page.reload()
   await expect(page.getByLabel(NEW_FIELD)).toHaveValue('96')
 
-  await page.getByRole('button', { name: 'Cerrar consulta' }).click()
-  await page.getByRole('button', { name: 'Sí, cerrar consulta' }).click()
-  await expect(page).toHaveURL(/\/consultas\/[^/]+$/)
-  consultationUrl = page.url()
+  // «Marcar como atendido» closes the consultation and finishes the visit.
+  await page.getByRole('button', { name: 'Marcar como atendido' }).click()
+  await expect(page).toHaveURL(/\/cola$/)
+  consultationUrl = editUrl.replace(/\/editar$/, '')
+  await page.goto(consultationUrl)
   await expect(page.getByText(NEW_FIELD)).toBeVisible()
   await expect(page.getByText('96 lpm')).toBeVisible()
 })
@@ -140,9 +144,11 @@ test('an old record keeps the labels it was captured with', async ({ page }) => 
 test('the motivo change is in the bitácora, before → after', async ({ page }) => {
   expect(entryId).not.toBe('')
   await page.goto(`/administracion/bitacora?entityId=${entryId}`)
-  const row = page.getByRole('row').filter({ hasText: 'Edición' }).filter({ hasText: 'Turno' }).first()
-  await row.getByText('Ver cambios').click()
-  const change = row.getByRole('row', { name: /Motivos/ })
+  // The entry has several edits (motivo, start, finish): open them all and find the motivo change.
+  const edits = page.getByRole('row').filter({ hasText: 'Edición' }).filter({ hasText: 'Turno' })
+  await expect(edits.first()).toBeVisible()
+  for (const edit of await edits.all()) await edit.getByText('Ver cambios').click()
+  const change = page.getByRole('row', { name: /^Motivos/ })
   await expect(change.getByRole('cell').nth(0)).toHaveText('Consulta')
   await expect(change.getByRole('cell').nth(1)).toHaveText('Consulta, Vacunas')
 })
