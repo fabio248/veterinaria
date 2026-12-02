@@ -111,7 +111,7 @@ export function FormBuilder({ state, coreFields, justPublished = null }: FormBui
   const pending = serialized !== saved;
   const changes = useMemo(() => diffDefinitions(published, definition), [published, definition]);
   const requiredCount = allFields(definition).filter((field) => field.required).length;
-  const requiredLabel = state.scope === "CONSULTATION" ? "Necesaria para cerrar la consulta" : "Obligatoria";
+  const requiredLabel = state.scope === "CONSULTATION" ? "Obligatorio para cerrar" : "Obligatorio";
 
   /** Applies an edit, keeping it undoable. */
   const apply = useCallback((next: FormDefinitionV1, message?: string) => {
