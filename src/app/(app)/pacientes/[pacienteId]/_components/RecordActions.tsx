@@ -3,7 +3,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
 
-import { Alert, Button } from '@/components/ui'
+import { Alert, Button, ButtonLink } from '@/components/ui'
 import { QueueStatus } from '@/generated/prisma/enums'
 import { errorMessage } from '@/i18n/es/errors'
 import { recordCopy as copy } from '@/i18n/es/queue'
@@ -31,12 +31,17 @@ type RecordActionsProps = {
   viewer: { id: string; canSupervise: boolean }
   /** A waiting entry for this patient: offer to start it. */
   openEntry: { id: string; turnNumber: number } | null
+  /**
+   * «Nueva consulta» or «Continuar borrador» for the attendance on screen, decided on the server
+   * (consultations:write, today's draft). null when not offered.
+   */
+  consultation?: { href: string; label: string; icon: 'plus' | 'edit' } | null
 }
 
 /** Actions after which the expediente reloads in place instead of going back to the queue. */
 const STAYS_ON_RECORD: ReadonlySet<QueueAction> = new Set([QUEUE_ACTION.START, QUEUE_ACTION.TAKE_OVER, QUEUE_ACTION.REOPEN])
 
-export function RecordActions({ entry, viewer, openEntry }: RecordActionsProps) {
+export function RecordActions({ entry, viewer, openEntry, consultation = null }: RecordActionsProps) {
   const router = useRouter()
   const queryClient = useQueryClient()
   const action = useMutation({
@@ -92,7 +97,13 @@ export function RecordActions({ entry, viewer, openEntry }: RecordActionsProps) 
       ) : null}
       {entry && attendsIt ? (
         <>
-          {button(QUEUE_ACTION.FINISH, entry.id, copy.finish, copy.finishing)}
+          {consultation ? (
+            <ButtonLink href={consultation.href} size="lg" iconStart={consultation.icon}>
+              {consultation.label}
+            </ButtonLink>
+          ) : null}
+          {/* The clinical record is the main action while it is offered; finishing comes after it. */}
+          {button(QUEUE_ACTION.FINISH, entry.id, copy.finish, copy.finishing, consultation ? 'secondary' : undefined)}
           {button(QUEUE_ACTION.RELEASE, entry.id, copy.release, copy.releasing, 'secondary')}
         </>
       ) : null}
