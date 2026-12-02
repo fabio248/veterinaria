@@ -50,12 +50,13 @@
   border-radius: $radius-lg;
   box-shadow: var(--shadow-raised);
 
-  // Next to the sidebar's avatar, at the bottom of the screen.
+  // Above the sidebar's account button, which sits at the bottom of the screen: sidebar bottom
+  // padding + the button's 48px + 8px of air.
   @include from($bp-tablet) {
     top: auto;
     right: auto;
-    bottom: 16px;
-    left: calc(var(--shell-sidebar-width) + 8px);
+    bottom: calc(max(16px, env(safe-area-inset-bottom)) + #{$touch-target} + 8px);
+    left: max(12px, env(safe-area-inset-left));
   }
 }
 

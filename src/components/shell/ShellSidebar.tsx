@@ -87,11 +87,12 @@ export function ShellSidebar({ items, user }: ShellSidebarProps) {
       </nav>
 
       <div className={styles['shell-sidebar__account']}>
-        <ShellAccountButton name={user.name} />
-        <span className={styles['shell-sidebar__account-text']}>
-          <span className={styles['shell-sidebar__account-name']}>{user.name}</span>
-          <span className={styles['shell-sidebar__account-role']}>{user.roleName}</span>
-        </span>
+        <ShellAccountButton name={user.name} className={styles['shell-sidebar__account-button']}>
+          <span className={styles['shell-sidebar__account-text']}>
+            <span className={styles['shell-sidebar__account-name']}>{user.name}</span>
+            <span className={styles['shell-sidebar__account-role']}>{user.roleName}</span>
+          </span>
+        </ShellAccountButton>
       </div>
     </div>
   )
