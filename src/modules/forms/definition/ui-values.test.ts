@@ -41,11 +41,10 @@ describe("ui values", () => {
 });
 
 describe("consultation form model with configurable fields", () => {
-  it("create sends the visit, the form version and only answered fields", () => {
-    const values = { ...emptyBaseline(form).values, custom: { peso: "3", nota: "" } };
-    expect(buildCreateInput("p1", values, { visitId: "v1", form })).toEqual({
+  it("create sends the form version and only answered fields", () => {
+    const values = { ...emptyBaseline([], form).values, custom: { peso: "3", nota: "" } };
+    expect(buildCreateInput("p1", values, { form })).toEqual({
       patientId: "p1",
-      visitId: "v1",
       formVersionId: form.versionId,
       fieldValues: { peso: "3" },
     });

@@ -17,3 +17,10 @@
 .record-actions__error {
   flex-basis: 100%;
 }
+
+// Who is attending (before «Tomar la consulta») or what «Reabrir» does: supporting text.
+.record-actions__note {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--content-secondary);
+}

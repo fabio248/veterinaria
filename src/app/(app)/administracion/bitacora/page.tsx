@@ -106,8 +106,20 @@ export default async function AuditLogPage({ searchParams }: PageProps<"/adminis
   const params = await searchParams;
   const filters = parseAuditLogFilters(params);
   const sort = parseAuditLogSort(params);
-  const [page, actors, entityTypes, roleNames, fieldIndex, versions] = await Promise.all([
-    listAuditLog(filters, { sort }),
+  const pagePromise = listAuditLog(filters, { sort });
+  // The labels only wait for the page of entries, not for the slowest of the other reads.
+  const labelsPromise = pagePromise.then((loaded) =>
+    resolveRecordLabels(loaded.entries, {
+      patients: can(user, "patients:read"),
+      consultations: can(user, "consultations:read"),
+    }),
+  );
+  // Configurable fields read with the form version their values were captured with.
+  const capturedPromise = pagePromise.then((loaded) => loadCapturedFields(loaded.entries));
+  const [page, labels, captured, actors, entityTypes, roleNames, fieldIndex, versions] = await Promise.all([
+    pagePromise,
+    labelsPromise,
+    capturedPromise,
     listAuditActors(),
     listAuditEntityTypes(),
     roleNamesById(),
@@ -119,13 +131,7 @@ export default async function AuditLogPage({ searchParams }: PageProps<"/adminis
     fields: fieldIndex,
     versions,
   };
-  // Configurable fields read with the form version their values were captured with.
-  const captured = await loadCapturedFields(page.entries);
   const canManageUsers = can(user, "users:manage");
-  const labels = await resolveRecordLabels(page.entries, {
-    patients: can(user, "patients:read"),
-    consultations: can(user, "consultations:read"),
-  });
   const pagination = paginationLabels(sort);
 
   return (

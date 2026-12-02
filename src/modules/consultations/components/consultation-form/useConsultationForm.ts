@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
+import type { DehydrationLevel, MucousMembraneColor, VisitReason } from "@/generated/prisma/enums";
 import type { ConsultationActionResult, ConsultationWriteReceipt } from "../../actions/action-result";
 import type { ConsultationTextField, ConsultationVitalField, PhysicalExamStatus } from "../../constants";
 import type { ConsultationFieldErrors } from "../../errors";
@@ -26,7 +27,8 @@ import { SAVING_STATUS, statusFromResult, type SaveKind } from "../../ui/form-st
 type FormContext = { form?: RenderedForm | null };
 
 export type UseConsultationFormOptions =
-  | ({ mode: "create"; patientId: string; /** The queue visit («Iniciar atención»). */ visitId?: string } & FormContext)
+  /** `initialReasons`: the arrival's motivos, prefilled (not a pending change). */
+  | ({ mode: "create"; patientId: string; initialReasons?: readonly VisitReason[] } & FormContext)
   | ({ mode: "edit"; detail: ConsultationDetail } & FormContext);
 
 /** What a save submitted: the payload and the values it was built from. */
@@ -49,9 +51,11 @@ export type PreparedSave = { kind: SaveKind; input: Record<string, unknown>; sna
  */
 export function useConsultationForm(options: UseConsultationFormOptions) {
   const renderedForm = options.form ?? null;
-  const initialBaseline = options.mode === "edit" ? baselineFromDetail(options.detail, renderedForm) : emptyBaseline(renderedForm);
-  const [baseline, setBaseline] = useState<ConsultationFormBaseline>(initialBaseline);
-  const [values, setValues] = useState<ConsultationFormValues>(initialBaseline.values);
+  // Lazy: the baseline is built once, on mount. `baseline` is still the initial one on that render.
+  const [baseline, setBaseline] = useState<ConsultationFormBaseline>(() =>
+    options.mode === "edit" ? baselineFromDetail(options.detail, renderedForm) : emptyBaseline(options.initialReasons, renderedForm),
+  );
+  const [values, setValues] = useState<ConsultationFormValues>(() => baseline.values);
   const [version, setVersion] = useState(options.mode === "edit" ? options.detail.version : 0);
   const [consultationId, setConsultationId] = useState(options.mode === "edit" ? options.detail.id : null);
   const [closed, setClosed] = useState(options.mode === "edit" && options.detail.status === "CLOSED");
@@ -74,6 +78,28 @@ export function useConsultationForm(options: UseConsultationFormOptions) {
   const setVital = useCallback(
     (field: ConsultationVitalField, value: string) => {
       if (!readOnly) setValues((current) => ({ ...current, vitals: { ...current.vitals, [field]: value } }));
+    },
+    [readOnly],
+  );
+
+  const setReasons = useCallback(
+    (reasons: VisitReason[]) => {
+      if (!readOnly) setValues((current) => ({ ...current, reasons }));
+    },
+    [readOnly],
+  );
+
+  const setFollowUpDate = useCallback(
+    (followUpDate: string) => {
+      if (!readOnly) setValues((current) => ({ ...current, followUpDate }));
+    },
+    [readOnly],
+  );
+
+  /** Mucosas / deshidratación: one choice each, null clears it. */
+  const setChoice = useCallback(
+    <K extends "mucousMembranes" | "dehydration">(field: K, value: K extends "mucousMembranes" ? MucousMembraneColor | null : DehydrationLevel | null) => {
+      if (!readOnly) setValues((current) => ({ ...current, [field]: value }));
     },
     [readOnly],
   );
@@ -111,11 +137,11 @@ export function useConsultationForm(options: UseConsultationFormOptions) {
    */
   function prepare(kind: SaveKind): PreparedSave | null {
     if (readOnly || conflictVersion !== null) return null;
-    if (kind === "create") {
+    if (kind === "create" || kind === "createClosed") {
       if (options.mode !== "create" || consultationId) return null;
       return {
         kind,
-        input: buildCreateInput(patientId, values, { visitId: options.visitId, form: renderedForm }),
+        input: buildCreateInput(patientId, values, { form: renderedForm }),
         snapshot: values,
       };
     }
@@ -182,6 +208,9 @@ export function useConsultationForm(options: UseConsultationFormOptions) {
     conflictVersion,
     setText,
     setVital,
+    setReasons,
+    setFollowUpDate,
+    setChoice,
     setExamStatus,
     setExamNotes,
     setCustom,

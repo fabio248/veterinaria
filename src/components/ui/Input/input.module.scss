@@ -29,6 +29,29 @@
   }
 }
 
+// iOS Safari gives native date and time fields an intrinsic minimum width that ignores
+// width: 100% (they overflow a narrow card), centers the value and ignores min-height.
+// Without the native appearance the field shrinks to its container; the picker still
+// opens on tap. The value is then pinned to the top, so the field gets a fixed height
+// and the value a matching line-height (height minus both borders) to stay centered.
+.control:is([type='date'], [type='time'], [type='datetime-local'], [type='month']) {
+  --date-control-height: #{$touch-target};
+
+  display: block;
+  height: var(--date-control-height);
+  appearance: none;
+
+  &.control--lg {
+    --date-control-height: #{$touch-target-primary};
+  }
+
+  &::-webkit-date-and-time-value {
+    margin: 0;
+    line-height: calc(var(--date-control-height) - 3px);
+    text-align: start;
+  }
+}
+
 .control--md {
   min-height: $touch-target;
 }
@@ -60,6 +83,12 @@
   font-variant-numeric: tabular-nums;
   border-top-right-radius: 0;
   border-bottom-right-radius: 0;
+
+  // The suffix comes after the input and would paint over the right side of its focus ring.
+  &:focus-visible {
+    position: relative;
+    z-index: 1;
+  }
 }
 
 .suffix {

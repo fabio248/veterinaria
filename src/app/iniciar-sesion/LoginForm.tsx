@@ -2,9 +2,9 @@
 
 import { useActionState } from "react";
 import { Alert, Button, Field, Input, PasswordInput } from "@/components/ui";
+import { authFormClassName } from "@/components/auth/AuthScreen";
 import { authCopy } from "@/i18n/es/auth";
 import { login } from "./actions";
-import styles from "./page.module.scss";
 import type { LoginFormState } from "./types";
 
 const initialState: LoginFormState = {};
@@ -17,7 +17,7 @@ export function LoginForm() {
   const errorProps = state.error ? { "aria-invalid": true, "aria-describedby": ERROR_ID } : {};
 
   return (
-    <form action={formAction} className={styles["login__form"]} noValidate>
+    <form action={formAction} className={authFormClassName} noValidate>
       <Field id="email" label={copy.email} required>
         <Input name="email" type="email" autoComplete="username" defaultValue={state.email} {...errorProps} />
       </Field>

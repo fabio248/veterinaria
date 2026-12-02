@@ -16,6 +16,7 @@ import { assertServerDatabase, assertTestDatabaseUrl } from "@/test/test-db-guar
 import type { TransactionOf } from "@/test/prisma-test-transaction";
 import { FIELD_TYPE } from "./constants";
 import type { FormDefinitionV1 } from "./definition/schema";
+import { TEST_CONSULTATION_FORM } from "./test-fixtures";
 
 const EXPECTED_DATABASE = assertTestDatabaseUrl(process.env.DATABASE_URL);
 
@@ -95,8 +96,17 @@ async function fixtures(tx: Tx) {
   const visit = await tx.visit.create({ data: { patientId: patient.id, queueEntryId: entry.id, createdById: user.id } });
   const vet = sessionUser(user.id, ["consultations:read", "consultations:write", "patients:read", "patients:write"]);
   const admin = sessionUser(user.id, ["forms:manage"]);
+  await publishTestForm(admin);
   return { vet, admin, patientId: patient.id, visitId: visit.id, entryId: entry.id };
 }
+
+/** Publishes the test «Consulta» form (src/modules/forms/test-fixtures.ts) inside the test's transaction. */
+async function publishTestForm(admin: SessionUser) {
+  const draft = await forms.startDraft(admin, FormScope.CONSULTATION);
+  const saved = await forms.saveDraft(admin, { versionId: draft.id, expectedVersion: draft.version, definition: TEST_CONSULTATION_FORM });
+  return (await forms.publishDraft(admin, { versionId: draft.id, expectedVersion: saved.version })).published;
+}
+
 
 function inRollback(fn: (tx: Tx, f: Awaited<ReturnType<typeof fixtures>>) => Promise<void>) {
   return router.withRollback(async (tx) => fn(tx, await fixtures(tx)));
@@ -115,38 +125,30 @@ async function publishStricterForm(admin: SessionUser) {
 }
 
 describe("consultations with configurable fields", () => {
-  it("create from a visit: stores values, the form version and the visit; logs each field", async () => {
+  it("create stores values and the form version; logs each field", async () => {
     await inRollback(async (tx, f) => {
       const form = await forms.getPublishedForm(FormScope.CONSULTATION);
       const created = await consultations.createConsultationDraft(f.vet, {
         patientId: f.patientId,
-        visitId: f.visitId,
         formVersionId: form.id,
         chiefComplaint: "Letargo",
         fieldValues: { coloracion_mucosas: "rosadas_palidas", examenes_consulta: ["heces", "citologia"], fecha_seguimiento: "2026-12-15" },
       });
-      expect(created).toMatchObject({ visitId: f.visitId, formVersionId: form.id });
+      expect(created).toMatchObject({ formVersionId: form.id });
       expect(created.fieldValues).toEqual({
         coloracion_mucosas: "rosadas_palidas",
         examenes_consulta: ["heces", "citologia"],
         fecha_seguimiento: "2026-12-15",
       });
-      expect(created.visit?.queueEntry.reasons).toEqual([VisitReason.EMERGENCY, VisitReason.CONSULTATION]);
 
       const audit = await tx.auditLog.findFirstOrThrow({ where: { entityId: created.id, action: "CREATE" } });
       const changes = audit.changes as Record<string, { from: unknown; to: unknown }>;
       expect(changes["fieldValues.coloracion_mucosas"]).toEqual({ from: null, to: "rosadas_palidas" });
-      expect(changes.visitId).toEqual({ from: null, to: f.visitId });
       expect(changes.chiefComplaint).toEqual({ from: null, to: "[redactado]" });
-
-      // At most one consultation per visit.
-      await expect(consultations.createConsultationDraft(f.vet, { patientId: f.patientId, visitId: f.visitId })).rejects.toBeInstanceOf(
-        consultationErrors.ConsultationVisitTakenError,
-      );
     });
   });
 
-  it("rejects invalid values, unknown keys, another patient's visit and a foreign form version", async () => {
+  it("rejects invalid values, unknown keys, an unknown patient and a foreign form version", async () => {
     await inRollback(async (_tx, f) => {
       const invalid = await consultations
         .createConsultationDraft(f.vet, { patientId: f.patientId, fieldValues: { examenes_consulta: ["heces", "no_se_realizo"], nope: 1 } })
@@ -160,7 +162,7 @@ describe("consultations with configurable fields", () => {
         consultations.createConsultationDraft(f.vet, { patientId: f.patientId, formVersionId: patientForm.id }),
       ).rejects.toBeInstanceOf(consultationErrors.ConsultationValidationError);
 
-      await expect(consultations.createConsultationDraft(f.vet, { patientId: randomUUID(), visitId: f.visitId })).rejects.toBeInstanceOf(
+      await expect(consultations.createConsultationDraft(f.vet, { patientId: randomUUID() })).rejects.toBeInstanceOf(
         consultationErrors.ConsultationPatientNotFoundError,
       );
     });
@@ -243,39 +245,6 @@ describe("consultations with configurable fields", () => {
       const updated = await consultations.updateConsultationDraft(f.vet, { id: draft.id, expectedVersion: draft.version, subjective: "Desde ayer" });
       expect(updated.formVersionId).toBe(draft.formVersionId);
       expect(updated.fieldValues).toBeNull();
-    });
-  });
-});
-
-describe("visit reason from the consultation", () => {
-  it("updates the queue entry, keeps EMERGENCY in sync with the flag and logs before -> after", async () => {
-    await inRollback(async (tx, f) => {
-      const reasons = await consultations.updateVisitReasons(f.vet, { visitId: f.visitId, reasons: [VisitReason.VACCINATION, VisitReason.DEWORMING] });
-      // The entry is an emergency: its EMERGENCY motivo stays.
-      expect(reasons).toEqual([VisitReason.EMERGENCY, VisitReason.VACCINATION, VisitReason.DEWORMING]);
-      const row = await tx.auditLog.findFirstOrThrow({ where: { entityType: "QueueEntry", entityId: f.entryId, action: "UPDATE" } });
-      expect(row.changes).toEqual({
-        reasons: { from: ["EMERGENCY", "CONSULTATION"], to: ["EMERGENCY", "VACCINATION", "DEWORMING"] },
-      });
-      expect(row.actorId).toBe(f.vet.id);
-    });
-  });
-
-  it("is refused once the visit's consultation is closed, and without write permission", async () => {
-    await inRollback(async (_tx, f) => {
-      const draft = await consultations.createConsultationDraft(f.vet, {
-        patientId: f.patientId,
-        visitId: f.visitId,
-        chiefComplaint: "a",
-        diagnosis: "b",
-        plan: "c",
-      });
-      await consultations.closeConsultation(f.vet, { id: draft.id, expectedVersion: draft.version });
-      await expect(consultations.updateVisitReasons(f.vet, { visitId: f.visitId, reasons: [] })).rejects.toBeInstanceOf(
-        consultationErrors.ConsultationClosedError,
-      );
-      const reader = sessionUser(f.vet.id, ["consultations:read"]);
-      await expect(consultations.updateVisitReasons(reader, { visitId: f.visitId, reasons: [] })).rejects.toThrow(/Missing permission/);
     });
   });
 });

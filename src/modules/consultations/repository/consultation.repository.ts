@@ -1,5 +1,5 @@
 import "server-only";
-import type { ConsultationStatus } from "@/generated/prisma/enums";
+import { QueueStatus, VisitReason, VisitStatus, type ConsultationStatus } from "@/generated/prisma/enums";
 import type { AuditTx } from "@/lib/audit/types";
 import { prisma } from "@/lib/prisma";
 import type { ConsultationCursor } from "../schema/consultation.schema";
@@ -60,6 +60,21 @@ export const consultationRepository = {
   /** The detail of a row just written in `tx`. */
   findDetailInTx(tx: AuditTx, id: string): Promise<ConsultationDetail> {
     return tx.consultation.findUniqueOrThrow({ where: { id }, select: consultationDetailSelect });
+  },
+
+  /**
+   * Motivos of the patient's attendance in progress (the arrival's chips, plus «Emergencia» when it
+   * came in as one), to prefill a new consultation. Empty when nobody is attending the patient.
+   */
+  async findOpenVisitReasons(patientId: string): Promise<VisitReason[]> {
+    const visit = await prisma.visit.findFirst({
+      where: { patientId, status: VisitStatus.IN_PROGRESS, queueEntry: { status: QueueStatus.IN_CONSULTATION } },
+      orderBy: { createdAt: "desc" },
+      select: { queueEntry: { select: { reasons: true, isEmergency: true } } },
+    });
+    if (!visit) return [];
+    const { reasons, isEmergency } = visit.queueEntry;
+    return isEmergency && !reasons.includes(VisitReason.EMERGENCY) ? [VisitReason.EMERGENCY, ...reasons] : reasons;
   },
 
   /** An active (not deactivated) consultation, or null. */

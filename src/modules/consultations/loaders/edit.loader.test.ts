@@ -45,6 +45,7 @@ describe("loadConsultationEdit", () => {
       patient: header,
       form: forms.form,
       fields: forms.fields,
+      visit: null,
     });
     expect(services.getConsultationById).toHaveBeenCalledWith(user, CONSULTATION);
   });

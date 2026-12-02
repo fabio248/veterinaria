@@ -1,7 +1,8 @@
 'use client'
 
-import { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react'
+import { useId, type ReactNode, type RefObject } from 'react'
 
+import { useFocusTrap } from '@/hooks/useFocusTrap'
 import { uiCopy } from '@/i18n/es/ui'
 
 import { cx } from '../cx'
@@ -33,20 +34,30 @@ type DialogProps = {
    */
   initialFocusRef?: RefObject<HTMLElement | null>
   /**
-   * Element focused after the dialog closes, usually the button that opened it. Pass it whenever
-   * there is one: Safari doesn't focus a tapped button, so the browser's own focus return lands
-   * on <body>. Focus moves only after `close()`, once the page is no longer inert.
+   * Element focused after the dialog closes, usually the button that opened it. Without it focus
+   * goes back to whatever was focused when it opened; pass it whenever there is a trigger, since
+   * Safari doesn't focus a tapped button. Focus moves only after `close()`, once the page is no
+   * longer inert.
    */
   returnFocusRef?: RefObject<HTMLElement | null>
   className?: string
 }
 
 /**
- * Modal dialog on the native <dialog> (focus trap, Escape, inert background and focus return
- * come from the browser). Use it for confirmations instead of window.confirm.
+ * Modal dialog on the native <dialog>, mounted only while `open`. `useFocusTrap` opens it with
+ * showModal (inert page) and moves focus in, keeps Tab inside it, closes it on Escape (only the
+ * innermost popup, when nested) and on close returns focus to the trigger. Use it for
+ * confirmations instead of window.confirm.
  */
 export function Dialog({
   open,
+  ...props
+}: DialogProps) {
+  // A separate component so the dialog's focus setup runs on mount and its cleanup on unmount.
+  return open ? <OpenDialog {...props} /> : null
+}
+
+function OpenDialog({
   onClose,
   title,
   description,
@@ -58,30 +69,19 @@ export function Dialog({
   initialFocusRef,
   returnFocusRef,
   className,
-}: DialogProps) {
-  const ref = useRef<HTMLDialogElement>(null)
+}: Omit<DialogProps, 'open'>) {
+  const focusTrap = useFocusTrap<HTMLDialogElement>({ initialFocusRef, returnFocusRef, onEscape: onClose })
   const titleId = useId()
   const descriptionId = useId()
 
-  useEffect(() => {
-    const dialog = ref.current
-    if (!dialog) return
-    if (open && !dialog.open) {
-      dialog.showModal()
-      initialFocusRef?.current?.focus()
-    }
-    if (!open && dialog.open) {
-      dialog.close()
-      returnFocusRef?.current?.focus()
-    }
-  }, [open, initialFocusRef, returnFocusRef])
-
   return (
     <dialog
-      ref={ref}
+      {...focusTrap}
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
       className={cx(styles.dialog, styles[`dialog--${size}`], styles[`dialog--${placement}`], className)}
+      // Escape is handled by useFocusTrap; `cancel` still comes from other close requests (Android's
+      // back gesture, Escape while focus is outside the dialog).
       onCancel={(event) => {
         event.preventDefault()
         onClose()

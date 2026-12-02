@@ -1,4 +1,3 @@
-import { QueueStatus } from "@/generated/prisma/enums";
 import { Alert, BackLink, Card, DescriptionList, PageHeader } from "@/components/ui";
 import { ROUTES } from "@/lib/routes";
 import type { EditLoadResult } from "../../loaders/edit.loader";
@@ -10,7 +9,6 @@ import { PageMessage } from "../clinical/PageMessage";
 import { PatientClinicalHeaderCard } from "../clinical/PatientClinicalHeaderCard";
 import { EditConsultationForm } from "./EditConsultationForm";
 import { DynamicFieldsView } from "@/modules/forms/components/DynamicFieldsView";
-import { VisitPanel } from "../visit/VisitPanel";
 import { retiredKeys } from "@/modules/forms/definition/values";
 
 function ConsultationFacts({ consultation }: { consultation: ConsultationDetail }) {
@@ -39,7 +37,7 @@ function ConsultationFacts({ consultation }: { consultation: ConsultationDetail 
  */
 export function EditConsultationView({ result }: { result: Exclude<EditLoadResult, { kind: "closed" }> }) {
   if (result.kind === "ok") {
-    const { consultation, patient, form, fields } = result;
+    const { consultation, patient, form, fields, visit = null } = result;
     // Values of fields retired from the current form: kept, shown read-only, never sent.
     const retired = form && fields ? retiredKeys(form.definition, fields.values) : [];
     return (
@@ -47,7 +45,7 @@ export function EditConsultationView({ result }: { result: Exclude<EditLoadResul
         <EditConsultationForm
           detail={consultation}
           form={form}
-          visit={consultation.visit?.queueEntry.status === QueueStatus.IN_CONSULTATION ? { entryId: consultation.visit.queueEntry.id } : null}
+          visit={visit}
           afterFields={
             retired.length > 0 && fields ? (
               <DynamicFieldsView definition={form!.definition} values={Object.fromEntries(retired.map((key) => [key, fields.values[key]]))} retiredDefinitions={fields.retired} answeredOnly />
@@ -61,7 +59,6 @@ export function EditConsultationView({ result }: { result: Exclude<EditLoadResul
                 <Alert tone="info">Paciente desactivado: puedes completar este borrador, pero no registrar consultas nuevas.</Alert>
               )}
               <ConsultationFacts consultation={consultation} />
-              {consultation.visit && <VisitPanel visitId={consultation.visit.id} entry={consultation.visit.queueEntry} actions={false} />}
             </>
           }
         />

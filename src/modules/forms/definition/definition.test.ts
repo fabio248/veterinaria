@@ -115,16 +115,20 @@ describe("keys", () => {
 
 describe("seed migration", () => {
   it("matches default-forms.ts (regenerate with scripts/generate-default-forms-migration.mts)", () => {
-    const file = path.join(process.cwd(), "prisma/migrations/20261130120100_seed_default_forms/migration.sql");
+    const file = path.join(process.cwd(), "prisma/migrations/20261204120100_seed_default_forms/migration.sql");
     expect(readFileSync(file, "utf8")).toBe(renderDefaultFormsMigration());
   });
 
   it("seeds the clinic's fields, allergies included", () => {
     expect(allFields(DEFAULT_PATIENT_FORM).map((field) => field.key)).toContain("alergias");
-    const dehydration = allFields(DEFAULT_CONSULTATION_FORM).find((field) => field.key === "deshidratacion")!;
-    // Exactly as the clinic's Google Form writes them (overlap at 11 included).
-    expect(dehydration.options?.map((option) => option.label)).toEqual(["< 5", "5 - 6", "7 - 8", "9 - 11", "11 - 15"]);
+    const consultation = allFields(DEFAULT_CONSULTATION_FORM).map((field) => field.key);
+    expect(consultation).toContain("examenes_consulta");
+    // Fixed fields of the consultation, never configurable questions: mucosas, deshidratación and
+    // the follow-up date (Consultation.mucousMembranes, dehydration, followUpDate).
+    expect(consultation).not.toContain("coloracion_mucosas");
+    expect(consultation).not.toContain("deshidratacion");
+    expect(consultation).not.toContain("fecha_seguimiento");
     // No body-condition scale until the clinic gives one.
-    expect(allFields(DEFAULT_CONSULTATION_FORM).map((field) => field.key)).not.toContain("condicion_corporal");
+    expect(consultation).not.toContain("condicion_corporal");
   });
 });

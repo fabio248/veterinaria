@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FIELD_TYPE } from "../constants";
-import { DEFAULT_CONSULTATION_FORM } from "./default-forms";
+import { TEST_CONSULTATION_FORM } from "../test-fixtures";
 import type { FieldDefinition, FormDefinitionV1 } from "./schema";
 import {
   formatFieldValue,
@@ -154,7 +154,7 @@ describe("formatFieldValue", () => {
   });
 
   it("a retired option still shows its old label from the old definition", () => {
-    const old = DEFAULT_CONSULTATION_FORM.sections[0].fields.find((field) => field.key === "deshidratacion")!;
+    const old = TEST_CONSULTATION_FORM.sections[0].fields.find((field) => field.key === "deshidratacion")!;
     expect(formatFieldValue(old, "11_15")).toBe("11 - 15");
   });
 });

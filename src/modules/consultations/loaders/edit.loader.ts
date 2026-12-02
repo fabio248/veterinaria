@@ -1,12 +1,12 @@
 import "server-only";
-import { ForbiddenError } from "@/lib/auth/authorize";
+import { can, ForbiddenError } from "@/lib/auth/authorize";
 import type { SessionUser } from "@/lib/auth/types";
 import { describeUnexpectedError } from "../actions/action-result";
 import { ConsultationNotFoundError, ConsultationValidationError, isConsultationError } from "../errors";
 import { getConsultationById } from "../service/consultation.service";
 import { getPatientClinicalHeader, type PatientClinicalHeader } from "../service/patient-header.service";
 import type { ConsultationDetail } from "../types";
-import { FormScope } from "@/generated/prisma/enums";
+import { FormScope, QueueStatus } from "@/generated/prisma/enums";
 import { loadCurrentForm, loadRecordFields, type RecordFieldsData, type RenderedFormData } from "@/modules/forms/service/form-render";
 
 export type EditLoadResult =
@@ -19,6 +19,11 @@ export type EditLoadResult =
       /** Dynamic expediente: the current form (the draft moves to it on save) and its stored values. */
       form?: RenderedFormData | null;
       fields?: RecordFieldsData;
+      /**
+       * The visit the draft belongs to, when the user can finish it or put it back in the queue now
+       * (in consultation, and attended by the user or with queue:supervise, as the queue checks).
+       */
+      visit?: { entryId: string } | null;
     }
   /** Read-only: the page sends the user to the detail instead of a form. */
   | { kind: "closed"; consultationId: string }
@@ -55,5 +60,8 @@ export async function loadConsultationEdit(user: SessionUser, consultationId: st
   }
   const form = await loadCurrentForm(FormScope.CONSULTATION);
   const fields = await loadRecordFields(FormScope.CONSULTATION, consultation.fieldValues, consultation.formVersionId, form?.definition);
-  return { kind: "ok", consultation, patient, form, fields };
+  const entry = consultation.visit?.queueEntry;
+  const attendsIt = entry?.attendingById === user.id || can(user, "queue:supervise");
+  const visit = entry && entry.status === QueueStatus.IN_CONSULTATION && attendsIt && can(user, "queue:manage") ? { entryId: entry.id } : null;
+  return { kind: "ok", consultation, patient, form, fields, visit };
 }

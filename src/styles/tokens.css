@@ -93,7 +93,7 @@
   --border-default: var(--gray-165);
   --border-input: var(--gray-460);
   --focus-ring-inner: var(--white);
-  --focus-ring-outer: var(--crimson-665);
+  --focus-ring-outer: var(--teal-625);
   --focus-ring-on-brand-inner: var(--crimson-900);
   --focus-ring-on-brand-outer: var(--white);
   --action-primary: var(--teal-580);
@@ -138,7 +138,7 @@
   --border-default: var(--gray-730);
   --border-input: var(--gray-470);
   --focus-ring-inner: var(--gray-955);
-  --focus-ring-outer: var(--crimson-315);
+  --focus-ring-outer: var(--teal-205);
   --focus-ring-on-brand-inner: var(--crimson-900);
   --focus-ring-on-brand-outer: var(--gray-55);
   --action-primary: var(--teal-280);
@@ -182,7 +182,7 @@
     --border-default: var(--gray-730);
     --border-input: var(--gray-470);
     --focus-ring-inner: var(--gray-955);
-    --focus-ring-outer: var(--crimson-315);
+    --focus-ring-outer: var(--teal-205);
     --focus-ring-on-brand-inner: var(--crimson-900);
     --focus-ring-on-brand-outer: var(--gray-55);
     --action-primary: var(--teal-280);
@@ -207,11 +207,12 @@
 /* =========================================================
    Focus ring — ONE standard for every interactive element
    Two-tone: inner ring separates the element from the outer
-   brand ring, so at least one ring contrasts with any surface.
+   teal ring, so at least one ring contrasts with any surface.
+   Teal, not crimson: a red ring on an input reads as an error.
    Do not set outline:none anywhere; style via these tokens.
    ========================================================= */
 :root {
-  --focus-ring-width: 2px;   /* outer brand ring */
+  --focus-ring-width: 2px;   /* outer teal ring */
   --focus-ring-gap: 2px;     /* inner contrast ring */
 }
 :focus-visible {

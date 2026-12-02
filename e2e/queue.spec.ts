@@ -70,6 +70,31 @@ test('pins an emergency to the top and marks a no-show', async ({ page, request 
   await expect(row).toBeVisible()
 })
 
+test('switches views in the URL without asking the server for the page again', async ({ page }) => {
+  await page.goto('/cola')
+  await expect(page.getByRole('button', { name: /^En espera/ })).toHaveAttribute('aria-pressed', 'true')
+
+  // Anything but the queue poll: a document or a server-component (RSC) request for /cola.
+  const pageRequests: string[] = []
+  page.on('request', (request) => {
+    const url = new URL(request.url())
+    if (url.pathname === '/cola') pageRequests.push(`${request.method()} ${url.pathname}${url.search}`)
+  })
+
+  await page.getByRole('button', { name: /^Atendidos/ }).click()
+  await expect(page).toHaveURL(/\/cola\?ver=atendidos$/)
+  await expect(page.getByRole('button', { name: /^Atendidos/ })).toHaveAttribute('aria-pressed', 'true')
+
+  await page.getByRole('button', { name: /^En espera/ }).click()
+  await expect(page).toHaveURL(/\/cola$/)
+  await expect(page.getByRole('button', { name: /^En espera/ })).toHaveAttribute('aria-pressed', 'true')
+  expect(pageRequests).toEqual([])
+
+  // The view still comes from the URL on a full load.
+  await page.goto('/cola?ver=atendidos')
+  await expect(page.getByRole('button', { name: /^Atendidos/ })).toHaveAttribute('aria-pressed', 'true')
+})
+
 test('closes the detail with Escape and returns focus to the row', async ({ page, request }) => {
   const entry = await arrive(request, 'copito')
   await page.goto('/cola')

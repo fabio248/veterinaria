@@ -49,6 +49,10 @@
   .side {
     gap: 20px;
   }
+
+  .reasons {
+    grid-column: 1 / -1;
+  }
 }
 
 .sectionHeader {

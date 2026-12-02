@@ -1,6 +1,6 @@
 'use client'
 
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 
 import { Alert, Button, ButtonLink, Card, DescriptionList, InlineMessage, Toast, type DescriptionItem } from '@/components/ui'
@@ -11,7 +11,11 @@ import { errorMessage } from '@/i18n/es/errors'
 import { formatList, formatTime, formatWeekdayDate } from '@/i18n/es/format'
 import { api } from '@/lib/http/api-client'
 import { API_ROUTES, ROUTES } from '@/lib/routes'
-import { QUEUE_ACTION, type QueueEntryView } from '@/modules/queue/schema/queue.schema'
+import { arrivalKeys } from '@/modules/arrival/query/arrival.query'
+import { patientKeys } from '@/modules/patients/query/patient.query'
+import { QUEUE_ACTION } from '@/modules/queue/constants'
+import { queueKeys } from '@/modules/queue/query/queue.query'
+import type { QueueEntryView } from '@/modules/queue/schema/queue.schema'
 
 import styles from './ticket.module.scss'
 
@@ -41,6 +45,7 @@ export function Ticket({ initialEntry }: { initialEntry: QueueEntryView }) {
   const [step, setStep] = useState<Step>(initialEntry.status === QueueStatus.CANCELLED ? STEP.CANCELLED : STEP.IDLE)
   const { patient } = entry
 
+  const queryClient = useQueryClient()
   const command = useMutation({
     mutationFn: async (next: Command) => {
       switch (next) {
@@ -71,6 +76,14 @@ export function Ticket({ initialEntry }: { initialEntry: QueueEntryView }) {
           setEntry((current) => ({ ...current, status: QueueStatus.CANCELLED }))
           setStep(STEP.PATIENT_DELETED)
           break
+      }
+    },
+    // Cancelling, restoring or deleting changes the queue, and the searches that show «en la cola».
+    onSettled: (_result, _error, next) => {
+      void queryClient.invalidateQueries({ queryKey: queueKeys.all })
+      void queryClient.invalidateQueries({ queryKey: arrivalKeys.searches() })
+      if (next === COMMAND.DELETE_PATIENT || next === COMMAND.RESTORE_PATIENT) {
+        void queryClient.invalidateQueries({ queryKey: patientKeys.all })
       }
     },
   })

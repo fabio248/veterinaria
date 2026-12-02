@@ -15,6 +15,7 @@ const { buildShellNav } = await import('./nav')
 const { ShellFrame } = await import('./ShellFrame')
 const { ShellSidebar } = await import('./ShellSidebar')
 const { ShellTabBar } = await import('./ShellTabBar')
+const { ACCOUNT_MENU_ID, ShellAccountButton, ShellAccountPanel } = await import('./ShellAccount')
 
 const USER = { name: 'Admin Dev', roleName: 'Administración' }
 const COOKIE = 'vet_sidebar_user-1'
@@ -212,5 +213,70 @@ describe('ShellTabBar', () => {
     const sheet = screen.getByRole('dialog', { name: 'Más' })
     expect(within(sheet).queryByRole('navigation')).not.toBeInTheDocument()
     expect(within(sheet).getByRole('button', { name: 'Cerrar sesión' })).toBeInTheDocument()
+  })
+})
+
+// jsdom has no popover API: the browser's part (showing, `:popover-open`, hidePopover) is stubbed.
+describe('ShellAccountPanel', () => {
+  function renderMenu() {
+    render(
+      <>
+        <ShellAccountButton name="Admin Dev" />
+        <ShellAccountPanel>
+          <button type="button">Claro</button>
+          <button type="button">Cerrar sesión</button>
+          <a href="/cuenta/contrasena">Cambiar contraseña</a>
+        </ShellAccountPanel>
+        <button type="button">Después</button>
+      </>,
+    )
+    const panel = document.getElementById(ACCOUNT_MENU_ID)!
+    const state = { open: false }
+    panel.matches = (selector: string) => (selector === ':popover-open' ? state.open : Element.prototype.matches.call(panel, selector))
+    panel.hidePopover = vi.fn(() => {
+      state.open = false
+    })
+    const open = () => {
+      state.open = true
+      // jsdom can't show a popover and won't focus inside a closed one: drop the attribute instead.
+      panel.removeAttribute('popover')
+      fireEvent(panel, Object.assign(new Event('toggle'), { newState: 'open', oldState: 'closed' }))
+    }
+    return { panel, open }
+  }
+
+  it('moves focus to its first control when it opens', () => {
+    const { open } = renderMenu()
+    screen.getByRole('button', { name: 'Cuenta de Admin Dev' }).focus()
+    open()
+    expect(screen.getByRole('button', { name: 'Claro', ...HIDDEN })).toHaveFocus()
+  })
+
+  it('closes when a link in it is followed', () => {
+    const { panel, open } = renderMenu()
+    open()
+    fireEvent.click(screen.getByRole('link', { name: 'Cambiar contraseña', ...HIDDEN }))
+    expect(panel.hidePopover).toHaveBeenCalledOnce()
+  })
+
+  it('closes when Tab leaves it, without trapping focus', async () => {
+    const user = userEvent.setup()
+    const { panel, open } = renderMenu()
+    open()
+    await user.tab()
+    expect(screen.getByRole('button', { name: 'Cerrar sesión', ...HIDDEN })).toHaveFocus()
+    await user.tab()
+    expect(screen.getByRole('link', { name: 'Cambiar contraseña', ...HIDDEN })).toHaveFocus()
+    expect(panel.hidePopover).not.toHaveBeenCalled()
+    await user.tab()
+    expect(screen.getByRole('button', { name: 'Después' })).toHaveFocus()
+    expect(panel.hidePopover).toHaveBeenCalledOnce()
+  })
+
+  it('leaves a click on the avatar to the browser, which toggles it closed', () => {
+    const { panel, open } = renderMenu()
+    open()
+    screen.getByRole('button', { name: 'Cuenta de Admin Dev' }).focus()
+    expect(panel.hidePopover).not.toHaveBeenCalled()
   })
 })

@@ -8,14 +8,15 @@ import { retiredKeys } from '@/modules/forms/definition/values'
 import { loadCurrentForm, loadRecordFields } from '@/modules/forms/service/form-render'
 import { PatientProfileForm } from '@/modules/patients/components/PatientProfileForm'
 import { SpeciesIcon } from '@/components/SpeciesIcon'
-import { ButtonLink, Card, CardHeader, DescriptionList, PageHeader } from '@/components/ui'
-import { FormScope, PatientSex, QueueStatus } from '@/generated/prisma/enums'
+import { Card, CardHeader, DescriptionList, PageHeader } from '@/components/ui'
+import { ConsultationStatus, FormScope, PatientSex, QueueStatus } from '@/generated/prisma/enums'
 import { SEX_LABEL, SPECIES_LABEL, VISIT_REASON_LABEL } from '@/i18n/es/enums'
 import { formatAge } from '@/i18n/es/format'
 import { patientRecordCopy as recordText } from '@/i18n/es/patient-record'
 import { recordCopy as copy } from '@/i18n/es/queue'
 import { ROUTES } from '@/lib/routes'
 import { clinicToday } from '@/lib/time/clinic-date'
+import { CONSULTATION_PERMISSIONS } from '@/modules/consultations/constants'
 import { LatestConsultationCard } from '@/modules/consultations/components/latest/LatestConsultationCard'
 import { loadLatestConsultation } from '@/modules/consultations/loaders/latest-consultation.loader'
 import { ageInMonths } from '@/modules/patients/age'
@@ -50,7 +51,7 @@ export default async function PatientRecordPage({ params, searchParams }: PagePr
   ])
   if (!summary) notFound()
 
-  const { patient, visit, isFirstVisit, openEntry } = summary
+  const { patient, visit, isToday, isFirstVisit, openEntry } = summary
   // «Datos del paciente» (dynamic expediente): edited with the current form; read with its own version otherwise.
   const canEdit = can(user, 'patients:write')
   const currentForm = await loadCurrentForm(FormScope.PATIENT)
@@ -60,7 +61,9 @@ export default async function PatientRecordPage({ params, searchParams }: PagePr
   const broughtBy = entry && entry.broughtById !== patient.ownerId ? displayName(entry.broughtBy) : null
 
   let banner: string
-  if (entry) {
+  if (entry?.status === QueueStatus.DONE) {
+    banner = copy.attendedToday(entry.turnNumber, entry.attendingBy?.name ?? null)
+  } else if (entry) {
     banner = isFirstVisit
       ? AUTO_FILE_NUMBER.test(patient.fileNumber)
         ? copy.firstVisit
@@ -69,6 +72,26 @@ export default async function PatientRecordPage({ params, searchParams }: PagePr
   } else {
     banner = copy.preview
   }
+
+  // The clinical record of an open attendance: continue today's draft or start one. Offered to whoever
+  // can act on the attendance and write consultations (the create action re-checks both).
+  const attendsIt =
+    entry?.status === QueueStatus.IN_CONSULTATION && (entry.attendingBy?.id === user.id || can(user, 'queue:supervise'))
+  const latest = latestConsultation?.kind === 'ok' ? latestConsultation.latest : null
+  // The visit's own draft (created at «Iniciar atención»); otherwise, for older visits, today's draft.
+  const visitDraft =
+    visit?.consultation && !visit.consultation.deletedAt && visit.consultation.status === ConsultationStatus.DRAFT
+      ? visit.consultation
+      : null
+  const todaysDraft =
+    visitDraft ??
+    (latest?.status === ConsultationStatus.DRAFT && clinicToday(latest.attendedAt) === clinicToday() ? latest : null)
+  const consultation =
+    attendsIt && latestConsultation && can(user, CONSULTATION_PERMISSIONS.write)
+      ? todaysDraft
+        ? { href: ROUTES.clinical.edit(todaysDraft.id), label: copy.continueDraft, icon: 'edit' as const }
+        : { href: ROUTES.clinical.newDraft(patient.id), label: copy.newConsultation, icon: 'plus' as const }
+      : null
 
   const species = patient.speciesOther ?? SPECIES_LABEL[patient.species]
   const age = patient.birthDate
@@ -105,15 +128,11 @@ export default async function PatientRecordPage({ params, searchParams }: PagePr
         <p className={entry ? styles['paciente__status'] : styles['paciente__status--preview']} role="status">
           {banner}
         </p>
-        {visit && entry?.status === QueueStatus.IN_CONSULTATION ? (
-          <ButtonLink href={ROUTES.clinical.forVisit(visit.id)} variant="primary" iconEnd="chevron-right">
-            {copy.openConsultation}
-          </ButtonLink>
-        ) : null}
         <RecordActions
-          entryId={entry?.id ?? null}
-          isInConsultation={entry?.status === QueueStatus.IN_CONSULTATION}
+          entry={entry ? { id: entry.id, status: entry.status, attendingBy: entry.attendingBy, isToday } : null}
+          viewer={{ id: user.id, canSupervise: can(user, 'queue:supervise') }}
           openEntry={openEntry}
+          consultation={consultation}
         />
       </Card>
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { FIELD_TYPE } from "../constants";
-import { DEFAULT_CONSULTATION_FORM } from "../definition/default-forms";
 import { formSchemaV1, type FormDefinitionV1 } from "../definition/schema";
+import { TEST_CONSULTATION_FORM } from "../test-fixtures";
 import {
   addOptions,
   addSection,
@@ -22,7 +22,7 @@ import {
   type BuilderContext,
 } from "./builder-model";
 
-const published = DEFAULT_CONSULTATION_FORM;
+const published = TEST_CONSULTATION_FORM;
 const ctx: BuilderContext = {
   publishedKeyTypes: Object.fromEntries(published.sections.flatMap((section) => section.fields).map((field) => [field.key, field.type])),
   publishedOptionKeys: publishedOptionKeys(published),

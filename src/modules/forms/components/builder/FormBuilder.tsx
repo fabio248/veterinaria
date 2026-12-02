@@ -1,9 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { useAutosaveTimer } from "@/hooks/useAutosaveTimer";
+import { useBeforeUnloadWarning } from "@/hooks/useBeforeUnloadWarning";
 import { Alert, Button, Card, CardHeader, Dialog, Field, Icon, InlineMessage, Input, SegmentedControl } from "@/components/ui";
 import { ROUTES } from "@/lib/routes";
+import { useUndoShortcut } from "./useUndoShortcut";
 import { discardDraftAction, publishDraftAction, saveDraftAction, startDraftAction, type FormActionFailure } from "../../actions/form.actions";
 import {
   addOptions,
@@ -131,18 +134,7 @@ export function FormBuilder({ state, coreFields, justPublished = null }: FormBui
   }
 
   // Ctrl+Z / Cmd+Z outside text fields.
-  useEffect(() => {
-    function onKey(event: KeyboardEvent) {
-      const target = event.target as HTMLElement | null;
-      const typing = target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT");
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z" && !typing) {
-        event.preventDefault();
-        undoLast();
-      }
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  });
+  useUndoShortcut(undoLast);
 
   // ---------------------------------------------------------------------------
   // Autosave
@@ -176,11 +168,7 @@ export function FormBuilder({ state, coreFields, justPublished = null }: FormBui
     }
   }, [conflict, definition, draft, saved, state.scope]);
 
-  useEffect(() => {
-    if (!pending || !valid) return;
-    const timer = setTimeout(save, BUILDER_AUTOSAVE_MS);
-    return () => clearTimeout(timer);
-  }, [pending, valid, save, serialized]);
+  useAutosaveTimer(pending && valid, serialized, save, BUILDER_AUTOSAVE_MS);
 
   // What the status line says: invalid / pending edits win over the last save result.
   const shown: SaveStatus =
@@ -190,12 +178,7 @@ export function FormBuilder({ state, coreFields, justPublished = null }: FormBui
         ? { tone: "pending", message: "Cambios sin guardar…" }
         : status;
 
-  useEffect(() => {
-    if (!pending) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [pending]);
+  useBeforeUnloadWarning(pending);
 
   // ---------------------------------------------------------------------------
   // Edits

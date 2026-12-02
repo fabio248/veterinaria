@@ -10,7 +10,8 @@ describe('canTransition', () => {
     expect(canTransition(QueueStatus.CANCELLED, QueueStatus.WAITING)).toBe(true)
   })
 
-  it('never reopens a finished visit', () => {
+  it('reopens a finished visit only back into consultation', () => {
+    expect(canTransition(QueueStatus.DONE, QueueStatus.IN_CONSULTATION)).toBe(true)
     expect(canTransition(QueueStatus.DONE, QueueStatus.WAITING)).toBe(false)
   })
 

@@ -1,5 +1,5 @@
-import { PatientSex, PatientSpecies, QueueStatus, VisitReason } from '@/generated/prisma/enums'
-import { MATCH_FIELD, type MatchField } from '@/modules/arrival/schema/search.schema'
+import { DehydrationLevel, MucousMembraneColor, PatientSex, PatientSpecies, QueueStatus, VisitReason } from '@/generated/prisma/enums'
+import { MATCH_FIELD, type MatchField } from '@/modules/arrival/constants'
 
 export const SPECIES_LABEL = {
   [PatientSpecies.DOG]: 'Canino',
@@ -53,3 +53,22 @@ export const SEX_OPTION_LABEL = {
   [PatientSex.FEMALE]: 'Hembra',
   [PatientSex.UNKNOWN]: 'No se sabe',
 } satisfies Record<PatientSex, string>
+
+/** Coloración de mucosas, in the order the vets pick them (most frequent first). */
+export const MUCOUS_MEMBRANE_LABEL = {
+  [MucousMembraneColor.PINK]: 'Rosadas',
+  [MucousMembraneColor.PALE_PINK]: 'Rosadas pálidas',
+  [MucousMembraneColor.PALE]: 'Pálidas',
+  [MucousMembraneColor.ICTERIC]: 'Ictéricas',
+  [MucousMembraneColor.CYANOTIC]: 'Cianóticas',
+  [MucousMembraneColor.CONGESTED]: 'Congestivas',
+} satisfies Record<MucousMembraneColor, string>
+
+/** % de deshidratación bands. */
+export const DEHYDRATION_LABEL = {
+  [DehydrationLevel.UNDER_5]: '< 5 %',
+  [DehydrationLevel.FROM_5_TO_6]: '5 – 6 %',
+  [DehydrationLevel.FROM_7_TO_8]: '7 – 8 %',
+  [DehydrationLevel.FROM_9_TO_11]: '9 – 11 %',
+  [DehydrationLevel.FROM_12]: '12 % o más',
+} satisfies Record<DehydrationLevel, string>

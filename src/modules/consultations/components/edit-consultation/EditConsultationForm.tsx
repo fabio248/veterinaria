@@ -1,30 +1,29 @@
 "use client";
 
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { RenderedForm } from "../../ui/form-model";
 import Link from "next/link";
 import { BackLink, Button, ButtonLink } from "@/components/ui";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { ROUTES } from "@/lib/routes";
 import type { ConsultationActionErrorCode } from "../../actions/action-result";
-import { closeConsultationAction, getConsultationForEditAction, updateConsultationDraftAction } from "../../actions/consultation.actions";
+import type { closeConsultationAction, getConsultationForEditAction, updateConsultationDraftAction } from "../../actions/consultation.actions";
 import { errorMessage, missingFieldLabels } from "@/i18n/es/errors";
 import { ApiRequestError, api } from "@/lib/http/api-client";
 import { API_ROUTES } from "@/lib/routes";
-import { BUILDER_AUTOSAVE_MS } from "@/modules/forms/constants";
-import { allFields } from "@/modules/forms/definition/schema";
-import { isEmptyUi } from "@/modules/forms/definition/ui-values";
-import { QUEUE_ACTION } from "@/modules/queue/schema/queue.schema";
-import { CLOSING_REQUIRED_FIELDS } from "../../constants";
-import { CONSULTATION_ERROR_MESSAGES } from "../../errors";
-import { closingFieldErrors } from "../../schema/consultation.schema";
+import { queueKeys } from "@/modules/queue/query/queue.query";
+import { QUEUE_ACTION } from "@/modules/queue/constants";
+import { consultationKeys, consultationMutations, consultationQueries } from "../../query/consultation.query";
+import { CONSULTATION_ERROR_MESSAGES } from "../../error-codes";
 import type { ConsultationDetail } from "../../types";
-import { SOAP_FIELDS } from "../../ui/clinical-catalog";
 import { ConsultationForm } from "../consultation-form/ConsultationForm";
 import { useConsultationForm, type PreparedSave } from "../consultation-form/useConsultationForm";
-import { UNSAVED_CHANGES_SCOPE_ATTRIBUTE, useUnsavedChangesWarning } from "../consultation-form/useUnsavedChangesWarning";
+import { useUnsavedChangesWarning } from "../consultation-form/useUnsavedChangesWarning";
 import styles from "../new-consultation/new-consultation.module.scss";
-import { CloseConsultationDialog, type MissingClosingField } from "./CloseConsultationDialog";
+import { CloseConsultationDialog, missingClosingFields } from "./CloseConsultationDialog";
+import { useDraftAutosave } from "./useDraftAutosave";
 
 /**
  * idle            -> can save / close
@@ -128,8 +127,6 @@ export const EDIT_LEAVE_PROMPTS = {
     "Esta consulta ya no se puede modificar desde aquí. Si sales, se perderán los datos de este formulario que no se guardaron; cópialos si los necesitas. ¿Salir de todos modos?",
 } as const;
 
-const FIELD_LABELS: ReadonlyMap<string, string> = new Map(SOAP_FIELDS.map((field) => [field.key, field.label]));
-
 export type EditConsultationFormProps = {
   detail: ConsultationDetail;
   /** Heading, patient card and consultation facts, rendered by the server between the back link and the form. */
@@ -160,8 +157,6 @@ function focusField(elementId: string) {
   target?.focus();
 }
 
-
-
 /**
  * Edit a DRAFT and, when ready, close it.
  *
@@ -189,24 +184,37 @@ export function EditConsultationForm({ detail, intro, form: renderedForm = null,
   const [phase, setPhase] = useState<Phase>("idle");
   const [confirmingClose, setConfirmingClose] = useState(false);
   const inFlight = useRef(false);
+  const queryClient = useQueryClient();
+  const invalidateConsultations = () => queryClient.invalidateQueries({ queryKey: consultationKeys.all });
+  const updateDraft = useMutation({
+    ...consultationMutations.updateDraft(),
+    onSuccess: (result) => {
+      if (result.ok) void invalidateConsultations();
+    },
+  });
+  const closeDraft = useMutation({
+    ...consultationMutations.close(),
+    onSuccess: (result) => {
+      if (!result.ok) return;
+      void invalidateConsultations();
+      // Closing finishes the visit's consultation: the queue's «En atención» list changes.
+      void queryClient.invalidateQueries({ queryKey: queueKeys.all });
+    },
+  });
+  /** The stored draft, read now (never from cache): for the state check and the explicit reload. */
+  const fetchStored = (id: string) => queryClient.fetchQuery(consultationQueries.forEdit(id));
   const lastClose = useRef<PreparedSave | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
-  const restoreFocusAfterCancel = useRef(false);
   /** A save's result was uncertain and no later save, close or reload settled it: conflicts stay neutral. */
   const saveUncertain = useRef(false);
 
-  // After the dialog is cancelled (Cancelar or Escape) and unmounted, return focus to «Cerrar consulta»
-  // if it still exists and is enabled. Not after confirming.
-  useEffect(() => {
-    if (confirmingClose || !restoreFocusAfterCancel.current) return;
-    restoreFocusAfterCancel.current = false;
+  // Cancelling the dialog (Cancelar or Escape) returns focus to «Cerrar consulta», if it still exists
+  // and is enabled. Not after confirming. flushSync unmounts the dialog first: while it is open as a
+  // modal, the page behind it is inert and can't take focus.
+  function cancelClose() {
+    flushSync(() => setConfirmingClose(false));
     const trigger = closeButtonRef.current;
     if (trigger && trigger.isConnected && !trigger.disabled) trigger.focus();
-  }, [confirmingClose]);
-
-  function cancelClose() {
-    restoreFocusAfterCancel.current = true;
-    setConfirmingClose(false);
   }
   const conflict = form.conflictVersion !== null;
 
@@ -216,97 +224,18 @@ export function EditConsultationForm({ detail, intro, form: renderedForm = null,
   /** Unsaved changes here are saved before leaving instead of asking (see the link guard below). */
   const autosaves = phase === "idle" && !conflict && !form.readOnly && !confirmingClose;
 
-  // The latest render's save, for timers and listeners set up in earlier renders.
-  const saveRef = useRef<() => Promise<boolean>>(async () => true);
-  const confirmCloseRef = useRef<() => Promise<void>>(async () => {});
-  const savePromise = useRef<Promise<boolean> | null>(null);
-  // Commits counted so code that awaited a save can continue from the state it left (its version
-  // and baseline), not from the render that started it.
-  const commits = useRef({ count: 0, settledAt: 0, waiters: [] as (() => void)[] });
-  useEffect(() => {
-    saveRef.current = submit;
-    confirmCloseRef.current = confirmClose;
-    commits.current.count += 1;
-    const waiters = commits.current.waiters;
-    commits.current.waiters = [];
-    waiters.forEach((resume) => resume());
-  });
-
-  /** Resolves once the state set when the last save settled has been rendered. */
-  function savedStateRendered(): Promise<void> {
-    if (commits.current.count > commits.current.settledAt) return Promise.resolve();
-    return new Promise((resume) => commits.current.waiters.push(resume));
-  }
-
-  /** Waits for a save in flight, then saves what is still pending. true = nothing left unsaved. */
-  async function flush(): Promise<boolean> {
-    if (savePromise.current) {
-      await savePromise.current;
-      await savedStateRendered();
-    }
-    return saveRef.current();
-  }
-
-  // Debounced autosave after the last change.
-  useEffect(() => {
-    if (!autosaves || !form.dirty) return;
-    const timer = setTimeout(() => void saveRef.current(), BUILDER_AUTOSAVE_MS);
-    return () => clearTimeout(timer);
-  }, [autosaves, form.dirty, form.values]);
-
-  // Hiding or closing the tab: save now (beforeunload still asks while something is unsaved).
-  useEffect(() => {
-    function saveWhenHidden() {
-      if (document.visibilityState === "hidden") void saveRef.current();
-    }
-    document.addEventListener("visibilitychange", saveWhenHidden);
-    window.addEventListener("pagehide", saveWhenHidden);
-    return () => {
-      document.removeEventListener("visibilitychange", saveWhenHidden);
-      window.removeEventListener("pagehide", saveWhenHidden);
-    };
-  }, []);
-
-  // In-app links while there is something to save: save first, then follow the link. Runs in the
-  // capture phase like useUnsavedChangesWarning (which asks only in states autosave doesn't cover).
+  // In-app links while there is something to save wait for it (see useDraftAutosave).
   const savesBeforeLeaving = (autosaves && form.dirty) || phase === "submitting";
-  useEffect(() => {
-    if (!savesBeforeLeaving) return;
-    function saveThenFollow(event: MouseEvent) {
-      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      const anchor = event.target instanceof Element ? event.target.closest("a[href]") : null;
-      if (!(anchor instanceof HTMLAnchorElement)) return;
-      if ((anchor.target && anchor.target !== "_self") || anchor.hasAttribute("download")) return;
-      const destination = new URL(anchor.href, window.location.href);
-      if (destination.origin !== window.location.origin) return;
-      if (destination.pathname === window.location.pathname && destination.search === window.location.search) return;
-      event.preventDefault();
-      event.stopPropagation();
-      void flush().then((saved) => {
-        if (saved) router.push(`${destination.pathname}${destination.search}${destination.hash}`);
-      });
-    }
-    // Another form of the page (the app shell's «Cerrar sesión»): save, then submit it again.
-    function saveThenSubmit(event: SubmitEvent) {
-      if (event.defaultPrevented) return;
-      const other = event.target;
-      if (!(other instanceof HTMLFormElement) || other.closest(`[${UNSAVED_CHANGES_SCOPE_ATTRIBUTE}]`)) return;
-      const method = (event.submitter?.getAttribute("formmethod") ?? other.getAttribute("method") ?? "").toLowerCase();
-      if (method === "dialog") return;
-      event.preventDefault();
-      event.stopPropagation();
-      const submitter = event.submitter instanceof HTMLElement ? event.submitter : null;
-      void flush().then((saved) => {
-        if (saved) other.requestSubmit(submitter as HTMLButtonElement | null);
-      });
-    }
-    window.addEventListener("click", saveThenFollow, true);
-    window.addEventListener("submit", saveThenSubmit, true);
-    return () => {
-      window.removeEventListener("click", saveThenFollow, true);
-      window.removeEventListener("submit", saveThenSubmit, true);
-    };
+  const autosave = useDraftAutosave({
+    handlers: { save: submit, confirmClose },
+    active: autosaves,
+    dirty: form.dirty,
+    values: form.values,
+    savesBeforeLeaving,
+    navigate: router.push,
   });
+  const flush = autosave.flush;
+
   /** A close whose outcome isn't confirmed either way: no response / UNEXPECTED, or a check still found the DRAFT. */
   const closeUnconfirmed = phase === "close-uncertain" || phase === "draft-unconfirmed";
 
@@ -328,15 +257,7 @@ export function EditConsultationForm({ detail, intro, form: renderedForm = null,
     if (inFlight.current || (!WRITABLE_PHASES.has(phase) && phase !== "uncertain")) return Promise.resolve(false);
     const prepared = form.prepare("update"); // null without changes, in a conflict or when read-only
     if (!prepared) return Promise.resolve(!form.dirty && !conflict);
-    const run = save(prepared).then((ok) => {
-      commits.current.settledAt = commits.current.count; // its state updates render after this
-      return ok;
-    });
-    savePromise.current = run;
-    void run.finally(() => {
-      if (savePromise.current === run) savePromise.current = null;
-    });
-    return run;
+    return autosave.track(save(prepared));
   }
 
   async function save(prepared: PreparedSave): Promise<boolean> {
@@ -346,7 +267,7 @@ export function EditConsultationForm({ detail, intro, form: renderedForm = null,
 
     let result: Awaited<ReturnType<typeof updateConsultationDraftAction>>;
     try {
-      result = await updateConsultationDraftAction(prepared.input);
+      result = await updateDraft.mutateAsync(prepared.input);
     } catch {
       markSaveUncertain(); // no response: the save may have applied
       return false;
@@ -370,20 +291,6 @@ export function EditConsultationForm({ detail, intro, form: renderedForm = null,
     return result.ok;
   }
 
-  /** Required fields still blank, checked with the schema's own closing rule (the server re-checks). */
-  function missingClosingFields(): MissingClosingField[] {
-    const current = Object.fromEntries(CLOSING_REQUIRED_FIELDS.map((field) => [field, form.values.text[field]])) as Record<
-      (typeof CLOSING_REQUIRED_FIELDS)[number],
-      string
-    >;
-    const errors = closingFieldErrors(current, {}) ?? {};
-    return Object.entries(errors).map(([field, messages]) => ({
-      field,
-      label: FIELD_LABELS.get(field) ?? field,
-      message: messages?.join(" ") ?? "",
-    }));
-  }
-
   function requestClose() {
     if (inFlight.current || !WRITABLE_PHASES.has(phase) || conflict || form.readOnly) return;
     setConfirmingClose(true);
@@ -391,12 +298,8 @@ export function EditConsultationForm({ detail, intro, form: renderedForm = null,
 
   async function confirmClose() {
     setConfirmingClose(false);
-    if (savePromise.current) {
-      // An autosave started just before: close from the state it leaves (its version and baseline).
-      await savePromise.current;
-      await savedStateRendered();
-      return confirmCloseRef.current();
-    }
+    // An autosave started just before: close from the state it leaves (its version and baseline).
+    if (await autosave.afterPendingSave()) return autosave.latest.current.confirmClose();
     if (inFlight.current || !WRITABLE_PHASES.has(phase)) return;
     const prepared = form.prepare("close"); // carries the pending changes; null in a conflict or when read-only
     if (!prepared) return;
@@ -408,7 +311,7 @@ export function EditConsultationForm({ detail, intro, form: renderedForm = null,
 
     let result: Awaited<ReturnType<typeof closeConsultationAction>>;
     try {
-      result = await closeConsultationAction(prepared.input);
+      result = await closeDraft.mutateAsync(prepared.input);
     } catch {
       setPhase("close-uncertain"); // the guard stays closed until the state is checked
       form.showStatus(CLOSE_UNCERTAIN_STATUS);
@@ -456,7 +359,7 @@ export function EditConsultationForm({ detail, intro, form: renderedForm = null,
     setPhase("checking");
     let result: Awaited<ReturnType<typeof getConsultationForEditAction>>;
     try {
-      result = await getConsultationForEditAction(form.consultationId);
+      result = await fetchStored(form.consultationId);
     } catch {
       setPhase(previous);
       form.showStatus({ ...CLOSE_UNCERTAIN_STATUS, message: "Tampoco se pudo comprobar el estado actual. Tus datos siguen en el formulario; intenta de nuevo." });
@@ -497,15 +400,9 @@ export function EditConsultationForm({ detail, intro, form: renderedForm = null,
     }
   }
 
-  /** Blank fields that closing needs, core first, then the form's «Obligatorio para cerrar» fields. */
+  /** Blank fields that closing needs: those the motivos require, then the form's «Obligatorio para cerrar» ones. */
   function missingForFinish(): MissingField[] {
-    const core = missingClosingFields().map(({ field, label }) => ({ label, elementId: `${ID_PREFIX}-${field}` }));
-    const configurable = form.renderedForm
-      ? allFields(form.renderedForm.definition)
-          .filter((field) => field.required && isEmptyUi(form.values.custom?.[field.key]))
-          .map((field) => ({ label: field.label, elementId: `${ID_PREFIX}-campo-${field.key}` }))
-      : [];
-    return [...core, ...configurable];
+    return missingClosingFields(form.values, form.renderedForm).map(({ field, label }) => ({ label, elementId: `${ID_PREFIX}-${field}` }));
   }
 
   function showMissing(missing: MissingField[]) {
@@ -572,7 +469,7 @@ export function EditConsultationForm({ detail, intro, form: renderedForm = null,
     setPhase("reloading");
     let result: Awaited<ReturnType<typeof getConsultationForEditAction>>;
     try {
-      result = await getConsultationForEditAction(form.consultationId);
+      result = await fetchStored(form.consultationId);
     } catch {
       setPhase(previous);
       form.showStatus({ tone: "error", message: "No se pudo cargar la versión actual. Tus cambios siguen en el formulario; intenta de nuevo." });
@@ -636,7 +533,7 @@ export function EditConsultationForm({ detail, intro, form: renderedForm = null,
         onBlur={(event) => {
           // Only when focus leaves the form: its own buttons (close, finish) carry or flush the changes themselves.
           if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return;
-          if (autosaves && form.dirty) void saveRef.current();
+          if (autosaves && form.dirty) void autosave.latest.current.save();
         }}
       >
       <ConsultationForm
@@ -683,7 +580,7 @@ export function EditConsultationForm({ detail, intro, form: renderedForm = null,
       </div>
       {confirmingClose && (
         <CloseConsultationDialog
-          missing={missingClosingFields()}
+          missing={missingClosingFields(form.values, form.renderedForm)}
           hasPendingChanges={form.dirty}
           onConfirm={confirmClose}
           onCancel={cancelClose}

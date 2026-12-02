@@ -19,6 +19,12 @@ import { createPatientSchema, type CreatePatientInput } from '../schema/patient.
 type Db = Prisma.TransactionClient | typeof prisma
 
 /** Visits that count as history: a cancelled one was only put back in the queue. */
+const RECORD_VISIT_INCLUDE = {
+  queueEntry: { include: { broughtBy: true, attendingBy: { select: { id: true, name: true } }, clinicDay: true } },
+  // The visit's own consultation (created at «Iniciar atención»): only which one and whether it is open.
+  consultation: { select: { id: true, status: true, deletedAt: true } },
+} satisfies Prisma.VisitInclude
+
 export const LIVE_VISIT = { status: { not: VisitStatus.CANCELLED } } satisfies Prisma.VisitWhereInput
 
 /** Guards against a pathological run of hand-typed `YYYY-n` numbers. */
@@ -224,29 +230,55 @@ export const patientService = {
    * The expediente placeholder: the patient, the visit being attended (if `visitId`)
    * and whether this is their first visit in the system.
    */
+  /**
+   * The expediente's header data. Without `visitId` (opened from search, «Ver expediente», a
+   * reload…) it falls back to the patient's open consultation, then to one finished today, so
+   * the queue actions (continue, take over, reopen) are always reachable from the record.
+   */
   async getRecordSummary(id: string, visitId: string | null) {
-    const patient = await prisma.patient.findFirst({ where: { id, deletedAt: null }, include: { owner: true } })
-    if (!patient) return null
-    const [visit, visitCount, openEntry] = await Promise.all([
+    const today = dateOnly(clinicToday())
+    // The follow-up reads only need the ids, so they start together with the patient lookup.
+    const [patient, visit, visitCount, openEntry] = await Promise.all([
+      prisma.patient.findFirst({ where: { id, deletedAt: null }, include: { owner: true } }),
       visitId
         ? prisma.visit.findFirst({
             // A cancelled visit (put back in the queue) is not being attended.
             where: { id: visitId, patientId: id, ...LIVE_VISIT },
-            include: { queueEntry: { include: { broughtBy: true } } },
+            include: RECORD_VISIT_INCLUDE,
           })
-        : null,
+        : prisma.visit
+            .findFirst({
+              where: { patientId: id, status: VisitStatus.IN_PROGRESS, queueEntry: { status: QueueStatus.IN_CONSULTATION } },
+              orderBy: { createdAt: 'desc' },
+              include: RECORD_VISIT_INCLUDE,
+            })
+            .then(
+              (open) =>
+                open ??
+                prisma.visit.findFirst({
+                  where: {
+                    patientId: id,
+                    status: VisitStatus.COMPLETED,
+                    queueEntry: { status: QueueStatus.DONE, clinicDay: { date: today } },
+                  },
+                  orderBy: { updatedAt: 'desc' },
+                  include: RECORD_VISIT_INCLUDE,
+                }),
+            ),
       prisma.visit.count({ where: { patientId: id, ...LIVE_VISIT } }),
       prisma.queueEntry.findFirst({
         where: {
           patientId: id,
           status: { in: [QueueStatus.WAITING, QueueStatus.CALLED] },
-          clinicDay: { date: dateOnly(clinicToday()) },
+          clinicDay: { date: today },
         },
         orderBy: { arrivedAt: 'desc' },
         select: { id: true, turnNumber: true },
       }),
     ])
-    return { patient, visit, isFirstVisit: visitCount <= 1, openEntry }
+    if (!patient) return null
+    const isToday = visit ? visit.queueEntry.clinicDay.date.getTime() === today.getTime() : false
+    return { patient, visit, isToday, isFirstVisit: visitCount <= 1, openEntry }
   },
 
   /** What the attach screen shows about a patient (null if missing or deleted). */

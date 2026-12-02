@@ -2,7 +2,9 @@
  * The two route pages: permission checked on the server first, then the
  * loader with the session user, then the view. Auth and loaders are mocked.
  */
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
+// The forms write through useMutation: every render gets a fresh QueryClient.
+import { renderWithQueryClient as render } from "@/test/query-client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));

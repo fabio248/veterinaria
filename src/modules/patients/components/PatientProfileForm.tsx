@@ -1,8 +1,10 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
 
 import { Alert, InlineMessage } from '@/components/ui'
+import { useAutosaveTimer } from '@/hooks/useAutosaveTimer'
+import { useBeforeUnloadWarning } from '@/hooks/useBeforeUnloadWarning'
 import { BUILDER_AUTOSAVE_MS } from '@/modules/forms/constants'
 import { DynamicFields } from '@/modules/forms/components/DynamicFields'
 import type { FormDefinitionV1 } from '@/modules/forms/definition/schema'
@@ -35,10 +37,8 @@ export function PatientProfileForm({ patientId, form, initialValues, afterFields
   const [errors, setErrors] = useState<FieldValueErrors>({})
   const [status, setStatus] = useState<Status>(null)
   const saving = useRef(false)
+  // The values as last typed, for a save that runs after them (set in the change handler, not in render).
   const latest = useRef(values)
-  useEffect(() => {
-    latest.current = values
-  }, [values])
 
   const patch = useMemo(() => uiPatch(baseline, values), [baseline, values])
   const dirty = Object.keys(patch).length > 0
@@ -69,19 +69,10 @@ export function PatientProfileForm({ patientId, form, initialValues, afterFields
   }, [baseline, form.versionId, patientId])
 
   // Debounced autosave after the last change.
-  useEffect(() => {
-    if (!dirty) return
-    const timer = setTimeout(save, BUILDER_AUTOSAVE_MS)
-    return () => clearTimeout(timer)
-  }, [dirty, values, save])
+  useAutosaveTimer(dirty, values, save, BUILDER_AUTOSAVE_MS)
 
   // Unsaved changes: ask before closing or reloading the tab.
-  useEffect(() => {
-    if (!dirty) return
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault()
-    window.addEventListener('beforeunload', warn)
-    return () => window.removeEventListener('beforeunload', warn)
-  }, [dirty])
+  useBeforeUnloadWarning(dirty)
 
   const missing = allFields(form.definition).filter((field) => field.required && isEmptyUi(values[field.key]))
 
@@ -94,7 +85,9 @@ export function PatientProfileForm({ patientId, form, initialValues, afterFields
         definition={form.definition}
         values={values}
         onChange={(key: string, value: UiValue | undefined) => {
-          setValues((current) => ({ ...current, [key]: value }))
+          const next = { ...latest.current, [key]: value }
+          latest.current = next
+          setValues(next)
           setStatus({ tone: 'pending', message: 'Cambios sin guardar…' })
         }}
         errors={errors}

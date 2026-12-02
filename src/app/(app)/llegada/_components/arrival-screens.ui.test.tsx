@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
@@ -8,6 +8,7 @@ import { QueueStatus } from '@/generated/prisma/enums'
 import { API_ROUTES, ROUTES } from '@/lib/routes'
 import type { PatientHit } from '@/modules/arrival/schema/search.schema'
 import type { QueueEntryView } from '@/modules/queue/schema/queue.schema'
+import { createTestQueryClient } from '@/test/query-client'
 
 import { AttachForm } from './AttachForm'
 import { SearchResultRow } from './SearchResultRow'
@@ -23,7 +24,7 @@ vi.mock('@/lib/http/api-client', async (importOriginal) => ({
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn() }) }))
 
 function withQueryClient(children: ReactNode) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+  const client = createTestQueryClient()
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>
 }
 
@@ -144,6 +145,7 @@ const ENTRY: QueueEntryView = {
   },
   owner: { id: 'o1', displayName: 'Ana López', phoneMasked: null },
   broughtBy: null,
+  attendingBy: null,
 }
 
 describe('Ticket', () => {

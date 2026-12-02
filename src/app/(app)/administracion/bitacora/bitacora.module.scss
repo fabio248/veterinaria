@@ -105,3 +105,9 @@
     display: block;
   }
 }
+
+.phone-only {
+  @include from($bp-tablet) {
+    display: none;
+  }
+}

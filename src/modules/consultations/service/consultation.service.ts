@@ -1,7 +1,7 @@
 import "server-only";
+import { EMPTY_CLOSING_SNAPSHOT } from "../closing";
 import { Prisma } from "@/generated/prisma/client";
-import { ConsultationStatus, FormScope, VisitReason, VisitStatus } from "@/generated/prisma/enums";
-import { z } from "zod";
+import { ConsultationStatus, FormScope, type VisitReason } from "@/generated/prisma/enums";
 import { auditedCreate, auditedUpdate, runAudited } from "@/lib/audit/audited";
 import { diff } from "@/lib/audit/diff";
 import type { AuditedUpdateData, AuditTx } from "@/lib/audit/types";
@@ -17,7 +17,6 @@ import {
 } from "@/modules/forms/definition/values";
 import { resolvePublishedVersion } from "@/modules/forms/service/form.service";
 import type { FormVersionView } from "@/modules/forms/types";
-import { setEntryReasons } from "@/modules/queue/service/entry-reasons";
 import { CLINICAL_DATA_VERSION, CONSULTATION_PERMISSIONS, CONSULTATION_PREVIEW_LENGTH } from "../constants";
 import {
   ConsultationClosedError,
@@ -27,8 +26,6 @@ import {
   ConsultationPatientNotFoundError,
   ConsultationStaleVersionError,
   ConsultationValidationError,
-  ConsultationVisitNotFoundError,
-  ConsultationVisitTakenError,
   fromAuditError,
 } from "../errors";
 import { consultationRepository, type LockedConsultation } from "../repository/consultation.repository";
@@ -45,7 +42,7 @@ import {
   updateConsultationDraftSchema,
   type ConsultationChanges,
 } from "../schema/consultation.schema";
-import { SOAP_FIELDS } from "../ui/clinical-catalog";
+import { RULE_FIELD_LABELS } from "../ui/clinical-catalog";
 import type {
   ConsultationDetail,
   ConsultationEditableFields,
@@ -290,21 +287,6 @@ function withFieldValues(
   return { ...changes, fieldValues: storedJson(merged), formVersionId: version.id };
 }
 
-async function assertVisitAvailable(tx: AuditTx, visitId: string, patientId: string): Promise<void> {
-  const rows = await tx.$queryRaw<{ patientId: string; status: VisitStatus }[]>`
-    SELECT "patientId", "status" FROM "visits" WHERE "id" = ${visitId} FOR SHARE`;
-  const visit = rows[0];
-  if (!visit || visit.patientId !== patientId || visit.status === VisitStatus.CANCELLED) {
-    throw new ConsultationVisitNotFoundError(visitId);
-  }
-  const existing = await tx.consultation.findFirst({ where: { visitId }, select: { id: true } });
-  if (existing) throw new ConsultationVisitTakenError(visitId);
-}
-
-function isUniqueViolation(error: unknown): boolean {
-  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
-}
-
 /**
  * New DRAFT for an active patient. SOAP, vitals and exam may be partial or
  * absent. The responsible veterinarian is the actor; status, version and
@@ -313,35 +295,64 @@ function isUniqueViolation(error: unknown): boolean {
  */
 export async function createConsultationDraft(actor: SessionUser, input: unknown): Promise<ConsultationDetail> {
   authorizeWrite(actor);
-  const { patientId, visitId, ...fields } = parseConsultationInput(createConsultationDraftSchema, input);
+  const { patientId, ...fields } = parseConsultationInput(createConsultationDraftSchema, input);
 
-  try {
-    return await runConsultationWrite(async (tx) => {
-      const patient = await consultationRepository.lockPatientForShare(tx, patientId);
-      if (!patient) throw new ConsultationPatientNotFoundError(patientId);
-      if (patient.deletedAt) throw new ConsultationPatientInactiveError(patientId);
-      if (visitId) await assertVisitAvailable(tx, visitId, patientId);
+  return runConsultationWrite(async (tx) => {
+    const patient = await consultationRepository.lockPatientForShare(tx, patientId);
+    if (!patient) throw new ConsultationPatientNotFoundError(patientId);
+    if (patient.deletedAt) throw new ConsultationPatientInactiveError(patientId);
 
-      // Every consultation records the form version it is captured with.
-      const version = await consultationForm(tx, fields.formVersionId, null);
-      const picked = { ...pickConsultationChanges(fields), formVersionId: version.id };
-      const changes = picked.fieldValues === undefined ? picked : withFieldValues(picked, version, null);
+    // Every consultation records the form version it is captured with.
+    const version = await consultationForm(tx, fields.formVersionId, null);
+    const picked = { ...pickConsultationChanges(fields), formVersionId: version.id };
+    const changes = picked.fieldValues === undefined ? picked : withFieldValues(picked, version, null);
 
-      const created = await auditedCreate(tx, { actor }, "Consultation", {
-        ...toWriteData(changes),
-        patientId,
-        visitId: visitId ?? null,
-        veterinarianId: actor.id,
-        status: ConsultationStatus.DRAFT,
-        clinicalDataVersion: CLINICAL_DATA_VERSION,
-      });
-      return consultationRepository.findDetailInTx(tx, created.id);
+    const created = await auditedCreate(tx, { actor }, "Consultation", {
+      ...toWriteData(changes),
+      patientId,
+      veterinarianId: actor.id,
+      status: ConsultationStatus.DRAFT,
+      clinicalDataVersion: CLINICAL_DATA_VERSION,
     });
-  } catch (error) {
-    // Two «Guardar» on the same visit at once: the unique index on visitId lets one through.
-    if (visitId && isUniqueViolation(error)) throw new ConsultationVisitTakenError(visitId);
-    throw error;
-  }
+    return consultationRepository.findDetailInTx(tx, created.id);
+  });
+}
+
+/**
+ * New consultation created already CLOSED, for a visit finished in one go
+ * («Cerrar consulta» on the new-consultation screen). Same input as a draft;
+ * the closing rule is checked on exactly what gets written, before anything
+ * is written. One INSERT and one CREATE audit row: never a DRAFT left behind.
+ * closedAt comes from the application server's clock, as in closeConsultation.
+ * Permission: CONSULTATION_PERMISSIONS.write and .read.
+ */
+export async function createClosedConsultation(actor: SessionUser, input: unknown): Promise<ConsultationDetail> {
+  authorizeWrite(actor);
+  const { patientId, ...fields } = parseConsultationInput(createConsultationDraftSchema, input);
+  assertClosable(EMPTY_CLOSING_SNAPSHOT, pickConsultationChanges(fields));
+
+  return runConsultationWrite(async (tx) => {
+    const patient = await consultationRepository.lockPatientForShare(tx, patientId);
+    if (!patient) throw new ConsultationPatientNotFoundError(patientId);
+    if (patient.deletedAt) throw new ConsultationPatientInactiveError(patientId);
+
+    // Same as a draft (form version recorded), plus the form's «Obligatorio para cerrar» fields.
+    const version = await consultationForm(tx, fields.formVersionId, null);
+    const picked = { ...pickConsultationChanges(fields), formVersionId: version.id };
+    const changes = picked.fieldValues === undefined ? picked : withFieldValues(picked, version, null);
+    const missing = missingRequired(version.definition, asFieldValues(changes.fieldValues ?? null));
+    if (missing.length > 0) throw new ConsultationValidationError(missingRequiredErrors(missing, "para cerrar la consulta"));
+
+    const created = await auditedCreate(tx, { actor }, "Consultation", {
+      ...toWriteData(changes),
+      patientId,
+      veterinarianId: actor.id,
+      status: ConsultationStatus.CLOSED,
+      closedAt: new Date(),
+      clinicalDataVersion: CLINICAL_DATA_VERSION,
+    });
+    return consultationRepository.findDetailInTx(tx, created.id);
+  });
 }
 
 /**
@@ -432,7 +443,7 @@ export async function closeConsultation(actor: SessionUser, input: unknown): Pro
 
 /** A field still blank that closing the visit's consultation requires. */
 export type MissingClosingField = {
-  /** Core text field (chiefComplaint, diagnosis, plan) or a configurable field's key. */
+  /** A field the motivos require (reason-rules.ts: chiefComplaint, weightKg…) or a configurable field's key. */
   key: string;
   label: string;
   /** true for a configurable field of the «Consulta» form («Obligatorio para cerrar»). */
@@ -446,7 +457,6 @@ export type VisitDraftCloseResult =
   /** Required fields are blank: nothing was written. */
   | { kind: "incomplete"; consultationId: string; missing: MissingClosingField[] };
 
-const CORE_FIELD_LABELS: ReadonlyMap<string, string> = new Map(SOAP_FIELDS.map((field) => [field.key, field.label]));
 
 /**
  * «Iniciar atención»: the visit's DRAFT, created at once (empty) so the
@@ -461,7 +471,7 @@ const CORE_FIELD_LABELS: ReadonlyMap<string, string> = new Map(SOAP_FIELDS.map((
 export async function ensureVisitDraftInTx(
   tx: AuditTx,
   actor: SessionUser,
-  visit: { id: string; patientId: string },
+  visit: { id: string; patientId: string; reasons: readonly VisitReason[] },
 ): Promise<{ id: string } | null> {
   if (!can(actor, CONSULTATION_PERMISSIONS.write) || !can(actor, CONSULTATION_PERMISSIONS.read)) return null;
   const existing = await tx.consultation.findUnique({ where: { visitId: visit.id }, select: { id: true } });
@@ -470,6 +480,8 @@ export async function ensureVisitDraftInTx(
   const created = await auditedCreate(tx, { actor }, "Consultation", {
     patientId: visit.patientId,
     visitId: visit.id,
+    // The arrival's motivos (they decide the required fields); editable in the form.
+    reasons: [...visit.reasons],
     veterinarianId: actor.id,
     status: ConsultationStatus.DRAFT,
     clinicalDataVersion: CLINICAL_DATA_VERSION,
@@ -481,7 +493,7 @@ export async function ensureVisitDraftInTx(
 /**
  * «Marcar como atendido»: closes the visit's open DRAFT with what is stored
  * (the screen autosaves first). Same closing rule as closeConsultation: the
- * core fields and the form's «Obligatorio para cerrar» fields must be filled;
+ * fields its motivos require and the form's «Obligatorio para cerrar» fields must be filled;
  * otherwise nothing is written and the blank fields are returned, so the
  * queue refuses to finish the visit. Requires consultations:write and :read
  * (ForbiddenError) when there is a draft to close.
@@ -496,7 +508,7 @@ export async function closeVisitDraftInTx(tx: AuditTx, actor: SessionUser, visit
   const stored = await consultationRepository.findEditableFields(tx, found.id);
   const missing: MissingClosingField[] = Object.keys(closingFieldErrors(stored, {}) ?? {}).map((key) => ({
     key,
-    label: CORE_FIELD_LABELS.get(key) ?? key,
+    label: RULE_FIELD_LABELS[key] ?? key,
     configurable: false,
   }));
   const version = await resolvePublishedVersion(tx, FormScope.CONSULTATION, stored.formVersionId);
@@ -509,37 +521,4 @@ export async function closeVisitDraftInTx(tx: AuditTx, actor: SessionUser, visit
 
   await updateConsultationRow(tx, actor, found.id, { status: ConsultationStatus.CLOSED, closedAt: new Date() }, row.version);
   return { kind: "closed", consultationId: found.id };
-}
-
-// ---------------------------------------------------------------------------
-// Visit reason (motivo de la visita), edited from the consultation
-// ---------------------------------------------------------------------------
-
-const visitReasonsSchema = z.strictObject({
-  visitId: z.uuid({ error: "La visita no es un identificador válido." }),
-  reasons: z.array(z.enum(VisitReason, { error: "Motivo desconocido." })).max(7, "Demasiados motivos."),
-});
-
-/**
- * Changes the motivos of the visit's queue entry (Gustavo, round 3: staff
- * edit them from the consultation). Logged on the queue entry with before ->
- * after. Refused once the visit's consultation is closed, or when the visit
- * was cancelled. Permission: CONSULTATION_PERMISSIONS.write.
- */
-export async function updateVisitReasons(actor: SessionUser, input: unknown): Promise<VisitReason[]> {
-  authorize(actor, CONSULTATION_PERMISSIONS.write);
-  const { visitId, reasons } = parseConsultationInput(visitReasonsSchema, input);
-
-  return runConsultationWrite(async (tx) => {
-    const visit = await tx.visit.findUnique({
-      where: { id: visitId },
-      select: { status: true, queueEntryId: true, consultation: { select: { id: true, status: true, deletedAt: true } } },
-    });
-    if (!visit || visit.status === VisitStatus.CANCELLED) throw new ConsultationVisitNotFoundError(visitId);
-    if (visit.consultation && !visit.consultation.deletedAt && visit.consultation.status === ConsultationStatus.CLOSED) {
-      throw new ConsultationClosedError(visit.consultation.id);
-    }
-    const entry = await setEntryReasons(tx, { actor }, visit.queueEntryId, reasons);
-    return entry.reasons;
-  });
 }

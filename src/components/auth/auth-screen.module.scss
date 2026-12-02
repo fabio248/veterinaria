@@ -1,0 +1,198 @@
+@use '../../styles/variables' as *;
+@use '../../styles/mixins' as *;
+
+// Phones: photo band on top, form on a card sheet that overlaps it with rounded top corners.
+// From the tablet breakpoint: photo on the left half, form centered on the right half.
+$auth-band-height: 260px;
+$auth-sheet-overlap: 20px;
+
+.auth-screen {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  background: var(--surface-card);
+
+  @include from($bp-tablet) {
+    flex-direction: row;
+  }
+}
+
+.auth-screen__hero {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  gap: 16px;
+  align-items: flex-start;
+  justify-content: space-between;
+  height: $auth-band-height;
+  // The bottom padding keeps the caption clear of the overlapping sheet.
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+    calc(#{$auth-sheet-overlap} + 16px) max(16px, env(safe-area-inset-left));
+  overflow: hidden;
+  background: var(--surface-subtle);
+
+  @include from($bp-tablet) {
+    // The photo is 500px wide: never let it span more than half the viewport.
+    flex: 0 0 50%;
+    height: auto;
+    padding: 40px;
+  }
+}
+
+// Unsplash photos change on every visit, so they stay centered.
+.auth-screen__photo {
+  object-fit: cover;
+}
+
+// Keeps the bundled photo's puppy face in frame in both the short phone band and the tall crop.
+.auth-screen__photo--clinic {
+  object-position: 58% 25%;
+}
+
+.auth-screen__brand,
+.auth-screen__caption {
+  position: relative; // above the photo
+  color: var(--content-on-brand);
+  background: var(--surface-brand);
+  border-radius: $radius-md;
+}
+
+.auth-screen__brand {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 40px;
+  padding: 6px 14px 6px 10px;
+  font-size: 17px;
+  font-weight: 700;
+
+  @include from($bp-tablet) {
+    min-height: 44px;
+    font-size: 18px;
+  }
+}
+
+.auth-screen__brand-mark {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+
+.auth-screen__caption {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  // Narrow on phones so the caption stays on the gloved hand, clear of the puppy's face.
+  max-width: 220px;
+  padding: 10px 14px;
+
+  @include from($bp-tablet) {
+    max-width: 440px;
+    padding: 20px 24px;
+    border-radius: $radius-lg;
+  }
+}
+
+.auth-screen__tagline {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.2;
+
+  @include from($bp-tablet) {
+    font-size: 28px;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+  }
+
+  @include from($bp-desktop) {
+    font-size: 32px;
+  }
+}
+
+// Unsplash credit: required wherever its photo shows, phones included.
+.auth-screen__credit {
+  font-size: 12px;
+  line-height: 1.4;
+
+  @include from($bp-tablet) {
+    font-size: 13px;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+}
+
+// The phone band has room for the headline only (as in the mobile artboard).
+.auth-screen__tagline-detail {
+  display: none;
+  line-height: 1.5;
+
+  @include from($bp-tablet) {
+    display: block;
+  }
+}
+
+.auth-screen__panel {
+  position: relative;
+  display: flex;
+  flex: 1;
+  justify-content: center;
+  margin-top: -$auth-sheet-overlap;
+  padding: 28px max(20px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom))
+    max(20px, env(safe-area-inset-left));
+  background: var(--surface-card);
+  border-radius: $radius-lg $radius-lg 0 0;
+
+  @include from($bp-tablet) {
+    flex: 1 1 50%;
+    align-items: center;
+    margin-top: 0;
+    padding: 48px 24px;
+    border-radius: 0;
+  }
+}
+
+.auth-screen__content {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: 100%;
+  max-width: 380px;
+}
+
+.auth-screen__heading {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.auth-screen__title {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+
+  @include from($bp-tablet) {
+    font-size: 30px;
+  }
+}
+
+.auth-screen__subtitle {
+  line-height: 1.5;
+  color: var(--content-secondary);
+}
+
+.auth-screen__form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.auth-screen__note {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--content-secondary);
+}

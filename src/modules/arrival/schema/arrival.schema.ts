@@ -5,6 +5,8 @@ import { AGE_LIMITS, AGE_UNIT } from '@/modules/patients/age'
 import { createPersonSchema } from '@/modules/people/schema/person.schema'
 import { visitFieldsSchema } from '@/modules/queue/schema/queue.schema'
 
+import { BIRTH_KIND } from '../constants'
+
 /** Isomorphic request schemas for registering arrivals. */
 
 const companionSchema = createPersonSchema.pick({ firstNames: true, lastNames: true, phone: true })
@@ -18,11 +20,7 @@ const broughtBySchema = z
   .union([z.object({ personId: z.uuid() }), z.object({ newPerson: companionSchema })])
   .optional()
 
-export const BIRTH_KIND = {
-  DATE: 'date',
-  APPROX: 'approx',
-  UNDER_ONE_MONTH: 'underOneMonth',
-} as const
+export { BIRTH_KIND }
 
 const birthSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal(BIRTH_KIND.DATE), date: z.iso.date() }),
@@ -64,6 +62,26 @@ export const registerNewRequestSchema = visitFieldsSchema.extend({
 export type RegisterNewRequest = z.input<typeof registerNewRequestSchema>
 
 /** `details` of POSSIBLE_DUPLICATE_PERSON / DUI_TAKEN. */
+/**
+ * «¿Ya está registrado?» while typing the owner in «Nuevo paciente». Exact matches only
+ * (canonical phone or DUI), so typing never lists strangers. POST: the values are PII.
+ */
+export const ownerLookupSchema = z
+  .object({
+    phone: z.string().trim().max(20).optional(),
+    dui: z.string().trim().max(12).optional(),
+  })
+  .refine((value) => value.phone || value.dui, { message: 'phone or dui is required' })
+
+export type OwnerLookupRequest = z.infer<typeof ownerLookupSchema>
+
+export type OwnerLookupResult = {
+  /** A DUI is unique: at most one person, and it's always them. */
+  byDui: DuplicatePersonCandidate | null
+  /** A phone can be shared (a family number): may be more than one person. */
+  byPhone: DuplicatePersonCandidate[]
+}
+
 export type DuplicatePersonCandidate = {
   id: string
   displayName: string

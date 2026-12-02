@@ -5,6 +5,7 @@ import { PatientSpecies } from '@/generated/prisma/enums'
 import { runAudited } from '@/lib/audit/audited'
 import type { AuditContext, AuditTx } from '@/lib/audit/types'
 import { isUniqueViolation } from '@/lib/db-errors'
+import { prisma } from '@/lib/prisma'
 import { DomainError, ERROR_CODE } from '@/lib/errors'
 import { normalizeText } from '@/lib/text/normalize'
 import { clinicToday } from '@/lib/time/clinic-date'
@@ -25,6 +26,8 @@ import {
   type DuplicatePatientCandidate,
   type DuplicatePersonCandidate,
   type EnqueueRequest,
+  type OwnerLookupRequest,
+  type OwnerLookupResult,
   type RegisterNewRequest,
 } from '../schema/arrival.schema'
 
@@ -39,7 +42,7 @@ function displayName(person: { firstNames: string; lastNames: string }) {
   return `${person.firstNames} ${person.lastNames}`.trim()
 }
 
-async function personCandidates(tx: Prisma.TransactionClient, where: Prisma.PersonWhereInput) {
+async function personCandidates(tx: Prisma.TransactionClient | typeof prisma, where: Prisma.PersonWhereInput) {
   const people = await tx.person.findMany({
     where: { ...where, deletedAt: null },
     take: MAX_CANDIDATES,
@@ -149,6 +152,17 @@ async function replayIfProcessed(tx: Prisma.TransactionClient, clientRequestId: 
 }
 
 export const arrivalService = {
+  /** Owners already on file with this phone or DUI (exact, canonical); invalid values match nobody. */
+  async lookupOwner(input: OwnerLookupRequest): Promise<OwnerLookupResult> {
+    const phone = input.phone ? canonicalPhone(input.phone) : null
+    const dui = input.dui ? canonicalDui(input.dui) : null
+    const [byDui, byPhone] = await Promise.all([
+      dui ? personCandidates(prisma, { dui }).then(([person]) => person ?? null) : null,
+      phone ? personCandidates(prisma, { phone }) : [],
+    ])
+    return { byDui, byPhone }
+  },
+
   /** «Agregar a la cola» for a patient already on file. */
   async registerArrival(raw: EnqueueRequest, ctx: AuditContext, now: Date = new Date()): Promise<ArrivalResult> {
     const input = enqueueRequestSchema.parse(raw)

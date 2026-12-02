@@ -14,6 +14,11 @@ type SegmentedControlProps<T extends string> = {
   value: T | null
   onChange: (value: T) => void
   /**
+   * Makes the options filters that can be turned off: pressing the selected one calls this
+   * (e.g. back to «all») instead of `onChange`.
+   */
+  onClear?: () => void
+  /**
    * `pills` (default): separate rounded buttons · `segmented`: joined, for 2–3 short settings ·
    * `stats`: equal tiles in a recessed track with a large count over the label, for 2–4 views
    * that each show a count («4 En espera»). The label stays first in the accessible name.
@@ -31,6 +36,7 @@ export function SegmentedControl<T extends string>({
   options,
   value,
   onChange,
+  onClear,
   appearance = 'pills',
   className,
 }: SegmentedControlProps<T>) {
@@ -41,7 +47,7 @@ export function SegmentedControl<T extends string>({
           key={option.value}
           type="button"
           aria-pressed={option.value === value}
-          onClick={() => onChange(option.value)}
+          onClick={() => (onClear && option.value === value ? onClear() : onChange(option.value))}
           className={styles.tabs__item}
         >
           <span className={styles.tabs__label}>{option.label}</span>

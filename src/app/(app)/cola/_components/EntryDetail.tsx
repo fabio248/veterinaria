@@ -3,7 +3,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 
 import { SpeciesIcon } from '@/components/SpeciesIcon'
 import { QueueStatus, VisitReason } from '@/generated/prisma/enums'
@@ -12,23 +12,26 @@ import { VISIT_REASON_LABEL } from '@/i18n/es/enums'
 import { errorMessage } from '@/i18n/es/errors'
 import { formatTime } from '@/i18n/es/format'
 import { entryDetailCopy as copy, queueCopy } from '@/i18n/es/queue'
+import { focusOnMount } from '@/lib/dom/focus-on-mount'
 import { api } from '@/lib/http/api-client'
 import { API_ROUTES, ROUTES } from '@/lib/routes'
-import {
-  MOVE_DIRECTION,
-  QUEUE_ACTION,
-  type MoveDirection,
-  type QueueAction,
-  type QueueActionResult,
-  type QueueEntryView,
-} from '@/modules/queue/schema/queue.schema'
+import { MOVE_DIRECTION, QUEUE_ACTION, type MoveDirection, type QueueAction } from '@/modules/queue/constants'
+import { arrivalKeys } from '@/modules/arrival/query/arrival.query'
+import { patientKeys } from '@/modules/patients/query/patient.query'
+import { queueKeys } from '@/modules/queue/query/queue.query'
+import type { QueueActionResult, QueueEntryView } from '@/modules/queue/schema/queue.schema'
 
 import styles from './entry-detail.module.scss'
 
-export const QUEUE_QUERY_KEY = ['queue', 'today'] as const
+/** The signed-in user, as far as the queue's hand-off rules care. */
+export type QueueViewer = { id: string; canSupervise: boolean }
+
+/** Actions that land on the expediente (their result carries `href`). */
+const OPENS_RECORD: ReadonlySet<QueueAction> = new Set([QUEUE_ACTION.START, QUEUE_ACTION.TAKE_OVER, QUEUE_ACTION.REOPEN])
 
 type EntryDetailProps = {
   entry: QueueEntryView
+  viewer: QueueViewer
   /** Neighbours in the same group (emergency / regular), for Subir / Bajar. */
   previous: QueueEntryView | null
   next: QueueEntryView | null
@@ -42,6 +45,15 @@ type EntryDetailProps = {
   headingId: string
 }
 
+/**
+ * Ref callback for the delete confirmation, which opens at the bottom of a long sheet:
+ * bring it into view and focus its first button.
+ */
+function revealConfirmation(element: HTMLDivElement | null) {
+  element?.scrollIntoView({ block: 'nearest' })
+  element?.querySelector('button')?.focus()
+}
+
 type Command =
   | { kind: 'action'; action: QueueAction }
   | { kind: 'move'; direction: MoveDirection; expectedNeighborId?: string }
@@ -50,6 +62,7 @@ type Command =
 
 export function EntryDetail({
   entry,
+  viewer,
   previous,
   next,
   online,
@@ -59,21 +72,8 @@ export function EntryDetail({
   headingId,
 }: EntryDetailProps) {
   const [confirmingDelete, setConfirmingDelete] = useState(false)
-  const confirmRef = useRef<HTMLDivElement>(null)
-
-  // The confirmation opens at the bottom of a long sheet: bring it into view.
-  useEffect(() => {
-    if (!confirmingDelete) return
-    confirmRef.current?.scrollIntoView({ block: 'nearest' })
-    confirmRef.current?.querySelector('button')?.focus()
-  }, [confirmingDelete])
   const router = useRouter()
   const queryClient = useQueryClient()
-  const headingRef = useRef<HTMLHeadingElement>(null)
-
-  useEffect(() => {
-    headingRef.current?.focus()
-  }, [entry.id])
 
   const command = useMutation({
     mutationFn: (cmd: Command) => {
@@ -96,18 +96,25 @@ export function EntryDetail({
         onPatientDeleted({ id: entry.patient.id, name: entry.patient.name })
         return
       }
-      if (cmd.kind === 'action' && cmd.action === QUEUE_ACTION.START && result.href) {
+      if (cmd.kind === 'action' && OPENS_RECORD.has(cmd.action) && result.href) {
         router.push(result.href)
         return
       }
       if (cmd.kind === 'action') onDone(copy.done[cmd.action](entry.turnNumber))
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: QUEUE_QUERY_KEY }),
+    onSettled: (_result, _error, cmd) => {
+      void queryClient.invalidateQueries({ queryKey: queueKeys.all })
+      // Searches at reception show whether a patient is in the queue (and deleted patients drop out).
+      void queryClient.invalidateQueries({ queryKey: arrivalKeys.searches() })
+      if (cmd.kind === 'deletePatient') void queryClient.invalidateQueries({ queryKey: patientKeys.all })
+    },
   })
 
   const run = (cmd: Command) => command.mutate(cmd)
   const busy = command.isPending || !online
   const isWaitingList = entry.status === QueueStatus.WAITING || entry.status === QueueStatus.CALLED
+  // Finishing or putting back is for whoever attends it (or a supervisor); anyone else takes it over first.
+  const attendsIt = entry.attendingBy?.id === viewer.id || viewer.canSupervise
   const isStarting = command.isPending && command.variables?.kind === 'action' && command.variables.action === QUEUE_ACTION.START
 
   const actionButton = (action: QueueAction, label: string, variant: 'primary' | 'secondary' | 'ghost' = 'secondary') => (
@@ -139,7 +146,7 @@ export function EntryDetail({
           <SpeciesIcon species={entry.patient.species} label={entry.patient.speciesOther ?? undefined} />
         </span>
         <div>
-          <h2 id={headingId} ref={headingRef} tabIndex={-1} className={styles['entry-detail__name']}>
+          <h2 id={headingId} ref={focusOnMount} tabIndex={-1} className={styles['entry-detail__name']}>
             {entry.patient.name}
           </h2>
           <p className={styles['entry-detail__meta']}>{copy.fileNumber(entry.patient.fileNumber)}</p>
@@ -171,6 +178,15 @@ export function EntryDetail({
         <div>
           <dd>{copy.registeredAt(formatTime(entry.arrivedAt))}</dd>
         </div>
+        {entry.attendingBy && (entry.status === QueueStatus.IN_CONSULTATION || entry.status === QueueStatus.DONE) ? (
+          <div>
+            <dd>
+              {entry.status === QueueStatus.DONE
+                ? copy.attended(entry.attendingBy.displayName)
+                : copy.attending(entry.attendingBy.displayName)}
+            </dd>
+          </div>
+        ) : null}
         {entry.noShowAuto ? (
           <div>
             <dd>{copy.autoNoShow}</dd>
@@ -248,7 +264,7 @@ export function EntryDetail({
             {actionButton(QUEUE_ACTION.CANCEL, copy.cancelTurn, 'ghost')}
             {entry.patient.canDelete ? (
               confirmingDelete ? (
-                <div ref={confirmRef} className={styles['entry-detail__confirm']} role="group" aria-labelledby={`${headingId}-confirm`}>
+                <div ref={revealConfirmation} className={styles['entry-detail__confirm']} role="group" aria-labelledby={`${headingId}-confirm`}>
                   <p id={`${headingId}-confirm`} className={styles['entry-detail__confirm-title']}>
                     {deleteCopy.confirmTitle(entry.patient.name, entry.patient.fileNumber)}
                   </p>
@@ -280,24 +296,45 @@ export function EntryDetail({
           </>
         ) : null}
 
-        {entry.status === QueueStatus.IN_CONSULTATION ? (
+        {entry.status === QueueStatus.IN_CONSULTATION && attendsIt ? (
           <>
             <Link
-              href={entry.visitId ? ROUTES.clinical.forVisit(entry.visitId) : ROUTES.patientRecord(entry.patient.id)}
+              href={ROUTES.patientRecord(entry.patient.id, { visitId: entry.visitId ?? undefined })}
               className={`${styles['entry-detail__button']} ${styles['entry-detail__button--primary']}`}
             >
               {copy.continue}
             </Link>
             {actionButton(QUEUE_ACTION.FINISH, copy.finish)}
             {actionButton(QUEUE_ACTION.RELEASE, copy.returnToQueue)}
+            {entry.attendingBy?.id !== viewer.id ? actionButton(QUEUE_ACTION.TAKE_OVER, copy.takeOver, 'ghost') : null}
           </>
         ) : null}
+
+        {entry.status === QueueStatus.IN_CONSULTATION && !attendsIt ? (
+          <>
+            {entry.attendingBy ? (
+              <p className={styles['entry-detail__handoff']}>{copy.attendingOther(entry.attendingBy.displayName)}</p>
+            ) : null}
+            {actionButton(QUEUE_ACTION.TAKE_OVER, copy.takeOver, 'primary')}
+            <Link
+              href={ROUTES.patientRecord(entry.patient.id, { visitId: entry.visitId ?? undefined })}
+              className={styles['entry-detail__link']}
+            >
+              {copy.viewRecord}
+            </Link>
+          </>
+        ) : null}
+
+        {entry.status === QueueStatus.DONE ? actionButton(QUEUE_ACTION.REOPEN, copy.reopen) : null}
 
         {entry.status === QueueStatus.NO_SHOW ? actionButton(QUEUE_ACTION.REINSTATE, copy.reinstate, 'primary') : null}
         {entry.status === QueueStatus.CANCELLED ? actionButton(QUEUE_ACTION.RESTORE, copy.restore, 'primary') : null}
 
         {entry.status === QueueStatus.NO_SHOW || entry.status === QueueStatus.DONE ? (
-          <Link href={ROUTES.patientRecord(entry.patient.id)} className={styles['entry-detail__link']}>
+          <Link
+            href={ROUTES.patientRecord(entry.patient.id, { visitId: entry.visitId ?? undefined })}
+            className={styles['entry-detail__link']}
+          >
             {copy.viewRecord}
           </Link>
         ) : null}

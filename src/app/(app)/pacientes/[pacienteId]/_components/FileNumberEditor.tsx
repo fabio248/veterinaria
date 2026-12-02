@@ -1,6 +1,6 @@
 'use client'
 
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
 import { useId, useState } from 'react'
 
@@ -11,6 +11,9 @@ import { fileNumberEditCopy as copy, recordCopy } from '@/i18n/es/queue'
 import { api } from '@/lib/http/api-client'
 import { API_ROUTES } from '@/lib/routes'
 import { canonicalFileNumber } from '@/modules/patients/file-number'
+import { arrivalKeys } from '@/modules/arrival/query/arrival.query'
+import { patientKeys } from '@/modules/patients/query/patient.query'
+import { queueKeys } from '@/modules/queue/query/queue.query'
 
 import styles from './file-number-editor.module.scss'
 
@@ -22,12 +25,17 @@ export function FileNumberEditor({ patientId, fileNumber }: { patientId: string;
   const [value, setValue] = useState(fileNumber)
   const [saved, setSaved] = useState<string | null>(null)
 
+  const queryClient = useQueryClient()
   const save = useMutation({
     mutationFn: (next: string) =>
       api.patch<{ fileNumber: string }>(API_ROUTES.patientFileNumber(patientId), { fileNumber: next }),
     onSuccess: (result) => {
       setEditing(false)
       setSaved(result.fileNumber)
+      // The number shows in reception searches and in the queue rows; the expediente is server-rendered.
+      void queryClient.invalidateQueries({ queryKey: patientKeys.all })
+      void queryClient.invalidateQueries({ queryKey: arrivalKeys.searches() })
+      void queryClient.invalidateQueries({ queryKey: queueKeys.all })
       router.refresh()
     },
   })

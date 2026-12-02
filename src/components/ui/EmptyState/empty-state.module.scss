@@ -52,28 +52,6 @@
   margin-top: 8px;
 }
 
-.skeleton {
-  display: block;
-  background: var(--surface-subtle);
-  border-radius: $radius;
-  animation: skeleton-pulse 1.4s ease-in-out infinite;
-}
-
-@keyframes skeleton-pulse {
-  50% {
-    opacity: 0.5;
-  }
-}
-
 .loading-state {
-  display: flex;
-  flex-direction: column;
   gap: 8px;
-}
-
-.loading-state__label {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  color: var(--content-secondary);
 }

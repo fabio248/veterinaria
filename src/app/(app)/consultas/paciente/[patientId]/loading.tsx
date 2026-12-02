@@ -1,5 +1,5 @@
-import { LoadingState } from "@/modules/consultations/components/clinical/LoadingState";
+import { PatientHistorySkeleton } from "@/modules/consultations/components/clinical/ClinicalSkeletons";
 
 export default function Loading() {
-  return <LoadingState label="Cargando historial clínico…" />;
+  return <PatientHistorySkeleton />;
 }

@@ -55,6 +55,9 @@ export function QueueRow({ entry, minutes, selected, onSelect }: QueueRowProps) 
                   {copy.badgeCalled}
                 </Badge>
               ) : null}
+              {entry.status === QueueStatus.IN_CONSULTATION && entry.attendingBy ? (
+                <Badge>{copy.attendingBadge(entry.attendingBy.displayName)}</Badge>
+              ) : null}
               {entry.timesToday > 1 ? <Badge>{copy.badgeTimesToday(entry.timesToday)}</Badge> : null}
               {minutes !== null ? (
                 <Badge icon="clock" className={styles['queue-row__wait']}>

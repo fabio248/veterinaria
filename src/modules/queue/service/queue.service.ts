@@ -14,7 +14,6 @@ import { maskPhone } from '@/modules/people/phone'
 
 import { ACTIVE_STATUSES, WAITING_LIST_STATUSES } from '../constants'
 import { queueEntryAudit } from '../repository/queue-audit'
-import { withEmergencyReason } from './entry-reasons'
 import { queueRepository, type EntryWithRelations } from '../repository/queue.repository'
 import {
   MOVE_DIRECTION,
@@ -26,8 +25,6 @@ import {
   type QueueSnapshot,
 } from '../schema/queue.schema'
 
-export { setEntryReasons } from './entry-reasons'
-
 const { WAITING, CALLED, IN_CONSULTATION, DONE, NO_SHOW, CANCELLED } = QueueStatus
 
 export type EnqueueInput = {
@@ -38,6 +35,12 @@ export type EnqueueInput = {
   note?: string
   isEmergency: boolean
   allowDuplicate: boolean
+}
+
+/** «Emergencia» also records the EMERGENCY motivo (PO round 3), kept in sync with the flag. */
+function withEmergencyReason(reasons: VisitReason[], isEmergency: boolean): VisitReason[] {
+  const others = reasons.filter((reason) => reason !== VisitReason.EMERGENCY)
+  return isEmergency ? [VisitReason.EMERGENCY, ...others] : others
 }
 
 function displayName(person: { firstNames: string; lastNames: string }) {
@@ -83,6 +86,7 @@ export function toEntryView(
       displayName: displayName(patient.owner),
       phoneMasked: patient.owner.phone ? maskPhone(patient.owner.phone) : null,
     },
+    attendingBy: entry.attendingBy ? { id: entry.attendingBy.id, displayName: entry.attendingBy.name } : null,
     broughtBy:
       entry.broughtById === patient.ownerId
         ? null
@@ -131,7 +135,7 @@ type ActionContext = {
   entry: EntryWithRelations
   actorId: string
   now: Date
-  /** queue:supervise: may put back consultations other users started. */
+  /** queue:supervise: may put back or finish consultations someone else is attending. */
   canManage: boolean
 }
 
@@ -175,6 +179,11 @@ async function closeVisitConsultation(tx: AuditTx, audit: AuditContext, visitId:
   }
 }
 
+/** Only whoever is attending the consultation, unless the actor has queue:supervise. */
+function attendingOnly({ actorId, canManage }: ActionContext): Prisma.QueueEntryWhereInput {
+  return canManage ? {} : { attendingById: actorId }
+}
+
 /** Every status change the queue screen can make. Each one is a compare-and-swap. */
 const ACTIONS: Record<QueueAction, ActionDefinition> = {
   [QUEUE_ACTION.CALL]: {
@@ -191,7 +200,7 @@ const ACTIONS: Record<QueueAction, ActionDefinition> = {
   [QUEUE_ACTION.START]: {
     from: [WAITING, CALLED],
     to: IN_CONSULTATION,
-    data: ({ now, actorId }) => ({ startedAt: now, startedById: actorId }),
+    data: ({ now, actorId }) => ({ startedAt: now, startedById: actorId, attendingById: actorId }),
     ownerOf: (entry) => entry.startedById,
     before: requireLivePatient,
     // One visit per entry: starting again after «Devolver a la cola» reopens the cancelled one.
@@ -201,16 +210,20 @@ const ACTIONS: Record<QueueAction, ActionDefinition> = {
       const existing = await tx.visit.findUnique({ where: { queueEntryId: entry.id } })
       if (existing) await auditedReactivate(tx, audit, 'Visit', existing.id)
       const visit = existing ?? (await auditedCreate(tx, audit, 'Visit', { patientId: entry.patientId, queueEntryId: entry.id }))
-      await ensureVisitDraftInTx(tx, audit.actor, { id: visit.id, patientId: entry.patientId })
+      await ensureVisitDraftInTx(tx, audit.actor, {
+        id: visit.id,
+        patientId: entry.patientId,
+        reasons: withEmergencyReason(entry.reasons, entry.isEmergency),
+      })
     },
   },
   [QUEUE_ACTION.RELEASE]: {
     from: [IN_CONSULTATION],
     to: WAITING,
-    data: () => ({ startedAt: null, startedById: null, calledAt: null, calledById: null }),
-    // Only whoever started it (or a supervisor) may undo someone's consultation. Checked in
-    // the swap itself, so a stale screen can't release a consultation restarted by someone else.
-    guard: ({ actorId, canManage }) => (canManage ? {} : { startedById: actorId }),
+    data: () => ({ startedAt: null, startedById: null, attendingById: null, calledAt: null, calledById: null }),
+    // Only whoever is attending it (or a supervisor) may undo it. Checked in the swap itself, so
+    // a stale screen can't release a consultation someone else took over meanwhile.
+    guard: attendingOnly,
     // The visit is cancelled; its consultation draft stays as it is and continues when it restarts.
     after: async ({ tx, audit, entry }) => {
       const visit = await tx.visit.findUnique({ where: { queueEntryId: entry.id } })
@@ -222,6 +235,9 @@ const ACTIONS: Record<QueueAction, ActionDefinition> = {
     to: DONE,
     data: ({ now }) => ({ closedAt: now }),
     allowPastDay: true,
+    // Another vet takes the consultation over first («Tomar la consulta»), so the bitácora shows
+    // who was attending when it was closed.
+    guard: attendingOnly,
     // Attended = consultation closed: the visit's draft closes in the same transaction, or, with
     // required fields blank, nothing happens and the blank fields are returned.
     after: async ({ tx, audit, entry }) => {
@@ -229,6 +245,27 @@ const ACTIONS: Record<QueueAction, ActionDefinition> = {
       if (!visit) return
       await closeVisitConsultation(tx, audit, visit.id)
       await auditedUpdate(tx, audit, 'Visit', visit.id, { status: VisitStatus.COMPLETED })
+    },
+  },
+  [QUEUE_ACTION.TAKE_OVER]: {
+    // Hand-off: the status stays, only who is attending changes. Open to any vet, because the one
+    // who started may have left; the bitácora records the change of hands.
+    from: [IN_CONSULTATION],
+    to: IN_CONSULTATION,
+    data: ({ actorId }) => ({ attendingById: actorId }),
+    allowPastDay: true,
+    ownerOf: (entry) => entry.attendingById,
+  },
+  [QUEUE_ACTION.REOPEN]: {
+    // A consultation marked as attended too early. Same day only; whoever reopens it attends it.
+    from: [DONE],
+    to: IN_CONSULTATION,
+    data: ({ actorId }) => ({ closedAt: null, attendingById: actorId }),
+    ownerOf: (entry) => entry.attendingById,
+    before: requireLivePatient,
+    after: async ({ tx, audit, entry }) => {
+      const visit = await tx.visit.findUnique({ where: { queueEntryId: entry.id } })
+      if (visit) await auditedUpdate(tx, audit, 'Visit', visit.id, { status: VisitStatus.IN_PROGRESS })
     },
   },
   [QUEUE_ACTION.NO_SHOW]: {
@@ -262,11 +299,13 @@ function isToday(entry: { clinicDay: { date: Date } }, now: Date) {
   return entry.clinicDay.date.toISOString().slice(0, 10) === clinicToday(now)
 }
 
+/** Actions after which the user lands on the expediente. */
+const RECORD_ACTIONS: ReadonlySet<QueueAction> = new Set([QUEUE_ACTION.START, QUEUE_ACTION.TAKE_OVER, QUEUE_ACTION.REOPEN])
+
 function resultFor(entry: EntryWithRelations, action: QueueAction): QueueActionResult {
   const view = toEntryView(entry)
-  if (action === QUEUE_ACTION.START && view.visitId) {
-    // Straight to the visit's consultation (opened or started there).
-    return { entry: view, href: ROUTES.clinical.forVisit(view.visitId) }
+  if (RECORD_ACTIONS.has(action) && view.visitId) {
+    return { entry: view, href: ROUTES.patientRecord(view.patient.id, { visitId: view.visitId }) }
   }
   return { entry: view }
 }
@@ -319,10 +358,11 @@ export const queueService = {
   /** Everything the queue screen shows, grouped by status, in display order. */
   async snapshot(now: Date = new Date()): Promise<QueueSnapshot> {
     const clinicDate = clinicToday(now)
-    const day = await queueRepository.findClinicDay(prisma, dateOnly(clinicDate))
+    const today = dateOnly(clinicDate)
+    // Polled every few seconds: both reads start together, with no lookup of the clinic day first.
     const [entries, openFromPreviousDays] = await Promise.all([
-      day ? queueRepository.findDayEntries(prisma, day.id) : Promise.resolve([]),
-      queueRepository.findOpenFromPreviousDays(prisma, dateOnly(clinicDate)),
+      queueRepository.findDayEntriesByDate(prisma, today),
+      queueRepository.findOpenFromPreviousDays(prisma, today),
     ])
 
     // «2.ª vez hoy»: rank each entry among the pet's entries today, by turn.

@@ -2,7 +2,9 @@
  * The creation flow: the real form, hook and payload model; the server action
  * and the router are mocked.
  */
-import { act, render, screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
+// Every render gets a fresh QueryClient: the forms and record actions write through useMutation.
+import { renderWithQueryClient as render } from "@/test/query-client";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ConsultationActionResult, ConsultationWriteReceipt } from "../../actions/action-result";
@@ -10,8 +12,11 @@ import type { ConsultationActionResult, ConsultationWriteReceipt } from "../../a
 const router = vi.hoisted(() => ({ push: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
-const action = vi.hoisted(() => ({ create: vi.fn() }));
-vi.mock("../../actions/consultation.actions", () => ({ createConsultationDraftAction: action.create }));
+const action = vi.hoisted(() => ({ create: vi.fn(), createClosed: vi.fn() }));
+vi.mock("../../actions/consultation.actions", () => ({
+  createConsultationDraftAction: action.create,
+  createClosedConsultationAction: action.createClosed,
+}));
 
 /**
  * next/link as a plain anchor that, like the real one (link.js: onClick, then
@@ -74,6 +79,11 @@ beforeEach(() => {
   vi.restoreAllMocks();
   navigation.visited = [];
   action.create.mockResolvedValue(created());
+  action.createClosed.mockResolvedValue({
+    ok: true,
+    viewRefreshed: true,
+    data: { id: CREATED, patientId: PATIENT, status: "CLOSED", version: 1, savedAt: "2026-11-15T16:42:00.000Z" },
+  } satisfies Result);
 });
 
 const HISTORY = `/consultas/paciente/${PATIENT}`;
@@ -275,8 +285,10 @@ describe("double submission", () => {
       formElement.requestSubmit();
       formElement.requestSubmit();
     });
-    expect(action.create).toHaveBeenCalledTimes(1);
+    // The guard is synchronous; the request starts a microtask later (useMutation). One request, still.
+    await vi.waitFor(() => expect(action.create).toHaveBeenCalledTimes(1));
     await act(async () => pending.resolve(created()));
+    expect(action.create).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -641,5 +653,60 @@ describe("FIX-01: signing out from the app shell", () => {
     await userEvent.click(saveButton());
     expect(confirm).toHaveBeenCalledTimes(1);
     expect(action.create).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("closing in one step («Cerrar consulta»)", () => {
+  const closeButton = () => screen.getByRole("button", { name: /Cerrar consulta|Cerrando…|Consulta cerrada/ });
+
+  it("is offered from the first save, next to «Guardar borrador»", () => {
+    render(<NewConsultationForm patientId={PATIENT} />);
+    expect(saveButton()).toBeEnabled();
+    expect(closeButton()).toBeEnabled();
+  });
+
+  it("with required fields missing, the dialog lists them and nothing is written", async () => {
+    render(<NewConsultationForm patientId={PATIENT} />);
+    await userEvent.type(textbox("Motivo de consulta"), "Vacuna");
+    await userEvent.click(closeButton());
+    const dialog = screen.getByRole("dialog", { name: "¿Cerrar la consulta?" });
+    expect(within(dialog).queryByRole("button", { name: "Sí, cerrar consulta" })).toBeNull();
+    expect(within(dialog).getByText(/Escribe el diagnóstico/)).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Volver al formulario" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(closeButton()).toHaveFocus();
+    expect(action.createClosed).not.toHaveBeenCalled();
+    expect(action.create).not.toHaveBeenCalled();
+  });
+
+  it("confirmed: creates it closed in one call (no draft first) and opens the detail", async () => {
+    render(<NewConsultationForm patientId={PATIENT} />);
+    await userEvent.type(textbox("Motivo de consulta"), "Vacuna");
+    await userEvent.type(textbox("A — Diagnóstico"), "Sano");
+    await userEvent.type(textbox("P — Plan"), "Refuerzo en un año");
+    await userEvent.click(closeButton());
+    await userEvent.click(screen.getByRole("button", { name: "Sí, cerrar consulta" }));
+    expect(action.create).not.toHaveBeenCalled();
+    expect(action.createClosed).toHaveBeenCalledTimes(1);
+    expect(action.createClosed).toHaveBeenCalledWith(
+      expect.objectContaining({ patientId: PATIENT, chiefComplaint: "Vacuna", diagnosis: "Sano", plan: "Refuerzo en un año" }),
+    );
+    expect(router.push).toHaveBeenCalledWith(`/consultas/${CREATED}`);
+    expect(closeButton()).toHaveTextContent("Consulta cerrada");
+    expect(saveButton()).toBeDisabled();
+  });
+
+  it("an uncertain close is never retried and blocks both buttons", async () => {
+    action.createClosed.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    render(<NewConsultationForm patientId={PATIENT} />);
+    await userEvent.type(textbox("Motivo de consulta"), "Vacuna");
+    await userEvent.type(textbox("A — Diagnóstico"), "Sano");
+    await userEvent.type(textbox("P — Plan"), "Refuerzo");
+    await userEvent.click(closeButton());
+    await userEvent.click(screen.getByRole("button", { name: "Sí, cerrar consulta" }));
+    expect(screen.getByText("No se pudo confirmar el resultado")).toBeInTheDocument();
+    expect(closeButton()).toBeDisabled();
+    expect(saveButton()).toBeDisabled();
+    expect(action.createClosed).toHaveBeenCalledTimes(1);
   });
 });

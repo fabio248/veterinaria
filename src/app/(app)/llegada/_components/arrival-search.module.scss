@@ -231,20 +231,6 @@
   }
 }
 
-@keyframes arrival-search-pulse {
-  50% {
-    opacity: 0.5;
-  }
-}
-
-.arrival-search__skeleton {
-  height: 96px;
-  background: var(--surface-subtle);
-  border: 1px solid var(--border-subtle);
-  border-radius: $radius;
-  animation: arrival-search-pulse 1.2s ease-in-out infinite;
-}
-
 .arrival-search__person {
   list-style: none;
 }

@@ -14,7 +14,7 @@ vi.mock("@/components/Can/Can", () => ({
 
 const { ClinicalHistoryLink } = await import("./ClinicalHistoryLink");
 const { ClinicalErrorState, errorReference } = await import("./ClinicalErrorState");
-const { LoadingState } = await import("./LoadingState");
+const { ConsultationDetailSkeleton, PatientHistorySkeleton } = await import("./ClinicalSkeletons");
 
 const PATIENT = "3f1c2b9e-8a4d-4f6b-9c2e-1a2b3c4d5e6f";
 
@@ -50,10 +50,22 @@ describe("ClinicalErrorState", () => {
   });
 });
 
-describe("LoadingState", () => {
-  it("announces loading once, politely, and marks the page busy", () => {
-    render(<LoadingState label="Cargando historial clínico…" />);
-    expect(screen.getByRole("status")).toHaveTextContent("Cargando historial clínico…");
-    expect(screen.getByRole("main")).toHaveAttribute("aria-busy", "true");
+describe("clinical skeletons", () => {
+  it("announce loading once, politely, and mark the region busy", () => {
+    render(<PatientHistorySkeleton />);
+    const status = screen.getByRole("status");
+    expect(status).toHaveTextContent("Cargando historial clínico…");
+    expect(status.closest("[aria-busy]")).toHaveAttribute("aria-busy", "true");
+    expect(screen.getAllByRole("status")).toHaveLength(1);
+  });
+
+  it("hide the placeholder shapes from screen readers", () => {
+    const { container } = render(<ConsultationDetailSkeleton />);
+    const main = screen.getByRole("main");
+    // Everything but the status message is aria-hidden.
+    for (const child of main.querySelectorAll("[aria-busy] > :not([role=status])")) {
+      expect(child).toHaveAttribute("aria-hidden", "true");
+    }
+    expect(container.textContent).toBe("Cargando consulta…");
   });
 });

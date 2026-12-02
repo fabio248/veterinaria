@@ -1,10 +1,14 @@
 /**
  * Version 1 of the two forms, as seeded by the migration
- * 20261130120100_seed_default_forms. They mirror the clinic's real Google Form
+ * 20261204120100_seed_default_forms. They mirror the clinic's real Google Form
  * and paper expediente (agent-os/specs/2026-11-30-expediente-form-builder/
  * field-inventory.md). Admins change them in the builder; this file only
  * documents (and tests) what the migration inserted. Never edit it to change
  * the live forms.
+ *
+ * Mucosas, deshidratación and the follow-up date are fixed fields of the
+ * consultation (Consultation.mucousMembranes, dehydration, followUpDate), so
+ * they are not configurable questions here.
  */
 import { FIELD_TYPE, FORM_SCHEMA_VERSION } from "../constants";
 import type { FormDefinitionV1 } from "./schema";
@@ -17,41 +21,6 @@ export const DEFAULT_PATIENT_FORM_NAME = "Datos del paciente";
 export const DEFAULT_CONSULTATION_FORM: FormDefinitionV1 = {
   schemaVersion: FORM_SCHEMA_VERSION,
   sections: [
-    {
-      key: "constantes_fisiologicas",
-      title: "Constantes fisiológicas",
-      description: "Completan los signos vitales de arriba.",
-      fields: [
-        {
-          key: "coloracion_mucosas",
-          type: FIELD_TYPE.SELECT,
-          label: "Coloración de mucosas",
-          required: false,
-          options: [
-            { key: "rosadas", label: "Rosadas" },
-            { key: "rosadas_palidas", label: "Rosadas pálidas" },
-            { key: "ictericas", label: "Ictéricas" },
-            { key: "cianoticas", label: "Cianóticas" },
-          ],
-        },
-        {
-          key: "deshidratacion",
-          type: FIELD_TYPE.SELECT,
-          label: "% de deshidratación",
-          help: "Porcentaje estimado.",
-          required: false,
-          // Exactly as the clinic's Google Form writes them, overlap at 11 included: the clinic's call.
-          options: [
-            { key: "menos_5", label: "< 5" },
-            { key: "5_6", label: "5 - 6" },
-            { key: "7_8", label: "7 - 8" },
-            { key: "9_11", label: "9 - 11" },
-            { key: "11_15", label: "11 - 15" },
-          ],
-        },
-        // No «Condición corporal»: the clinic hasn't given a scale (admins can add it in the builder).
-      ],
-    },
     {
       key: "examenes",
       title: "Exámenes",
@@ -124,7 +93,6 @@ export const DEFAULT_CONSULTATION_FORM: FormDefinitionV1 = {
           required: false,
           detailWhenYes: { label: "Especifique" },
         },
-        { key: "fecha_seguimiento", type: FIELD_TYPE.DATE, label: "Fecha de seguimiento", required: false },
       ],
     },
   ],

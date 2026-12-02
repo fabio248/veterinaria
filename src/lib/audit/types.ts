@@ -112,9 +112,9 @@ export type AuditEvent = {
   changes?: AuditChanges;
 };
 
-/** Login events, written by the auth flow without a SessionUser. */
+/** Login and own-password events, written without an audited transaction (the auth library does the write). */
 export type SecurityEvent = {
-  action: Extract<AuditAction, "LOGIN" | "LOGIN_FAILED">;
+  action: Extract<AuditAction, "LOGIN" | "LOGIN_FAILED" | "PASSWORD_CHANGE">;
   /** The user's id, or the attempted email when no user matched. */
   entityId: string;
   actorId: string | null;

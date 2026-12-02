@@ -23,6 +23,9 @@ import {
   type ConsultationVitalField,
   type PhysicalExamStatus,
 } from "../constants";
+import type { DehydrationLevel, MucousMembraneColor, VisitReason } from "@/generated/prisma/enums";
+import type { ClosingSnapshot } from "../closing";
+import { RULE_FIELDS } from "../reason-rules";
 import type { ConsultationDetail } from "../types";
 import type { FormDefinitionV1 } from "@/modules/forms/definition/schema";
 import { toUiValues, uiPatch, type UiValues } from "@/modules/forms/definition/ui-values";
@@ -40,6 +43,13 @@ export type ConsultationFormValues = {
   text: Record<ConsultationTextField, string>;
   vitals: Record<ConsultationVitalField, string>;
   exam: Record<PhysicalExamSystemKey, ExamEntryValue>;
+  /** Motivos, in the order they were picked. */
+  reasons: VisitReason[];
+  /** "YYYY-MM-DD" from the date input, or "". */
+  followUpDate: string;
+  /** Single choices; null = not recorded. */
+  mucousMembranes: MucousMembraneColor | null;
+  dehydration: DehydrationLevel | null;
   /** Configurable fields of the dynamic expediente, as typed (absent = no form rendered). */
   custom?: UiValues;
 };
@@ -60,6 +70,10 @@ export type ConsultationFormBaseline = {
 export type ConsultationFormChanges = Partial<Record<ConsultationTextField, string | null>> &
   Partial<Record<ConsultationVitalField, string | null>> & {
     physicalExam?: Record<string, unknown> | null;
+    reasons?: VisitReason[];
+    followUpDate?: string | null;
+    mucousMembranes?: MucousMembraneColor | null;
+    dehydration?: DehydrationLevel | null;
     /** Patch of configurable fields (null clears one), with the version it was rendered with. */
     fieldValues?: Record<string, unknown>;
     formVersionId?: string;
@@ -72,8 +86,12 @@ function mapKeys<K extends string, V>(keys: readonly K[], value: (key: K) => V):
   return Object.fromEntries(keys.map((key) => [key, value(key)])) as Record<K, V>;
 }
 
-export function emptyFormValues(): ConsultationFormValues {
+export function emptyFormValues(reasons: readonly VisitReason[] = []): ConsultationFormValues {
   return {
+    reasons: [...reasons],
+    followUpDate: "",
+    mucousMembranes: null,
+    dehydration: null,
     text: mapKeys(CONSULTATION_TEXT_FIELDS, () => ""),
     vitals: mapKeys(CONSULTATION_VITAL_FIELDS, () => ""),
     exam: mapKeys(
@@ -83,8 +101,14 @@ export function emptyFormValues(): ConsultationFormValues {
   };
 }
 
-export function emptyBaseline(form?: RenderedForm | null): ConsultationFormBaseline {
-  const values = emptyFormValues();
+/**
+ * A new consultation's baseline. `reasons` are the arrival's motivos, prefilled: they are the
+ * starting point, not a pending change (leaving asks nothing), but a create sends them
+ * (buildCreateInput compares with an empty baseline). With a rendered `form`, the configurable
+ * fields start empty and record the version they are typed with.
+ */
+export function emptyBaseline(reasons: readonly VisitReason[] = [], form?: RenderedForm | null): ConsultationFormBaseline {
+  const values = emptyFormValues(reasons);
   return form ? { values: { ...values, custom: {} }, storedExam: null, formVersionId: form.versionId } : { values, storedExam: null };
 }
 
@@ -109,6 +133,10 @@ function numberToText(value: number | null): string {
 export function baselineFromDetail(detail: ConsultationDetail, form?: RenderedForm | null): ConsultationFormBaseline {
   const storedExam = isRecord(detail.physicalExam) ? (detail.physicalExam as Record<string, unknown>) : null;
   const values: ConsultationFormValues = {
+    reasons: [...detail.reasons],
+    followUpDate: detail.followUpDate ? detail.followUpDate.toISOString().slice(0, 10) : "",
+    mucousMembranes: detail.mucousMembranes,
+    dehydration: detail.dehydration,
     text: mapKeys(CONSULTATION_TEXT_FIELDS, (field) => detail[field] ?? ""),
     vitals: mapKeys(CONSULTATION_VITAL_FIELDS, (field) => numberToText(detail[field])),
     exam: mapKeys(
@@ -181,6 +209,10 @@ export function formChanges(values: ConsultationFormValues, baseline: Consultati
   }
   const exam = buildPhysicalExam(values, baseline);
   if (stableStringify(exam) !== stableStringify(baseline.storedExam)) changes.physicalExam = exam;
+  if (values.reasons.join() !== baseline.values.reasons.join()) changes.reasons = values.reasons;
+  if (values.followUpDate !== baseline.values.followUpDate) changes.followUpDate = values.followUpDate || null;
+  if (values.mucousMembranes !== baseline.values.mucousMembranes) changes.mucousMembranes = values.mucousMembranes;
+  if (values.dehydration !== baseline.values.dehydration) changes.dehydration = values.dehydration;
   if (values.custom) {
     const patch = uiPatch(baseline.values.custom ?? {}, values.custom);
     if (Object.keys(patch).length > 0) {
@@ -197,14 +229,13 @@ export function hasPendingChanges(values: ConsultationFormValues, baseline: Cons
 
 /**
  * Input of createConsultationDraftAction: the patient plus whatever was filled
- * in, the queue visit it belongs to and the form version it was rendered with.
+ * in, and the form version it was rendered with.
  */
-export function buildCreateInput(patientId: string, values: ConsultationFormValues, context: { visitId?: string; form?: RenderedForm | null } = {}) {
+export function buildCreateInput(patientId: string, values: ConsultationFormValues, context: { form?: RenderedForm | null } = {}) {
   return {
     patientId,
-    ...(context.visitId && { visitId: context.visitId }),
     ...(context.form && { formVersionId: context.form.versionId }),
-    ...formChanges(values, emptyBaseline(context.form)),
+    ...formChanges(values, emptyBaseline([], context.form)),
   };
 }
 
@@ -221,4 +252,13 @@ export function buildCloseInput(id: string, expectedVersion: number, values: Con
 /** The baseline after a successful save of `values` (what the server now holds, as the user typed it). */
 export function baselineAfterSave(values: ConsultationFormValues, previous: ConsultationFormBaseline): ConsultationFormBaseline {
   return { values, storedExam: buildPhysicalExam(values, previous), formVersionId: previous.formVersionId };
+}
+
+/** What the closing rule reads, from the form as it is now (blank text counts as missing). */
+export function closingSnapshotFromValues(values: ConsultationFormValues): ClosingSnapshot {
+  const all: Record<string, string> = { ...values.text, ...values.vitals };
+  return {
+    reasons: values.reasons,
+    ...(Object.fromEntries(RULE_FIELDS.map((field) => [field, all[field] ?? null])) as Record<(typeof RULE_FIELDS)[number], string | null>),
+  };
 }

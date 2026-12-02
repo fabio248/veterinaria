@@ -15,6 +15,7 @@ import { assertServerDatabase, assertTestDatabaseUrl } from "@/test/test-db-guar
 import type { TransactionOf } from "@/test/prisma-test-transaction";
 import { FIELD_TYPE } from "../constants";
 import type { FormDefinitionV1 } from "../definition/schema";
+import { TEST_CONSULTATION_FORM } from "../test-fixtures";
 
 const EXPECTED_DATABASE = assertTestDatabaseUrl(process.env.DATABASE_URL);
 
@@ -61,8 +62,13 @@ async function fixtures(tx: Tx) {
   const tag = randomUUID();
   const role = await tx.role.create({ data: { key: `test-${tag}`, name: "Rol de prueba" } });
   const user = await tx.user.create({ data: { name: "Admin de prueba", email: `admin-${tag}@test.invalid`, roleId: role.id } });
+  const admin = sessionUser(user.id, ["forms:manage"]);
+  // The tests edit a form with the kinds of questions the builder handles (test-fixtures.ts).
+  const draft = await service.startDraft(admin, FormScope.CONSULTATION);
+  const saved = await service.saveDraft(admin, { versionId: draft.id, expectedVersion: draft.version, definition: TEST_CONSULTATION_FORM });
+  await service.publishDraft(admin, { versionId: draft.id, expectedVersion: saved.version });
   return {
-    admin: sessionUser(user.id, ["forms:manage"]),
+    admin,
     vet: sessionUser(user.id, ["consultations:read", "consultations:write", "patients:read", "patients:write"]),
   };
 }
@@ -71,7 +77,7 @@ function inRollback(fn: (tx: Tx, f: Awaited<ReturnType<typeof fixtures>>) => Pro
   return router.withRollback(async (tx) => fn(tx, await fixtures(tx)));
 }
 
-/** The seeded consultation form with one more question and «% de deshidratación» retired. */
+/** The test consultation form with one more question and «% de deshidratación» retired. */
 function edited(definition: FormDefinitionV1): FormDefinitionV1 {
   const [first, ...rest] = definition.sections;
   return {

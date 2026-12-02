@@ -38,7 +38,7 @@ export const PHYSICAL_EXAM_STATUS = {
 export type PhysicalExamStatus = (typeof PHYSICAL_EXAM_STATUS)[keyof typeof PHYSICAL_EXAM_STATUS];
 
 /** Free-text clinical fields, all nullable. */
-export const CONSULTATION_TEXT_FIELDS = ["chiefComplaint", "subjective", "objective", "diagnosis", "plan"] as const;
+export const CONSULTATION_TEXT_FIELDS = ["chiefComplaint", "subjective", "objective", "diagnosis", "plan", "vaccines", "antiparasitic"] as const;
 export type ConsultationTextField = (typeof CONSULTATION_TEXT_FIELDS)[number];
 
 /** Vital signs, all nullable and optional (never required to close). */
@@ -51,9 +51,7 @@ export const CONSULTATION_VITAL_FIELDS = [
 ] as const;
 export type ConsultationVitalField = (typeof CONSULTATION_VITAL_FIELDS)[number];
 
-/** Fields that must be non-blank, after merging draft + changes, to close (provisional rule). */
-export const CLOSING_REQUIRED_FIELDS = ["chiefComplaint", "diagnosis", "plan"] as const satisfies readonly ConsultationTextField[];
-export type ClosingRequiredField = (typeof CLOSING_REQUIRED_FIELDS)[number];
+// Fields required to close depend on the motivos: see reason-rules.ts.
 
 /**
  * Technical size limits. They protect the server and database from

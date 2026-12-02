@@ -422,7 +422,7 @@ Stack on `feat/clinical-test-isolation-v2` until #12–#15 merge into develop, t
 Decided — the implementation on `feat/expediente-form-builder` follows these:
 
 1. **Q1** Separate PR, merged after Stanley's #12–#15. All schema changes are new migrations on top of his
-   (`20261130120000_add_dynamic_expediente`, `20261130120100_seed_default_forms`); nothing is folded into #12.
+   (`20261204120000_add_dynamic_expediente`, `20261204120100_seed_default_forms`); nothing is folded into #12.
 2. **Q2** Yes: `Consultation.visitId` (unique). «Iniciar atención» opens the visit's consultation, or the
    new-consultation screen for that visit; the visit reason comes over from the queue.
 3. **Q3** Alergias is **not** a core field: it is a configurable field of the seeded «Datos del paciente» form.

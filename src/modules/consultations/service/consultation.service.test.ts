@@ -442,7 +442,6 @@ describe("createConsultationDraft", () => {
       clinicalDataVersion: 1,
       // Dynamic expediente: the form version it is captured with; no queue visit.
       formVersionId: forms.version.id,
-      visitId: null,
     });
     expect(repository.findDetailInTx).toHaveBeenCalledWith(audit.tx, CONSULTATION);
   });

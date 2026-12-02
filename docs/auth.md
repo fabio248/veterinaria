@@ -104,6 +104,16 @@ import { Can } from "@/components/Can/Can";
 </Can>;
 ```
 
+## Passwords: invites and links
+
+Nobody types another person's password. `src/lib/auth/password-links.ts` emails a one-time link (valid 48 h; sending a new one revokes the old):
+
+- **New user:** the admin fills in name, email and role; the person gets an invite and creates their password at `/nueva-contrasena`.
+- **Forgotten password:** the admin presses «Enviar enlace para restablecer» on the user's page. The old password keeps working until a new one is set; setting it signs the person out everywhere.
+- **Own password:** any signed-in user, from the account menu → «Cambiar contraseña» (`/cuenta/contrasena`).
+
+Better Auth's own `/request-password-reset` and `/reset-password` HTTP endpoints are disabled: links are created and consumed only by our server actions, which authorize and audit them (`PASSWORD_LINK_SENT`, `PASSWORD_CHANGE`). Email goes out through Gmail (`GMAIL_USER`, `GMAIL_APP_PASSWORD`); without them, outside production, it is printed in the server log.
+
 ## Permissions (v1)
 
 | Key | admin | medico_veterinario |
