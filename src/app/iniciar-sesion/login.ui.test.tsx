@@ -8,6 +8,7 @@ import type { LoginFormState } from './types'
 
 const mocks = vi.hoisted(() => ({
   getCurrentUser: vi.fn(),
+  getLoginPhoto: vi.fn(),
   login: vi.fn<(prev: LoginFormState, formData: FormData) => Promise<LoginFormState>>(),
   redirect: vi.fn((url: string) => {
     throw new Error(`NEXT_REDIRECT ${url}`)
@@ -15,6 +16,8 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('@/lib/auth/session', () => ({ getCurrentUser: mocks.getCurrentUser }))
+// The real one calls the Unsplash API (server-only); null means the bundled photo.
+vi.mock('@/lib/unsplash/login-photo', () => ({ getLoginPhoto: mocks.getLoginPhoto }))
 vi.mock('next/navigation', () => ({ redirect: mocks.redirect }))
 // The real action signs in through Better Auth; the page only needs its result.
 vi.mock('./actions', () => ({ login: mocks.login }))
@@ -36,6 +39,7 @@ async function renderPage(searchParams?: Record<string, string>) {
 describe('LoginPage', () => {
   beforeEach(() => {
     mocks.getCurrentUser.mockReset().mockResolvedValue(null)
+    mocks.getLoginPhoto.mockReset().mockResolvedValue(null)
     mocks.login.mockReset()
   })
 
@@ -60,6 +64,25 @@ describe('LoginPage', () => {
 
     expect(screen.getByText('Clínica UES').closest('[data-surface="brand"]')).not.toBeNull()
     expect(screen.getByText('Llegadas, cola y consultas en un solo lugar.').closest('[data-surface="brand"]')).not.toBeNull()
+  })
+
+  it('hotlinks the Unsplash photo and credits its photographer and Unsplash', async () => {
+    mocks.getLoginPhoto.mockResolvedValue({
+      src: 'https://images.unsplash.com/photo-1606214174585-fe31582dc6ee?ixid=abc',
+      photographer: 'Ana Pérez',
+      photographerUrl: 'https://unsplash.com/@ana?utm_source=clinica_ues&utm_medium=referral',
+      unsplashUrl: 'https://unsplash.com/?utm_source=clinica_ues&utm_medium=referral',
+    })
+    const { container } = await renderPage()
+
+    const photo = container.querySelector('img')
+    expect(photo).toHaveAttribute('alt', '')
+    expect(photo?.getAttribute('src')).toMatch(/^https:\/\/images\.unsplash\.com\/photo-1606214174585-fe31582dc6ee\?.*w=\d+/)
+    expect(screen.getByRole('link', { name: 'Ana Pérez' })).toHaveAttribute(
+      'href',
+      'https://unsplash.com/@ana?utm_source=clinica_ues&utm_medium=referral',
+    )
+    expect(screen.getByRole('link', { name: 'Unsplash' }).closest('p')).toHaveTextContent('Foto de Ana Pérez en Unsplash')
   })
 
   it('announces a failed sign-in and marks both fields invalid', async () => {

@@ -19,5 +19,6 @@ Otherwise write: No visible change.
 
 - [ ] Permissions checked on the server (`docs/auth.md`)
 - [ ] Writes go through `runAudited` (`docs/audit.md`)
+- [ ] User guide (`/ayuda`) updated for any visible or behavior change, or "Sin cambios en la ayuda" with the reason (`.claude/rules/help-guide.md`)
 - [ ] UI follows the design system and was checked in light and dark (`.claude/rules/design-system.md`)
 - [ ] Demo attached, or "No visible change"
