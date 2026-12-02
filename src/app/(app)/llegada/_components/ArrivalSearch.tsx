@@ -66,7 +66,7 @@ export function ArrivalSearch({ subtitle, dashboard }: ArrivalSearchProps = {}) 
     const saved = readArrivalSearch()
     // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage is client-only: reading it during render would mismatch the server HTML.
     if (saved) setQuery(saved)
-    if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) inputRef.current?.focus()
+    if (window.matchMedia?.('(hover: hover) and (pointer: fine)').matches) inputRef.current?.focus()
   }, [])
   const updateQuery = (next: string) => {
     setQuery(next)
