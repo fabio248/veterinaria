@@ -179,9 +179,20 @@
   padding-top: 16px;
   margin-top: auto;
   border-top: 1px solid var(--border-subtle);
+}
 
+// The whole row (avatar + name + role) is the account button. Two classes so it wins over the
+// base button's fixed 48px square.
+.shell-sidebar__account .shell-sidebar__account-button {
   @include expanded {
-    flex-direction: row;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    width: 100%;
+    gap: 10px;
+    padding: 0 8px 0 0;
+    text-align: left;
+    border-radius: $radius;
   }
 }
 
@@ -212,6 +223,10 @@
 }
 
 @media (hover: hover) {
+  .shell-sidebar__account-button:hover {
+    background: var(--surface-subtle);
+  }
+
   .shell-sidebar__link:not([aria-current='page']):hover {
     color: var(--content-primary);
     background: var(--surface-subtle);
