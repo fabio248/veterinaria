@@ -1,11 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { PatientSex, PatientSpecies, QueueStatus, VisitReason } from '@/generated/prisma/enums'
 import type { QueueEntryView, QueueSnapshot } from '@/modules/queue/schema/queue.schema'
 
+import { QUEUE_QUERY_KEY } from './EntryDetail'
 import { QueueBoard } from './QueueBoard'
 import { QueueRow } from './QueueRow'
 import { nextToCall } from './queue-views'
@@ -79,11 +80,12 @@ function snapshot(overrides: Partial<QueueSnapshot> = {}): QueueSnapshot {
 
 function renderBoard(initial: QueueSnapshot = snapshot()) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(
+  const view = render(
     <QueryClientProvider client={client}>
       <QueueBoard initialSnapshot={initial} />
     </QueryClientProvider>,
   )
+  return { ...view, client }
 }
 
 beforeEach(() => {
@@ -121,11 +123,15 @@ describe('QueueBoard count tabs', () => {
   })
 
   it('switches the view through the URL', async () => {
+    // The History API, not the router: switching tabs must not ask the server for the page again.
+    const replaceState = vi.spyOn(window.history, 'replaceState')
     renderBoard()
     await userEvent.click(screen.getByRole('button', { name: /^Atendidos/ }))
-    expect(navigation.replace).toHaveBeenCalledWith('/cola?ver=atendidos', { scroll: false })
+    expect(replaceState).toHaveBeenCalledWith(null, '', '/cola?ver=atendidos')
     await userEvent.click(screen.getByRole('button', { name: /^Cancelados/ }))
-    expect(navigation.replace).toHaveBeenCalledWith('/cola?ver=cancelados', { scroll: false })
+    expect(replaceState).toHaveBeenCalledWith(null, '', '/cola?ver=cancelados')
+    expect(navigation.replace).not.toHaveBeenCalled()
+    replaceState.mockRestore()
   })
 
   it('presses the tab of the view in the URL and lists only its entries', () => {
@@ -212,5 +218,94 @@ describe('QueueRow', () => {
     expect(button).toHaveAttribute('data-entry-id', 'e11')
     await userEvent.click(button)
     expect(onSelect).toHaveBeenCalledOnce()
+  })
+})
+
+describe('QueueBoard detail focus', () => {
+  it('focuses the patient name when a turn opens, and each time another one opens', async () => {
+    renderBoard()
+    await userEvent.click(screen.getByRole('button', { name: /^Turno 11, Canela/ }))
+    expect(screen.getByRole('heading', { name: 'Canela' })).toHaveFocus()
+    await userEvent.click(screen.getByRole('button', { name: /^Turno 9, Rocky/ }))
+    expect(screen.getByRole('heading', { name: 'Rocky' })).toHaveFocus()
+  })
+
+  it('closes on Escape even with focus on the body, and returns focus to the row', async () => {
+    renderBoard()
+    const row = screen.getByRole('button', { name: /^Turno 11, Canela/ })
+    await userEvent.click(row)
+    act(() => (document.activeElement as HTMLElement).blur())
+    expect(document.body).toHaveFocus()
+
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('heading', { name: 'Canela' })).not.toBeInTheDocument()
+    await vi.waitFor(() => expect(row).toHaveFocus())
+  })
+
+  it('moves focus to the list heading when a refresh removes the open turn', async () => {
+    const { client } = renderBoard()
+    await userEvent.click(screen.getByRole('button', { name: /^Turno 11, Canela/ }))
+    expect(screen.getByRole('heading', { name: 'Canela' })).toHaveFocus()
+
+    // Another phone deleted the patient: the next snapshot no longer has the entry.
+    const current = snapshot()
+    act(() => {
+      client.setQueryData(QUEUE_QUERY_KEY, {
+        ...current,
+        waiting: current.waiting.filter((item) => item.patient.name !== 'Canela'),
+      })
+    })
+
+    // React Query notifies its observers on a later tick.
+    await vi.waitFor(() => expect(screen.queryByRole('heading', { name: 'Canela' })).not.toBeInTheDocument())
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus()
+  })
+
+  it('focuses «Eliminar» when the delete confirmation opens', async () => {
+    // jsdom has no layout, so no scrollIntoView.
+    Element.prototype.scrollIntoView = vi.fn()
+    const deletable = entry(12, 'Luna', { patient: { ...entry(12, 'Luna').patient, canDelete: true } })
+    renderBoard(snapshot({ waiting: [deletable] }))
+    await userEvent.click(screen.getByRole('button', { name: /^Turno 12, Luna/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Eliminar paciente (registro por error)' }))
+
+    const confirmation = screen.getByRole('group', { name: /^¿Eliminar a Luna/ })
+    expect(confirmation.scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' })
+    expect(within(confirmation).getByRole('button', { name: 'Eliminar' })).toHaveFocus()
+  })
+})
+
+describe('QueueBoard clocks', () => {
+  // The poll never answers in these tests (see the api mock), so the data only gets older.
+  beforeEach(() => {
+    vi.useFakeTimers({ now: new Date(NOW) })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+  const advance = (ms: number) => act(() => vi.advanceTimersByTime(ms))
+
+  it('counts the seconds since the last update, then warns that the list is stale', () => {
+    renderBoard()
+    expect(screen.getByText('Actualizado ahora')).toBeInTheDocument()
+
+    advance(10_000)
+    expect(screen.getByText('Actualizado hace 10 s')).toBeInTheDocument()
+
+    advance(21_000)
+    expect(screen.getByText(/^Sin actualizar desde las /)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Actualizar' })).toBeInTheDocument()
+  })
+
+  it('keeps the wait minutes moving without a poll', () => {
+    renderBoard()
+    const canela = screen.getByRole('button', { name: /^Turno 11, Canela/ })
+    // Arrived 16:40, server clock 16:58.
+    expect(canela).toHaveTextContent('18 min')
+
+    advance(60_000)
+    expect(canela).toHaveTextContent('19 min')
+    advance(60_000)
+    expect(canela).toHaveTextContent('20 min')
   })
 })

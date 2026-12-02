@@ -225,9 +225,9 @@ export const patientService = {
    * and whether this is their first visit in the system.
    */
   async getRecordSummary(id: string, visitId: string | null) {
-    const patient = await prisma.patient.findFirst({ where: { id, deletedAt: null }, include: { owner: true } })
-    if (!patient) return null
-    const [visit, visitCount, openEntry] = await Promise.all([
+    // The follow-up reads only need the ids, so they start together with the patient lookup.
+    const [patient, visit, visitCount, openEntry] = await Promise.all([
+      prisma.patient.findFirst({ where: { id, deletedAt: null }, include: { owner: true } }),
       visitId
         ? prisma.visit.findFirst({
             // A cancelled visit (put back in the queue) is not being attended.
@@ -246,6 +246,7 @@ export const patientService = {
         select: { id: true, turnNumber: true },
       }),
     ])
+    if (!patient) return null
     return { patient, visit, isFirstVisit: visitCount <= 1, openEntry }
   },
 

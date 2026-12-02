@@ -20,8 +20,11 @@ export function listUsers(): Promise<UserListItem[]> {
 
 /** Callers must have checked `users:manage`. */
 export async function getUserDetail(id: string): Promise<UserDetail | null> {
-  const user = await prisma.user.findUnique({ where: { id }, select: userDetailSelect });
-  return user && { ...user, hasPassword: await hasPassword(id) };
+  const [user, userHasPassword] = await Promise.all([
+    prisma.user.findUnique({ where: { id }, select: userDetailSelect }),
+    hasPassword(id),
+  ]);
+  return user && { ...user, hasPassword: userHasPassword };
 }
 
 export function listRoleOptions(): Promise<RoleOption[]> {
