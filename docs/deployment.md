@@ -46,6 +46,7 @@ Variables live in Vercel, not in Git. Each deployment reads them **once, at buil
 | `BETTER_AUTH_URL` | `https://veterinaria-red.vercel.app` | **unset**: each preview uses its own URL (`VERCEL_URL` / `VERCEL_BRANCH_URL`, see `src/lib/auth/auth.ts`) |
 | `SEED_ADMIN_*`, `SEED_VET_*` | unset | dev logins (`admin@example.com`, `medico@example.com`) |
 | `GMAIL_USER`, `GMAIL_APP_PASSWORD` | **required** (the app fails at boot without them): the project's Gmail account and its app password | set for the **`develop` branch only**, so Testing sends real emails. Other previews have none: their invites and password links are printed in the function logs instead of sent |
+| `UNSPLASH_ACCESS_KEY` | optional: the Unsplash app's Access Key, for a random photo on the login page on every visit (without it, the bundled clinic photo) | optional, same key. A new Unsplash app allows 50 API requests an hour; the login page uses about one (a batch of 30 photos cached for an hour per deployment) |
 
 ### Adding a new variable
 
