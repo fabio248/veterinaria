@@ -114,7 +114,8 @@ export const recordCopy = {
   paperHistory: (fileNumber: string) => `Primera visita en el sistema. Tiene historia en papel (expediente ${fileNumber}).`,
   preview: 'Vista previa: no has iniciado la atención.',
   owner: 'Propietario',
-  profileTitle: 'Datos del paciente',
+  // Not «Datos del paciente»: the redesign already names the facts tiles so.
+  profileTitle: 'Datos adicionales del paciente',
   linksLabel: 'Expediente clínico',
   openConsultation: 'Abrir la consulta de esta visita',
   clinicalHistory: 'Historial clínico',

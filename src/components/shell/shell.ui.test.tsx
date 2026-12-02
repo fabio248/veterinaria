@@ -19,7 +19,7 @@ const { ShellTabBar } = await import('./ShellTabBar')
 const USER = { name: 'Admin Dev', roleName: 'Administración' }
 const COOKIE = 'vet_sidebar_user-1'
 const everything = buildShellNav(() => true)
-const clinicalOnly = buildShellNav((permission: PermissionKey) => !['users:read', 'audit:read'].includes(permission))
+const clinicalOnly = buildShellNav((permission: PermissionKey) => !['users:read', 'audit:read', 'forms:manage'].includes(permission))
 
 function renderSidebar({ state = 'expanded', items = everything }: { state?: SidebarState; items?: ShellNavItem[] } = {}) {
   return render(
@@ -63,8 +63,8 @@ afterEach(() => {
 })
 
 describe('buildShellNav', () => {
-  it('adds Usuarios and Bitácora only with users:read and audit:read', () => {
-    expect(everything.map((item) => item.label)).toEqual(['Llegada', 'Cola', 'Usuarios', 'Bitácora'])
+  it('adds Usuarios, Bitácora and Formularios only with users:read, audit:read and forms:manage', () => {
+    expect(everything.map((item) => item.label)).toEqual(['Llegada', 'Cola', 'Usuarios', 'Bitácora', 'Formularios'])
     expect(clinicalOnly.map((item) => item.label)).toEqual(['Llegada', 'Cola'])
     expect(buildShellNav((permission) => permission === 'audit:read').map((item) => item.label)).toEqual([
       'Llegada',
@@ -127,6 +127,7 @@ describe('ShellSidebar', () => {
       'Cola',
       'Usuarios',
       'Bitácora',
+      'Formularios',
     ])
   })
 
@@ -176,7 +177,7 @@ describe('ShellTabBar', () => {
 
     const sheet = screen.getByRole('dialog', { name: 'Más' })
     const destinations = within(sheet).getByRole('navigation', { name: 'Administración' })
-    expect(linkNames(destinations)).toEqual(['Usuarios', 'Bitácora'])
+    expect(linkNames(destinations)).toEqual(['Usuarios', 'Bitácora', 'Formularios'])
     expect(within(destinations).getByRole('link', { name: 'Bitácora' })).toHaveAttribute('aria-current', 'page')
     expect(within(sheet).getByRole('button', { name: 'Cerrar sesión' })).toBeInTheDocument()
 
