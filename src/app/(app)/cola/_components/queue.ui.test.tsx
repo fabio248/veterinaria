@@ -123,11 +123,15 @@ describe('QueueBoard count tabs', () => {
   })
 
   it('switches the view through the URL', async () => {
+    // The History API, not the router: switching tabs must not ask the server for the page again.
+    const replaceState = vi.spyOn(window.history, 'replaceState')
     renderBoard()
     await userEvent.click(screen.getByRole('button', { name: /^Atendidos/ }))
-    expect(navigation.replace).toHaveBeenCalledWith('/cola?ver=atendidos', { scroll: false })
+    expect(replaceState).toHaveBeenCalledWith(null, '', '/cola?ver=atendidos')
     await userEvent.click(screen.getByRole('button', { name: /^Cancelados/ }))
-    expect(navigation.replace).toHaveBeenCalledWith('/cola?ver=cancelados', { scroll: false })
+    expect(replaceState).toHaveBeenCalledWith(null, '', '/cola?ver=cancelados')
+    expect(navigation.replace).not.toHaveBeenCalled()
+    replaceState.mockRestore()
   })
 
   it('presses the tab of the view in the URL and lists only its entries', () => {
