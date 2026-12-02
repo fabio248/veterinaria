@@ -3,7 +3,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 
 import { SpeciesIcon } from '@/components/SpeciesIcon'
 import { QueueStatus, VisitReason } from '@/generated/prisma/enums'
@@ -12,6 +12,7 @@ import { VISIT_REASON_LABEL } from '@/i18n/es/enums'
 import { errorMessage } from '@/i18n/es/errors'
 import { formatTime } from '@/i18n/es/format'
 import { entryDetailCopy as copy, queueCopy } from '@/i18n/es/queue'
+import { focusOnMount } from '@/lib/dom/focus-on-mount'
 import { api } from '@/lib/http/api-client'
 import { API_ROUTES, ROUTES } from '@/lib/routes'
 import {
@@ -42,6 +43,15 @@ type EntryDetailProps = {
   headingId: string
 }
 
+/**
+ * Ref callback for the delete confirmation, which opens at the bottom of a long sheet:
+ * bring it into view and focus its first button.
+ */
+function revealConfirmation(element: HTMLDivElement | null) {
+  element?.scrollIntoView({ block: 'nearest' })
+  element?.querySelector('button')?.focus()
+}
+
 type Command =
   | { kind: 'action'; action: QueueAction }
   | { kind: 'move'; direction: MoveDirection; expectedNeighborId?: string }
@@ -59,21 +69,8 @@ export function EntryDetail({
   headingId,
 }: EntryDetailProps) {
   const [confirmingDelete, setConfirmingDelete] = useState(false)
-  const confirmRef = useRef<HTMLDivElement>(null)
-
-  // The confirmation opens at the bottom of a long sheet: bring it into view.
-  useEffect(() => {
-    if (!confirmingDelete) return
-    confirmRef.current?.scrollIntoView({ block: 'nearest' })
-    confirmRef.current?.querySelector('button')?.focus()
-  }, [confirmingDelete])
   const router = useRouter()
   const queryClient = useQueryClient()
-  const headingRef = useRef<HTMLHeadingElement>(null)
-
-  useEffect(() => {
-    headingRef.current?.focus()
-  }, [entry.id])
 
   const command = useMutation({
     mutationFn: (cmd: Command) => {
@@ -139,7 +136,7 @@ export function EntryDetail({
           <SpeciesIcon species={entry.patient.species} label={entry.patient.speciesOther ?? undefined} />
         </span>
         <div>
-          <h2 id={headingId} ref={headingRef} tabIndex={-1} className={styles['entry-detail__name']}>
+          <h2 id={headingId} ref={focusOnMount} tabIndex={-1} className={styles['entry-detail__name']}>
             {entry.patient.name}
           </h2>
           <p className={styles['entry-detail__meta']}>{copy.fileNumber(entry.patient.fileNumber)}</p>
@@ -248,7 +245,7 @@ export function EntryDetail({
             {actionButton(QUEUE_ACTION.CANCEL, copy.cancelTurn, 'ghost')}
             {entry.patient.canDelete ? (
               confirmingDelete ? (
-                <div ref={confirmRef} className={styles['entry-detail__confirm']} role="group" aria-labelledby={`${headingId}-confirm`}>
+                <div ref={revealConfirmation} className={styles['entry-detail__confirm']} role="group" aria-labelledby={`${headingId}-confirm`}>
                   <p id={`${headingId}-confirm`} className={styles['entry-detail__confirm-title']}>
                     {deleteCopy.confirmTitle(entry.patient.name, entry.patient.fileNumber)}
                   </p>

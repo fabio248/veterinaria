@@ -2,19 +2,21 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useId, useRef, useState } from 'react'
 
 import { Button, ButtonLink, Icon, SegmentedControl } from '@/components/ui'
 import { QueueStatus } from '@/generated/prisma/enums'
+import { useEscapeKey } from '@/hooks/useEscapeKey'
+import { useFocusRequest } from '@/hooks/useFocusRequest'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useNow } from '@/hooks/useNow'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
+import { useShellChromeInert } from '@/hooks/useShellChromeInert'
 import { deleteCopy } from '@/i18n/es/arrival'
 import { errorMessage } from '@/i18n/es/errors'
 import { formatTime } from '@/i18n/es/format'
 import { QUEUE_VIEW, QUEUE_VIEW_EMPTY, QUEUE_VIEW_LABEL, queueCopy as copy, type QueueView } from '@/i18n/es/queue'
 import { ERROR_CODE } from '@/lib/errors'
-import { makeShellChromeInert } from '@/lib/dom/shell-chrome'
 import { api, ApiRequestError } from '@/lib/http/api-client'
 import { API_ROUTES, ROUTES } from '@/lib/routes'
 import { CLINIC_TIME_ZONE } from '@/lib/time/clinic-date'
@@ -105,30 +107,21 @@ export function QueueBoard({ initialSnapshot }: { initialSnapshot: QueueSnapshot
   // A refresh removed the open entry (e.g. another phone deleted it): close cleanly
   // (adjusting state during render, React's pattern for derived state) and move focus
   // to the list heading so it isn't lost.
-  const [lostSelection, setLostSelection] = useState(0)
+  const [lostSelection, setLostSelection] = useState<{ entryId: string } | null>(null)
   if (selectedId && !selected) {
     setSelectedId(null)
-    setLostSelection((count) => count + 1)
+    setLostSelection({ entryId: selectedId })
   }
-  useEffect(() => {
-    if (lostSelection > 0) mainRef.current?.querySelector<HTMLElement>('h1')?.focus()
-  }, [lostSelection])
+  useFocusRequest(lostSelection, () => {
+    mainRef.current?.querySelector<HTMLElement>('h1')?.focus()
+    return true
+  })
 
   // The modal sheet covers the whole app: the shell chrome goes inert along with the list.
   const modalOpen = Boolean(selected) && detailIsModal
-  useEffect(() => {
-    if (!modalOpen) return
-    return makeShellChromeInert()
-  }, [modalOpen])
+  useShellChromeInert(modalOpen)
 
-  useEffect(() => {
-    if (!selectedId) return
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') closeDetail(selectedId)
-    }
-    document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
-  }, [selectedId, closeDetail])
+  useEscapeKey(Boolean(selectedId), () => closeDetail(selectedId))
 
   const restorePatient = useMutation({
     mutationFn: (patientId: string) => api.post(API_ROUTES.patientRestore(patientId), {}),
