@@ -27,6 +27,7 @@ vi.mock('@/lib/http/api-client', async (importOriginal) => ({
 }))
 
 const NOW = '2026-12-01T16:58:00.000Z'
+const VIEWER = { id: 'u-vet-a', canSupervise: false }
 
 function entry(turnNumber: number, name: string, overrides: Partial<QueueEntryView> = {}): QueueEntryView {
   return {
@@ -55,6 +56,7 @@ function entry(turnNumber: number, name: string, overrides: Partial<QueueEntryVi
     },
     owner: { id: `o${turnNumber}`, displayName: 'Rosa Idalia Alvarado', phoneMasked: null },
     broughtBy: null,
+    attendingBy: null,
     ...overrides,
   }
 }
@@ -82,7 +84,7 @@ function renderBoard(initial: QueueSnapshot = snapshot()) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const view = render(
     <QueryClientProvider client={client}>
-      <QueueBoard initialSnapshot={initial} />
+      <QueueBoard initialSnapshot={initial} viewer={VIEWER} />
     </QueryClientProvider>,
   )
   return { ...view, client }
@@ -272,6 +274,68 @@ describe('QueueBoard detail focus', () => {
     const confirmation = screen.getByRole('group', { name: /^¿Eliminar a Luna/ })
     expect(confirmation.scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' })
     expect(within(confirmation).getByRole('button', { name: 'Eliminar' })).toHaveFocus()
+  })
+})
+
+describe('QueueBoard consultation hand-off', () => {
+  const attendedBy = (id: string, displayName: string) => ({ attendingBy: { id, displayName } })
+
+  function renderInConsultation(attending: { id: string; displayName: string }, viewer = VIEWER) {
+    navigation.search = 'ver=en-atencion'
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <QueueBoard
+          initialSnapshot={snapshot({
+            inConsultation: [
+              entry(8, 'Michi', {
+                status: QueueStatus.IN_CONSULTATION,
+                startedAt: '2026-12-01T16:30:00.000Z',
+                visitId: 'v8',
+                attendingBy: attending,
+              }),
+            ],
+          })}
+          viewer={viewer}
+        />
+      </QueryClientProvider>,
+    )
+  }
+
+  it('shows who attends in the row', () => {
+    renderInConsultation(attendedBy('u-vet-b', 'Dra. Ana López').attendingBy)
+    expect(screen.getByRole('button', { name: /^Turno 8, Michi/ })).toHaveTextContent('Atiende: Dra. Ana López')
+  })
+
+  it('offers «Tomar la consulta» instead of finishing when another vet attends', async () => {
+    renderInConsultation(attendedBy('u-vet-b', 'Dra. Ana López').attendingBy)
+    await userEvent.click(screen.getByRole('button', { name: /^Turno 8, Michi/ }))
+    expect(screen.getByText(/Dra. Ana López lleva esta consulta/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Tomar la consulta' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Marcar como atendido' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Devolver a la cola' })).not.toBeInTheDocument()
+  })
+
+  it('lets the vet attending it continue, finish or put it back', async () => {
+    renderInConsultation(attendedBy(VIEWER.id, 'Dr. Luis Pérez').attendingBy)
+    await userEvent.click(screen.getByRole('button', { name: /^Turno 8, Michi/ }))
+    expect(screen.getByRole('link', { name: 'Continuar atención' })).toHaveAttribute('href', '/pacientes/p8?visita=v8')
+    expect(screen.getByRole('button', { name: 'Marcar como atendido' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Tomar la consulta' })).not.toBeInTheDocument()
+  })
+
+  it('lets a supervisor act on any consultation and also take it over', async () => {
+    renderInConsultation(attendedBy('u-vet-b', 'Dra. Ana López').attendingBy, { id: 'u-admin', canSupervise: true })
+    await userEvent.click(screen.getByRole('button', { name: /^Turno 8, Michi/ }))
+    expect(screen.getByRole('button', { name: 'Marcar como atendido' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Tomar la consulta' })).toBeInTheDocument()
+  })
+
+  it('offers «Reabrir atención» on a turn attended today', async () => {
+    navigation.search = 'ver=atendidos'
+    renderBoard()
+    await userEvent.click(screen.getByRole('button', { name: /^Turno 6, Toby/ }))
+    expect(screen.getByRole('button', { name: 'Reabrir atención' })).toBeInTheDocument()
   })
 })
 

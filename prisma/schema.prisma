@@ -95,17 +95,18 @@ model User {
   accounts  Account[]
   auditLogs AuditLog[]
 
-  peopleCreated       Person[]     @relation("PersonCreatedBy")
-  peopleUpdated       Person[]     @relation("PersonUpdatedBy")
-  patientsCreated     Patient[]    @relation("PatientCreatedBy")
-  patientsUpdated     Patient[]    @relation("PatientUpdatedBy")
-  patientsDeleted     Patient[]    @relation("PatientDeletedBy")
-  queueEntriesCreated QueueEntry[] @relation("QueueEntryCreatedBy")
-  queueEntriesUpdated QueueEntry[] @relation("QueueEntryUpdatedBy")
-  queueEntriesCalled  QueueEntry[] @relation("QueueEntryCalledBy")
-  queueEntriesStarted QueueEntry[] @relation("QueueEntryStartedBy")
-  visitsCreated       Visit[]      @relation("VisitCreatedBy")
-  visitsUpdated       Visit[]      @relation("VisitUpdatedBy")
+  peopleCreated         Person[]     @relation("PersonCreatedBy")
+  peopleUpdated         Person[]     @relation("PersonUpdatedBy")
+  patientsCreated       Patient[]    @relation("PatientCreatedBy")
+  patientsUpdated       Patient[]    @relation("PatientUpdatedBy")
+  patientsDeleted       Patient[]    @relation("PatientDeletedBy")
+  queueEntriesCreated   QueueEntry[] @relation("QueueEntryCreatedBy")
+  queueEntriesUpdated   QueueEntry[] @relation("QueueEntryUpdatedBy")
+  queueEntriesCalled    QueueEntry[] @relation("QueueEntryCalledBy")
+  queueEntriesStarted   QueueEntry[] @relation("QueueEntryStartedBy")
+  queueEntriesAttending QueueEntry[] @relation("QueueEntryAttendingBy")
+  visitsCreated         Visit[]      @relation("VisitCreatedBy")
+  visitsUpdated         Visit[]      @relation("VisitUpdatedBy")
 
   consultationsAttended Consultation[] @relation("ConsultationVeterinarian")
   consultationsCreated  Consultation[] @relation("ConsultationCreatedBy")
@@ -330,6 +331,10 @@ model QueueEntry {
   startedAt       DateTime?          @db.Timestamptz(3)
   startedById     String?
   startedBy       User?              @relation("QueueEntryStartedBy", fields: [startedById], references: [id])
+  /// Who is attending it now: set by «Iniciar atención», moved by «Tomar la consulta» and
+  /// «Reabrir atención». startedById keeps who began it.
+  attendingById   String?
+  attendingBy     User?              @relation("QueueEntryAttendingBy", fields: [attendingById], references: [id])
   /// DONE / NO_SHOW / CANCELLED time.
   closedAt        DateTime?          @db.Timestamptz(3)
   noShowAuto      Boolean            @default(false)

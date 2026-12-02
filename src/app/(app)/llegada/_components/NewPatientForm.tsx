@@ -36,6 +36,7 @@ import { API_ROUTES, ROUTES } from '@/lib/routes'
 import { clinicToday } from '@/lib/time/clinic-date'
 import { BIRTH_KIND } from '@/modules/arrival/constants'
 import type {
+  OwnerLookupResult,
   DuplicatePatientCandidate,
   DuplicatePersonCandidate,
   RegisterNewRequest,
@@ -48,6 +49,7 @@ import { canonicalPhone, formatPhoneInput } from '@/modules/people/phone'
 import type { ArrivalResult } from '@/modules/queue/schema/queue.schema'
 
 import { DUPLICATE_KIND, DuplicatePanel, type DuplicateState } from './DuplicatePanel'
+import { OWNER_MATCH_KIND, OwnerMatches } from './OwnerMatches'
 import styles from './new-patient-form.module.scss'
 import {
   EMPTY_VISIT_FIELDS,
@@ -279,6 +281,39 @@ export function NewPatientForm({ initialOwner }: { initialOwner: LinkedOwner | n
   // Start from what the user searched for, if it looked like a pet's name (no digits: those are
   // phones or file numbers).
   useArrivalQueryPrefill((petName) => void setFieldValue('petName', petName, false))
+
+  // «¿Ya está registrado?» while typing the owner: exact phone / DUI, only for complete values.
+  const lookupPhone = useDebouncedValue(linkedOwner ? '' : (canonicalPhone(values.ownerPhone) ?? ''), AVAILABILITY_DEBOUNCE_MS)
+  const lookupDui = useDebouncedValue(linkedOwner ? '' : (canonicalDui(values.ownerDui) ?? ''), AVAILABILITY_DEBOUNCE_MS)
+  const ownerLookup = useQuery({
+    queryKey: ['owner-lookup', lookupPhone, lookupDui],
+    queryFn: ({ signal }) =>
+      api.post<OwnerLookupResult>(
+        API_ROUTES.arrivalsOwnerLookup,
+        { phone: lookupPhone || undefined, dui: lookupDui || undefined },
+        { signal },
+      ),
+    enabled: !linkedOwner && Boolean(lookupPhone || lookupDui),
+    staleTime: 30_000,
+  })
+  // Only for what is on screen now (the debounce may lag a keystroke behind).
+  const duiMatch =
+    ownerLookup.data?.byDui && lookupDui === (canonicalDui(values.ownerDui) ?? '') ? ownerLookup.data.byDui : null
+  const phoneMatches =
+    ownerLookup.data && lookupPhone === (canonicalPhone(values.ownerPhone) ?? '')
+      ? ownerLookup.data.byPhone.filter((person) => person.id !== duiMatch?.id)
+      : []
+
+  /** Link an existing person as the owner (inline match or the duplicate panel after a save). */
+  const linkExistingOwner = (person: { id: string; displayName: string; phoneMasked: string | null }) => {
+    setLinkedOwner({ id: person.id, displayName: person.displayName, phoneMasked: person.phoneMasked })
+    setServerErrors({})
+    setDuplicates(null)
+    // A rejected save is resolved: drop its error so the banner doesn't linger.
+    mutation.reset()
+    // Show the owner step with the chosen person in place of the typed one.
+    goToStep(1)
+  }
 
   const manualNumber = fileNumberEdited ? canonicalFileNumber(values.fileNumber) : ''
   const debouncedNumber = useDebouncedValue(manualNumber, AVAILABILITY_DEBOUNCE_MS)
@@ -637,6 +672,7 @@ export function NewPatientForm({ initialOwner }: { initialOwner: LinkedOwner | n
                 onBlur={formik.handleBlur}
               />
             </Field>
+            <OwnerMatches kind={OWNER_MATCH_KIND.PHONE} people={phoneMatches} onUse={linkExistingOwner} />
             <div className={styles['new-patient-form__pair']}>
               <Field label={copy.ownerFirstNames} required error={errorFor('ownerFirstNames')}>
                 <Input
@@ -677,6 +713,7 @@ export function NewPatientForm({ initialOwner }: { initialOwner: LinkedOwner | n
                 onBlur={formik.handleBlur}
               />
             </Field>
+            <OwnerMatches kind={OWNER_MATCH_KIND.DUI} people={duiMatch ? [duiMatch] : []} onUse={linkExistingOwner} />
           </>
         )}
       </section>
@@ -701,13 +738,7 @@ export function NewPatientForm({ initialOwner }: { initialOwner: LinkedOwner | n
         <DuplicatePanel
           state={duplicates}
           busy={mutation.isPending}
-          onUseOwner={(person) => {
-            setLinkedOwner({ id: person.id, displayName: person.displayName, phoneMasked: person.phoneMasked })
-            setServerErrors({})
-            setDuplicates(null)
-            // Show the owner step with the chosen person in place of the typed one.
-            goToStep(1)
-          }}
+          onUseOwner={linkExistingOwner}
           onConfirmNew={() => {
             confirmNotDuplicate.current = true
             void formik.submitForm()

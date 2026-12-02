@@ -4,7 +4,7 @@ import { useMutation } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
 
 import { Alert, Button } from '@/components/ui'
-
+import { QueueStatus } from '@/generated/prisma/enums'
 import { errorMessage } from '@/i18n/es/errors'
 import { recordCopy as copy } from '@/i18n/es/queue'
 import { api } from '@/lib/http/api-client'
@@ -15,27 +15,62 @@ import type { QueueActionResult } from '@/modules/queue/schema/queue.schema'
 import styles from './record-actions.module.scss'
 
 type RecordActionsProps = {
-  /** The queue entry being attended, when opened from «Iniciar atención». */
-  entryId: string | null
-  isInConsultation: boolean
-  /** A waiting entry for this patient (preview mode): offer to start it. */
+  /**
+   * The queue entry of the visit on screen: the open consultation, or one finished today.
+   * null in preview mode.
+   */
+  entry: {
+    id: string
+    status: QueueStatus
+    attendingBy: { id: string; name: string } | null
+    /** Belongs to today's queue: «Reabrir atención» is same-day only. */
+    isToday: boolean
+  } | null
+  viewer: { id: string; canSupervise: boolean }
+  /** A waiting entry for this patient: offer to start it. */
   openEntry: { id: string; turnNumber: number } | null
 }
 
-export function RecordActions({ entryId, isInConsultation, openEntry }: RecordActionsProps) {
+/** Actions after which the expediente reloads in place instead of going back to the queue. */
+const STAYS_ON_RECORD: ReadonlySet<QueueAction> = new Set([QUEUE_ACTION.START, QUEUE_ACTION.TAKE_OVER, QUEUE_ACTION.REOPEN])
+
+export function RecordActions({ entry, viewer, openEntry }: RecordActionsProps) {
   const router = useRouter()
   const action = useMutation({
     mutationFn: ({ id, action: next }: { id: string; action: QueueAction }) =>
       api.post<QueueActionResult>(API_ROUTES.queueEntryAction(id, next), {}),
     onSuccess: (result, { action: next }) => {
-      if (next === QUEUE_ACTION.START && result.href) router.replace(result.href)
-      else router.push(ROUTES.queue)
+      if (!STAYS_ON_RECORD.has(next)) {
+        router.push(ROUTES.queue)
+        return
+      }
+      if (result.href) router.replace(result.href)
+      // Same URL after a take-over: re-read who is attending.
+      router.refresh()
     },
   })
   const pendingAction = action.isPending ? action.variables?.action : null
 
+  const inConsultation = entry?.status === QueueStatus.IN_CONSULTATION
+  const attendsIt = inConsultation && (entry.attendingBy?.id === viewer.id || viewer.canSupervise)
+  const canTakeOver = inConsultation && entry.attendingBy?.id !== viewer.id
+  const canReopen = entry?.status === QueueStatus.DONE && entry.isToday
+  const canStart = openEntry && !inConsultation
+
   // The way back to the queue is the page header's back link.
-  if (!(entryId && isInConsultation) && !(!entryId && openEntry) && !action.isError) return null
+  if (!attendsIt && !canTakeOver && !canReopen && !canStart && !action.isError) return null
+
+  const button = (next: QueueAction, id: string, label: string, busyLabel: string, variant?: 'secondary' | 'ghost') => (
+    <Button
+      size={variant ? undefined : 'lg'}
+      variant={variant}
+      disabled={action.isPending}
+      aria-busy={pendingAction === next || undefined}
+      onClick={() => action.mutate({ id, action: next })}
+    >
+      {pendingAction === next ? busyLabel : label}
+    </Button>
+  )
 
   return (
     <div className={styles['record-actions']}>
@@ -44,36 +79,25 @@ export function RecordActions({ entryId, isInConsultation, openEntry }: RecordAc
           {errorMessage(action.error)}
         </Alert>
       ) : null}
-      {entryId && isInConsultation ? (
+      {entry && inConsultation && !attendsIt && entry.attendingBy ? (
+        <p className={styles['record-actions__note']}>{copy.attendingOther(entry.attendingBy.name)}</p>
+      ) : null}
+      {entry && attendsIt ? (
         <>
-          <Button
-            size="lg"
-            disabled={action.isPending}
-            aria-busy={pendingAction === QUEUE_ACTION.FINISH || undefined}
-            onClick={() => action.mutate({ id: entryId, action: QUEUE_ACTION.FINISH })}
-          >
-            {pendingAction === QUEUE_ACTION.FINISH ? copy.finishing : copy.finish}
-          </Button>
-          <Button
-            variant="secondary"
-            disabled={action.isPending}
-            aria-busy={pendingAction === QUEUE_ACTION.RELEASE || undefined}
-            onClick={() => action.mutate({ id: entryId, action: QUEUE_ACTION.RELEASE })}
-          >
-            {pendingAction === QUEUE_ACTION.RELEASE ? copy.releasing : copy.release}
-          </Button>
+          {button(QUEUE_ACTION.FINISH, entry.id, copy.finish, copy.finishing)}
+          {button(QUEUE_ACTION.RELEASE, entry.id, copy.release, copy.releasing, 'secondary')}
         </>
       ) : null}
-      {!entryId && openEntry ? (
-        <Button
-          size="lg"
-          disabled={action.isPending}
-          aria-busy={pendingAction === QUEUE_ACTION.START || undefined}
-          onClick={() => action.mutate({ id: openEntry.id, action: QUEUE_ACTION.START })}
-        >
-          {copy.startFromQueue(openEntry.turnNumber)}
-        </Button>
+      {entry && canTakeOver
+        ? button(QUEUE_ACTION.TAKE_OVER, entry.id, copy.takeOver, copy.takingOver, attendsIt ? 'ghost' : undefined)
+        : null}
+      {entry && canReopen ? (
+        <>
+          {button(QUEUE_ACTION.REOPEN, entry.id, copy.reopen, copy.reopening, 'secondary')}
+          <p className={styles['record-actions__note']}>{copy.reopenHint}</p>
+        </>
       ) : null}
+      {canStart ? button(QUEUE_ACTION.START, openEntry.id, copy.startFromQueue(openEntry.turnNumber), copy.startFromQueue(openEntry.turnNumber)) : null}
     </div>
   )
 }

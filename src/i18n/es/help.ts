@@ -180,6 +180,7 @@ export const helpSections: HelpSection[] = [
         body: [
           'Escribe el nombre de la mascota, el del propietario, el DUI, el teléfono o el nº de expediente. La búsqueda arranca sola al dejar de escribir y tolera errores de tipeo.',
           'Toca el resultado correcto para continuar. Si hay varias mascotas con el mismo nombre, confirma con el propietario o el teléfono.',
+          'Si buscas por el propietario (nombre, teléfono o DUI), debajo de sus mascotas aparece «Nueva mascota para …». Úsalo cuando trae una mascota que todavía no está registrada: el registro empieza con ese propietario ya elegido.',
         ],
         image: { name: '03-buscar-paciente', alt: 'Resultados de búsqueda para Canela, con cinco pacientes del mismo nombre' },
         marks: [
@@ -264,10 +265,22 @@ export const helpSections: HelpSection[] = [
       {
         title: 'Propietario',
         body: [
-          'Escribe nombres y apellidos. El teléfono es opcional pero recomendado: debe tener 8 dígitos. El DUI también es opcional y la app verifica que sea válido.',
+          'Empieza por el teléfono: al completar los 8 dígitos, la app revisa si ya pertenece a alguien. Si aparece «Este teléfono ya es de …» con sus mascotas, presiona «Usar a …» y el propietario queda elegido sin volver a escribir sus datos. Lo mismo pasa con el DUI.',
+          'Si no aparece nadie, escribe nombres y apellidos. El teléfono es opcional pero recomendado. El DUI también es opcional y la app verifica que sea válido.',
         ],
         image: { name: '07-nuevo-paciente-propietario', alt: 'Segundo paso del registro: datos del propietario' },
-        marks: ['«Teléfono celular», 8 dígitos.', '«Nombres» y «Apellidos» del propietario.', '«Siguiente: Hoy».'],
+        marks: ['«Teléfono celular», 8 dígitos. Escríbelo primero.', '«Nombres» y «Apellidos» del propietario.', '«Siguiente: Hoy».'],
+        notes: [
+          {
+            tone: 'info',
+            title: 'Un propietario, varias mascotas',
+            text: 'Cada persona se registra una sola vez. Para su segunda mascota, elige al propietario existente con «Usar a …» (o con «Nueva mascota para …» desde la búsqueda) en lugar de escribirlo de nuevo.',
+          },
+          {
+            tone: 'info',
+            text: 'Un mismo teléfono puede ser de varias personas (por ejemplo, el de la casa). Si la sugerencia no es la persona que tienes enfrente, ignórala y sigue llenando sus datos.',
+          },
+        ],
       },
       {
         title: 'Hoy',
@@ -280,7 +293,7 @@ export const helpSections: HelpSection[] = [
           {
             tone: 'warning',
             title: 'Si aparece «¿Es alguno de estos?»',
-            text: 'La app encontró a alguien con el mismo teléfono o DUI, o una mascota muy parecida. Si es la misma persona, elige «Usar a…»; si es la misma mascota, «Es esta → agregar a la cola». Solo si de verdad es otra, continúa con «No, es otra persona · Guardar» o «No, es otra mascota · Guardar».',
+            text: 'Al guardar, la app encontró a alguien con el mismo teléfono o DUI (si no usaste la sugerencia del paso anterior), o una mascota muy parecida. Si es la misma persona, elige «Usar a…»; si es la misma mascota, «Es esta → agregar a la cola». Solo si de verdad es otra, continúa con «No, es otra persona · Guardar» o «No, es otra mascota · Guardar».',
           },
           {
             tone: 'info',
@@ -338,14 +351,34 @@ export const helpSections: HelpSection[] = [
           {
             tone: 'info',
             title: '¿Iniciaste la atención por error?',
-            text: 'En «En atención», abre el turno y presiona «Devolver a la cola». Solo puede hacerlo quien inició la atención; si fue otra persona, pídeselo a ella o a la administración.',
+            text: 'En «En atención», abre el turno y presiona «Devolver a la cola». Solo puede hacerlo quien atiende al paciente en ese momento; si es otra persona, pídeselo a ella o a la administración.',
             nonePermission: ['queue:supervise'],
           },
           {
             tone: 'info',
             title: 'Para administración',
-            text: 'Puedes usar «Devolver a la cola» en atenciones que inició otra persona, por ejemplo si dejó su turno abierto al irse.',
+            text: 'Puedes usar «Devolver a la cola» y «Marcar como atendido» en atenciones que lleva otra persona, por ejemplo si dejó su turno abierto al irse.',
             anyPermission: ['queue:supervise'],
+          },
+        ],
+      },
+      {
+        title: 'Releva a otro veterinario o reabre una atención',
+        body: [
+          'En «En atención» cada fila dice quién atiende al paciente («Atiende: …»). Si otro veterinario tiene que irse y tú continúas, abre el turno y presiona «Tomar la consulta»: desde ese momento la atención queda a tu nombre y puedes continuarla, marcarla como atendida o devolverla a la cola.',
+          'Si marcaste a un paciente como atendido antes de tiempo, ábrelo en «Atendidos» (o en su expediente) y presiona «Reabrir atención». Vuelve a «En atención» a tu nombre.',
+        ],
+        notes: [
+          {
+            tone: 'info',
+            title: 'Todo relevo queda registrado',
+            text: '«Tomar la consulta» y «Reabrir atención» quedan en la bitácora con quién lo hizo y a qué hora, y la fila muestra siempre quién atiende ahora. No hace falta pedirle permiso a quien la llevaba.',
+          },
+          {
+            tone: 'warning',
+            title: 'Reabrir la atención no reabre la consulta clínica',
+            text: '«Reabrir atención» solo devuelve el turno a «En atención», y solo el mismo día. Si la consulta clínica ya estaba cerrada, sigue cerrada y en solo lectura.',
+            anyPermission: ['consultations:read'],
           },
         ],
       },
@@ -354,7 +387,7 @@ export const helpSections: HelpSection[] = [
       {
         tone: 'warning',
         title: 'Al terminar el día',
-        text: 'Los turnos que quedaron en espera pasan solos a «No se presentó» y los turnos de días anteriores ya no se pueden cambiar. «Atendido» es definitivo: no se puede reabrir.',
+        text: 'Los turnos que quedaron en espera pasan solos a «No se presentó» y los turnos de días anteriores ya no se pueden cambiar. Un turno atendido solo se puede reabrir el mismo día.',
       },
       {
         tone: 'info',
@@ -374,6 +407,8 @@ export const helpSections: HelpSection[] = [
         title: 'Revisa el expediente',
         body: [
           '«Iniciar atención» te trae aquí. Ves los datos del paciente, la atención de hoy (turno, motivo y quién lo trae), el propietario y la última consulta.',
+          'Si sales del expediente, puedes volver desde «Continuar atención» en la cola, desde la búsqueda o desde «Ver expediente»: mientras la atención siga abierta, la ficha la muestra con sus botones.',
+          'Si otra persona lleva la atención, en lugar de «Marcar como atendido» verás «Tomar la consulta».',
         ],
         image: { name: '11-expediente', alt: 'Expediente del paciente con la atención de hoy, el propietario y la última consulta' },
         marks: [
@@ -449,7 +484,7 @@ export const helpSections: HelpSection[] = [
         title: 'Cierra la consulta',
         body: [
           'En el formulario de edición, presiona «Cerrar consulta» y confirma con «Sí, cerrar consulta». Si falta el motivo, el diagnóstico o el plan, la app te dice cuál y te devuelve al formulario.',
-          'Después vuelve al expediente y presiona «Marcar como atendido» para sacar al paciente de la cola.',
+          'Después vuelve al expediente y presiona «Marcar como atendido» para sacar al paciente de la cola. Si lo marcaste antes de tiempo, «Reabrir atención» lo devuelve a «En atención» el mismo día.',
         ],
         image: { name: '16-cerrar-consulta', alt: 'Diálogo de confirmación para cerrar la consulta' },
         marks: ['«Sí, cerrar consulta». Los cambios sin guardar se guardan en el mismo cierre.'],

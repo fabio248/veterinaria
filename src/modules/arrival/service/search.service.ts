@@ -142,9 +142,9 @@ export const searchService = {
       ]
     })
 
-    // People who matched but none of whose pets are in the results: «Nueva mascota para …».
-    const shownOwners = new Set(hydrated.map((patient) => patient.ownerId))
-    const personIds = [...people.keys()].filter((id) => !shownOwners.has(id)).slice(0, MAX_PERSON_HITS)
+    // Every person who matched gets «Nueva mascota para …», even when their pets are listed above:
+    // registering a second pet for a known owner is the common case, not an edge one.
+    const personIds = [...people.keys()].slice(0, MAX_PERSON_HITS)
     const personRows = personIds.length > 0 ? await searchRepository.hydratePeople(personIds) : []
     const personHits: PersonHit[] = personRows.map((person) => {
       const matchedOn = people.get(person.id) ?? new Set<MatchField>()

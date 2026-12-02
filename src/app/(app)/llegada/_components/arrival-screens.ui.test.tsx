@@ -144,6 +144,7 @@ const ENTRY: QueueEntryView = {
   },
   owner: { id: 'o1', displayName: 'Ana López', phoneMasked: null },
   broughtBy: null,
+  attendingBy: null,
 }
 
 describe('Ticket', () => {
