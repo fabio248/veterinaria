@@ -8,7 +8,7 @@ import { Alert, Button, ButtonLink, Icon, ListSkeleton } from '@/components/ui'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useElapsedFlag } from '@/hooks/useElapsedFlag'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
-import { arrivalSearchCopy as copy } from '@/i18n/es/arrival'
+import { arrivalSearchCopy, recordSearchCopy } from '@/i18n/es/arrival'
 import { keepFocus } from '@/lib/dom/keep-focus'
 import { ROUTES } from '@/lib/routes'
 import { normalizeText } from '@/lib/text/normalize'
@@ -44,13 +44,21 @@ function mostRepeatedName(result: SearchResult): { name: string; count: number }
 }
 
 type ArrivalSearchProps = {
+  /**
+   * `arrival` (default): a pet opens its arrival screen, owners offer a new pet, «Registrar nuevo
+   * paciente» is at hand. `records` («Expedientes»): the same search, but a pet opens its expediente
+   * and there are no arrival actions; the box is focused on open.
+   */
+  mode?: 'arrival' | 'records'
   /** Line under the title («mar, 1 dic · Próximo turno 12»). Without it, the intro hint shows there. */
   subtitle?: ReactNode
   /** Shown under the search while the box is empty («today» dashboard); typing replaces it with results. */
   dashboard?: ReactNode
 }
 
-export function ArrivalSearch({ subtitle, dashboard }: ArrivalSearchProps = {}) {
+export function ArrivalSearch({ mode = 'arrival', subtitle, dashboard }: ArrivalSearchProps = {}) {
+  const records = mode === 'records'
+  const copy = records ? { ...arrivalSearchCopy, ...recordSearchCopy } : arrivalSearchCopy
   const [query, setQuery] = useState('')
   const [focused, setFocused] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -88,7 +96,8 @@ export function ArrivalSearch({ subtitle, dashboard }: ArrivalSearchProps = {}) 
   const resultIsCurrent = result !== undefined && !search.isPlaceholderData && !typing
   const numeric = /\d/.test(debounced) && !/\p{Letter}/u.test(debounced)
   const sameName = result ? mostRepeatedName(result) : null
-  const total = result ? result.patients.length + result.people.length : 0
+  // «Expedientes» lists pets only (owners are an arrival action: a new pet for them).
+  const total = result ? result.patients.length + (records ? 0 : result.people.length) : 0
   const today = clinicToday()
 
   const clear = () => {
@@ -146,6 +155,8 @@ export function ArrivalSearch({ subtitle, dashboard }: ArrivalSearchProps = {}) 
             autoComplete="off"
             autoCorrect="off"
             spellCheck={false}
+            // «Expedientes» is only a search: ready to type on open. (Llegada keeps its dashboard in view.)
+            autoFocus={records}
             aria-describedby={subtitle !== undefined && idle ? `${hintId} ${helperId}` : helperId}
             aria-controls={resultsId}
             className={styles['arrival-search__input']}
@@ -222,12 +233,17 @@ export function ArrivalSearch({ subtitle, dashboard }: ArrivalSearchProps = {}) 
         {result && result.patients.length > 0 ? (
           <ul className={styles['arrival-search__list']}>
             {result.patients.map((hit) => (
-              <SearchResultRow key={hit.id} hit={hit} today={today} />
+              <SearchResultRow
+                key={hit.id}
+                hit={hit}
+                today={today}
+                href={records ? ROUTES.patientRecord(hit.id) : undefined}
+              />
             ))}
           </ul>
         ) : null}
 
-        {result && result.people.length > 0 ? (
+        {!records && result && result.people.length > 0 ? (
           <ul className={styles['arrival-search__list']}>
             {result.people.map((person) => (
               <li key={person.id} className={styles['arrival-search__person']}>
@@ -264,7 +280,7 @@ export function ArrivalSearch({ subtitle, dashboard }: ArrivalSearchProps = {}) 
         </>
       ) : null}
 
-      {active && trimmed.length > 0 ? (
+      {!records && active && trimmed.length > 0 ? (
         <div className={styles['arrival-search__register']}>
           <ButtonLink
             href={ROUTES.arrivalNewPatient()}

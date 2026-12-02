@@ -31,6 +31,13 @@ export const arrivalSearchCopy = {
   fileNumber: 'Expediente',
 } as const
 
+/** «Expedientes»: the same search, to open a patient's expediente. */
+export const recordSearchCopy = {
+  title: 'Expedientes',
+  intro: 'Busca la mascota y abre su expediente.',
+  noResultsHint: 'Prueba con el teléfono del propietario o el nº de expediente. Los pacientes nuevos se registran en «Llegada».',
+} as const
+
 /** The «today» dashboard under the search when the box is empty. */
 export const arrivalTodayCopy = {
   nextTurn: 'Próximo turno',

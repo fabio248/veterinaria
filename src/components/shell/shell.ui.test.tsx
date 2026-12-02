@@ -65,13 +65,19 @@ afterEach(() => {
 
 describe('buildShellNav', () => {
   it('adds Usuarios and Bitácora only with users:read and audit:read', () => {
-    expect(everything.map((item) => item.label)).toEqual(['Llegada', 'Cola', 'Usuarios', 'Bitácora'])
-    expect(clinicalOnly.map((item) => item.label)).toEqual(['Llegada', 'Cola'])
+    expect(everything.map((item) => item.label)).toEqual(['Llegada', 'Cola', 'Expedientes', 'Usuarios', 'Bitácora'])
+    expect(clinicalOnly.map((item) => item.label)).toEqual(['Llegada', 'Cola', 'Expedientes'])
     expect(buildShellNav((permission) => permission === 'audit:read').map((item) => item.label)).toEqual([
       'Llegada',
       'Cola',
       'Bitácora',
     ])
+  })
+
+  it('adds «Expedientes» third, right after «Cola», only with patients:read, as a main destination', () => {
+    const records = everything.find((item) => item.label === 'Expedientes')
+    expect(records).toEqual({ href: '/expedientes', label: 'Expedientes', icon: 'folder', group: 'main' })
+    expect(buildShellNav((permission) => permission !== 'patients:read').map((item) => item.label)).not.toContain('Expedientes')
   })
 })
 
@@ -117,7 +123,7 @@ describe('ShellSidebar', () => {
   it('shows the administration destinations only when the user may open them', () => {
     const { unmount } = renderSidebar({ items: clinicalOnly })
     const nav = screen.getByRole('navigation', { name: 'Navegación principal', ...HIDDEN })
-    expect(linkNames(nav)).toEqual(['Llegada', 'Cola'])
+    expect(linkNames(nav)).toEqual(['Llegada', 'Cola', 'Expedientes'])
     expect(screen.queryByRole('list', { name: 'Administración', ...HIDDEN })).not.toBeInTheDocument()
     unmount()
 
@@ -126,6 +132,7 @@ describe('ShellSidebar', () => {
     expect(linkNames(screen.getByRole('navigation', { name: 'Navegación principal', ...HIDDEN }))).toEqual([
       'Llegada',
       'Cola',
+      'Expedientes',
       'Usuarios',
       'Bitácora',
     ])
@@ -152,7 +159,8 @@ describe('ShellTabBar', () => {
     navigation.pathname = '/cola/historial'
     render(<ShellTabBar items={everything} account={account} />)
     const nav = screen.getByRole('navigation', { name: 'Navegación principal' })
-    expect(linkNames(nav)).toEqual(['Llegada', 'Cola'])
+    // «Expedientes» fits as a fourth bottom tab next to «Más» (one equal column each).
+    expect(linkNames(nav)).toEqual(['Llegada', 'Cola', 'Expedientes'])
     expect(within(nav).getByRole('link', { name: 'Cola' })).toHaveAttribute('aria-current', 'page')
     expect(within(nav).getByRole('button', { name: 'Más' })).toHaveAttribute('aria-expanded', 'false')
     expect(within(nav).getByRole('button', { name: 'Más' })).not.toHaveAccessibleDescription()
