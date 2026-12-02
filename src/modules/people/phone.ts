@@ -18,3 +18,16 @@ export function formatPhone(digits: string): string {
 export function maskPhone(digits: string): string {
   return `••••-${digits.slice(4)}`
 }
+
+/**
+ * Input mask while typing: `0000-0000`. Keeps at most 8 digits; a pasted
+ * `+503 7123 4567` drops the country code.
+ */
+export function formatPhoneInput(value: string): string {
+  let digits = value.replace(/\D/g, '')
+  if (digits.length === SV_PHONE_LENGTH + SV_COUNTRY_CODE.length && digits.startsWith(SV_COUNTRY_CODE)) {
+    digits = digits.slice(SV_COUNTRY_CODE.length)
+  }
+  digits = digits.slice(0, SV_PHONE_LENGTH)
+  return digits.length > 4 ? formatPhone(digits) : digits
+}
