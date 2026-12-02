@@ -49,9 +49,14 @@ type ArrivalSearchProps = {
   subtitle?: ReactNode
   /** Shown under the search while the box is empty («today» dashboard); typing replaces it with results. */
   dashboard?: ReactNode
+  /**
+   * Keep the search for the tab and bring it back when the screen opens again (focused on desktop).
+   * Only «Llegada» opts in: other screens that reuse the search never read or overwrite it.
+   */
+  keepSearch?: boolean
 }
 
-export function ArrivalSearch({ subtitle, dashboard }: ArrivalSearchProps = {}) {
+export function ArrivalSearch({ subtitle, dashboard, keepSearch = false }: ArrivalSearchProps = {}) {
   const [query, setQuery] = useState('')
   const [focused, setFocused] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -60,11 +65,11 @@ export function ArrivalSearch({ subtitle, dashboard }: ArrivalSearchProps = {}) 
   const resultsId = useId()
   const online = useOnlineStatus()
 
-  // Kept for the tab: back from a result, the same search is still there (and focused on desktop).
-  useArrivalSearchRestore(inputRef, setQuery)
+  // «Llegada»: back from a result, the same search is still there (and focused on desktop).
+  useArrivalSearchRestore(inputRef, setQuery, keepSearch)
   const updateQuery = (next: string) => {
     setQuery(next)
-    saveArrivalSearch(next.trim() ? next : '')
+    if (keepSearch) saveArrivalSearch(next.trim() ? next : '')
   }
 
   const debounced = useDebouncedValue(query.trim(), DEBOUNCE_MS)
