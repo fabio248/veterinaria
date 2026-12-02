@@ -46,6 +46,8 @@ export const queueCopy = {
   allDone: (done: number) => `No hay pacientes en espera. ${done} atendidos hoy.`,
   groupEmergency: (count: number) => `Emergencias (${count})`,
   groupWaiting: (count: number) => `En espera (${count})`,
+  groupInConsultation: (count: number) => `En atención (${count})`,
+  groupDone: (count: number) => `Atendidos (${count})`,
   openFromPreviousDays: (count: number) => `Atenciones abiertas de días anteriores (${count})`,
   turn: 'Turno',
   turnShort: (turn: number) => `Turno ${turn}`,

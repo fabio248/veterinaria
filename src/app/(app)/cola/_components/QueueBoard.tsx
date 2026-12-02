@@ -62,7 +62,8 @@ export function QueueBoard({ initialSnapshot, viewer }: QueueBoardProps) {
   const [conflictHead, setConflictHead] = useState<QueueEntryView | null>(null)
 
   const viewParam = searchParams.get('ver')
-  const view: QueueView = ALL_VIEWS.includes(viewParam as QueueView) ? (viewParam as QueueView) : QUEUE_VIEW.WAITING
+  /** The filter on, or null for the whole day (the default): waiting, then in consultation, then done. */
+  const view: QueueView | null = ALL_VIEWS.includes(viewParam as QueueView) ? (viewParam as QueueView) : null
 
   const queue = useQuery({
     queryKey: QUEUE_QUERY_KEY,
@@ -100,11 +101,12 @@ export function QueueBoard({ initialSnapshot, viewer }: QueueBoardProps) {
 
   // The view is client state kept in the URL: the History API updates `useSearchParams` without
   // asking the server for the page (and a fresh snapshot) again.
-  const setView = (next: QueueView) => {
-    window.history.replaceState(null, '', next === QUEUE_VIEW.WAITING ? pathname : `${pathname}?ver=${next}`)
+  const setView = (next: QueueView | null) => {
+    window.history.replaceState(null, '', next ? `${pathname}?ver=${next}` : pathname)
   }
+  const showsWaiting = view === null || view === QUEUE_VIEW.WAITING
 
-  const entries = entriesFor(snapshot, view)
+  const entries = view ? entriesFor(snapshot, view) : []
   const selected = selectedId ? (allEntries(snapshot).find((entry) => entry.id === selectedId) ?? null) : null
 
   /** Close the detail and give focus back to the row that opened it (or the list). */
@@ -206,6 +208,53 @@ export function QueueBoard({ initialSnapshot, viewer }: QueueBoardProps) {
     </ul>
   )
 
+  /** Emergencies first, then the rest; `titled` heads the regular group even without emergencies. */
+  const renderWaiting = (titled: boolean) => (
+    <>
+      {emergencies.length > 0 ? (
+        <section className={styles['queue-board__group']}>
+          <h2 className={`${styles['queue-board__group-title']} ${styles['queue-board__group-title--emergency']}`}>
+            <Icon name="warning" />
+            {copy.groupEmergency(emergencies.length)}
+          </h2>
+          {renderList(emergencies)}
+        </section>
+      ) : null}
+      {regular.length > 0 ? (
+        <section className={styles['queue-board__group']}>
+          {titled || emergencies.length > 0 ? (
+            <h2 className={styles['queue-board__group-title']}>{copy.groupWaiting(regular.length)}</h2>
+          ) : null}
+          {renderList(regular)}
+        </section>
+      ) : null}
+    </>
+  )
+
+  /** Visits left open on earlier days first, then today's. */
+  const renderInConsultation = (titled: boolean) => (
+    <>
+      {snapshot.openFromPreviousDays.length > 0 ? (
+        <section className={styles['queue-board__group']}>
+          <h2 className={styles['queue-board__group-title']}>
+            {copy.openFromPreviousDays(snapshot.openFromPreviousDays.length)}
+          </h2>
+          {renderList(snapshot.openFromPreviousDays)}
+        </section>
+      ) : null}
+      {snapshot.inConsultation.length > 0 ? (
+        <section className={styles['queue-board__group']}>
+          {titled || snapshot.openFromPreviousDays.length > 0 ? (
+            <h2 className={styles['queue-board__group-title']}>
+              {copy.groupInConsultation(snapshot.inConsultation.length)}
+            </h2>
+          ) : null}
+          {renderList(snapshot.inConsultation)}
+        </section>
+      ) : null}
+    </>
+  )
+
   return (
     <div className={`${styles['queue-board']} ${selected ? styles['queue-board--with-detail'] : ''}`}>
       <div
@@ -239,8 +288,9 @@ export function QueueBoard({ initialSnapshot, viewer }: QueueBoardProps) {
           <SegmentedControl
             label={copy.viewsLabel}
             appearance="stats"
-            value={(PRIMARY_VIEWS as readonly QueueView[]).includes(view) ? view : null}
+            value={view && (PRIMARY_VIEWS as readonly QueueView[]).includes(view) ? view : null}
             onChange={setView}
+            onClear={() => setView(null)}
             options={PRIMARY_VIEWS.map((option) => ({
               value: option,
               label: QUEUE_VIEW_LABEL[option],
@@ -257,7 +307,7 @@ export function QueueBoard({ initialSnapshot, viewer }: QueueBoardProps) {
                   size="sm"
                   aria-pressed={option === view}
                   iconStart={option === view ? 'check' : undefined}
-                  onClick={() => setView(option)}
+                  onClick={() => setView(option === view ? null : option)}
                 >
                   {copy.secondaryView(QUEUE_VIEW_LABEL[option], entriesFor(snapshot, option).length)}
                 </Button>
@@ -266,7 +316,7 @@ export function QueueBoard({ initialSnapshot, viewer }: QueueBoardProps) {
           </p>
         </div>
 
-        {view === QUEUE_VIEW.WAITING ? (
+        {showsWaiting ? (
           <div className={styles['queue-board__call']}>
             {conflictHead ? (
               <div role="alert" className={styles['queue-board__conflict']}>
@@ -353,47 +403,32 @@ export function QueueBoard({ initialSnapshot, viewer }: QueueBoardProps) {
           </div>
         ) : null}
 
-        {view === QUEUE_VIEW.WAITING && totalToday === 0 ? (
+        {showsWaiting && totalToday === 0 && snapshot.openFromPreviousDays.length === 0 ? (
           <div className={styles['queue-board__empty']}>
             <p>{copy.emptyDay}</p>
             <ButtonLink href={ROUTES.arrival} variant="secondary">
               {copy.registerArrival}
             </ButtonLink>
           </div>
+        ) : view === null ? (
+          <>
+            {renderWaiting(true)}
+            {renderInConsultation(true)}
+            {snapshot.done.length > 0 ? (
+              <section className={styles['queue-board__group']}>
+                <h2 className={styles['queue-board__group-title']}>{copy.groupDone(snapshot.done.length)}</h2>
+                {renderList(snapshot.done)}
+              </section>
+            ) : null}
+          </>
         ) : view === QUEUE_VIEW.WAITING && snapshot.waiting.length === 0 ? (
           <p className={styles['queue-board__empty']}>{copy.allDone(snapshot.done.length)}</p>
         ) : entries.length === 0 ? (
           <p className={styles['queue-board__empty']}>{QUEUE_VIEW_EMPTY[view]}</p>
         ) : view === QUEUE_VIEW.WAITING ? (
-          <>
-            {emergencies.length > 0 ? (
-              <section className={styles['queue-board__group']}>
-                <h2 className={`${styles['queue-board__group-title']} ${styles['queue-board__group-title--emergency']}`}>
-                  <Icon name="warning" />
-                  {copy.groupEmergency(emergencies.length)}
-                </h2>
-                {renderList(emergencies)}
-              </section>
-            ) : null}
-            {regular.length > 0 ? (
-              <section className={styles['queue-board__group']}>
-                {emergencies.length > 0 ? (
-                  <h2 className={styles['queue-board__group-title']}>{copy.groupWaiting(regular.length)}</h2>
-                ) : null}
-                {renderList(regular)}
-              </section>
-            ) : null}
-          </>
-        ) : view === QUEUE_VIEW.IN_CONSULTATION && snapshot.openFromPreviousDays.length > 0 ? (
-          <>
-            <section className={styles['queue-board__group']}>
-              <h2 className={styles['queue-board__group-title']}>
-                {copy.openFromPreviousDays(snapshot.openFromPreviousDays.length)}
-              </h2>
-              {renderList(snapshot.openFromPreviousDays)}
-            </section>
-            {renderList(snapshot.inConsultation)}
-          </>
+          renderWaiting(false)
+        ) : view === QUEUE_VIEW.IN_CONSULTATION ? (
+          renderInConsultation(false)
         ) : (
           renderList(entries)
         )}
