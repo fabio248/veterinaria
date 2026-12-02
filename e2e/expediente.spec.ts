@@ -110,7 +110,7 @@ test('vet fills a consultation from «Iniciar atención» with the new question 
   await page.getByLabel('Motivo de consulta').fill('Control general')
   await page.getByLabel('A — Diagnóstico').fill('Sano')
   await page.getByLabel('P — Plan').fill('Control en un año')
-  await page.getByLabel('Vacunas aplicadas').fill('Séxtuple, lote 123')
+  await page.getByRole('textbox', { name: 'Vacunas aplicadas' }).fill('Séxtuple, lote 123')
   await page.getByRole('textbox', { name: /^Peso/ }).fill('12,5')
   await tapChip(page, 'radio', 'Rosadas')
   await page.getByLabel(NEW_FIELD).fill('96')

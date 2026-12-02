@@ -37,7 +37,9 @@ test('starts a consultation, opens the expediente and finishes it', async ({ pag
 
   // Attended = the visit's consultation closed. Its draft exists but is blank: refused, listing what's missing.
   await page.getByRole('button', { name: 'Marcar como atendido' }).click()
-  await expect(page.getByRole('alert')).toContainText('Falta: Motivo de consulta, A — Diagnóstico, P — Plan.')
+  await expect(page.getByRole('region', { name: 'Atención de hoy' }).getByRole('alert')).toContainText(
+    'Falta: Motivo de consulta, A — Diagnóstico, P — Plan.',
+  )
 
   await page.getByRole('link', { name: 'Continuar borrador' }).click()
   await expect(page).toHaveURL(/\/consultas\/[^/]+\/editar$/)
