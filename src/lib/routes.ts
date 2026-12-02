@@ -60,6 +60,7 @@ export const API_ROUTES = {
   arrivalSearch: '/api/arrival/search',
   arrivals: '/api/arrivals',
   arrivalsNewPatient: '/api/arrivals/new-patient',
+  arrivalsOwnerLookup: '/api/arrivals/owner-lookup',
   nextFileNumber: '/api/patients/next-file-number',
   fileNumberAvailability: (value: string) =>
     `/api/patients/file-number-availability?value=${encodeURIComponent(value)}`,

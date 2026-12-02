@@ -1,0 +1,46 @@
+@use '../../../../styles/variables' as *;
+
+// A suggestion, not an alert: soft brand callout with primary/secondary text.
+.owner-matches:empty {
+  display: none;
+}
+
+.owner-matches {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.owner-matches__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.owner-matches__item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  color: var(--content-primary);
+  background: var(--surface-brand-subtle);
+  border-radius: $radius;
+}
+
+.owner-matches__line {
+  font-weight: 600;
+}
+
+.owner-matches__meta,
+.owner-matches__hint {
+  margin: 0;
+  font-size: 14px;
+  color: var(--content-secondary);
+}
+
+.owner-matches__use {
+  align-self: flex-start;
+}

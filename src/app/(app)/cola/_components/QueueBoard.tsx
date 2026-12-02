@@ -24,7 +24,7 @@ import { API_ROUTES, ROUTES } from '@/lib/routes'
 import { CLINIC_TIME_ZONE } from '@/lib/time/clinic-date'
 import type { QueueActionResult, QueueEntryView, QueueSnapshot } from '@/modules/queue/schema/queue.schema'
 
-import { EntryDetail, QUEUE_QUERY_KEY } from './EntryDetail'
+import { EntryDetail, type QueueViewer, QUEUE_QUERY_KEY } from './EntryDetail'
 import styles from './queue-board.module.scss'
 import { QueueRow } from './QueueRow'
 import { ALL_VIEWS, allEntries, entriesFor, nextToCall, PRIMARY_VIEWS, SECONDARY_VIEWS } from './queue-views'
@@ -41,7 +41,13 @@ const DAY_LABEL = new Intl.DateTimeFormat('es-SV', {
   timeZone: CLINIC_TIME_ZONE,
 })
 
-export function QueueBoard({ initialSnapshot }: { initialSnapshot: QueueSnapshot }) {
+type QueueBoardProps = {
+  initialSnapshot: QueueSnapshot
+  /** The signed-in user: decides between «Tomar la consulta» and the attending vet's actions. */
+  viewer: QueueViewer
+}
+
+export function QueueBoard({ initialSnapshot, viewer }: QueueBoardProps) {
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const queryClient = useQueryClient()
@@ -408,6 +414,7 @@ export function QueueBoard({ initialSnapshot }: { initialSnapshot: QueueSnapshot
             <EntryDetail
               key={selected.id}
               entry={selected}
+              viewer={viewer}
               {...neighbours(selected)}
               online={online}
               headingId={detailHeadingId}

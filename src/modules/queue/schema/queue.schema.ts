@@ -80,6 +80,8 @@ export type QueueEntryView = {
     canDelete: boolean
   }
   owner: { id: string; displayName: string; phoneMasked: string | null }
+  /** Who is attending it now (IN_CONSULTATION / DONE); null before «Iniciar atención». */
+  attendingBy: { id: string; displayName: string } | null
   /** null when the owner brought it. */
   broughtBy: { id: string; displayName: string } | null
 }

@@ -22,8 +22,15 @@ import styles from './entry-detail.module.scss'
 
 export const QUEUE_QUERY_KEY = ['queue', 'today'] as const
 
+/** The signed-in user, as far as the queue's hand-off rules care. */
+export type QueueViewer = { id: string; canSupervise: boolean }
+
+/** Actions that land on the expediente (their result carries `href`). */
+const OPENS_RECORD: ReadonlySet<QueueAction> = new Set([QUEUE_ACTION.START, QUEUE_ACTION.TAKE_OVER, QUEUE_ACTION.REOPEN])
+
 type EntryDetailProps = {
   entry: QueueEntryView
+  viewer: QueueViewer
   /** Neighbours in the same group (emergency / regular), for Subir / Bajar. */
   previous: QueueEntryView | null
   next: QueueEntryView | null
@@ -54,6 +61,7 @@ type Command =
 
 export function EntryDetail({
   entry,
+  viewer,
   previous,
   next,
   online,
@@ -87,7 +95,7 @@ export function EntryDetail({
         onPatientDeleted({ id: entry.patient.id, name: entry.patient.name })
         return
       }
-      if (cmd.kind === 'action' && cmd.action === QUEUE_ACTION.START && result.href) {
+      if (cmd.kind === 'action' && OPENS_RECORD.has(cmd.action) && result.href) {
         router.push(result.href)
         return
       }
@@ -99,6 +107,8 @@ export function EntryDetail({
   const run = (cmd: Command) => command.mutate(cmd)
   const busy = command.isPending || !online
   const isWaitingList = entry.status === QueueStatus.WAITING || entry.status === QueueStatus.CALLED
+  // Finishing or putting back is for whoever attends it (or a supervisor); anyone else takes it over first.
+  const attendsIt = entry.attendingBy?.id === viewer.id || viewer.canSupervise
   const isStarting = command.isPending && command.variables?.kind === 'action' && command.variables.action === QUEUE_ACTION.START
 
   const actionButton = (action: QueueAction, label: string, variant: 'primary' | 'secondary' | 'ghost' = 'secondary') => (
@@ -162,6 +172,15 @@ export function EntryDetail({
         <div>
           <dd>{copy.registeredAt(formatTime(entry.arrivedAt))}</dd>
         </div>
+        {entry.attendingBy && (entry.status === QueueStatus.IN_CONSULTATION || entry.status === QueueStatus.DONE) ? (
+          <div>
+            <dd>
+              {entry.status === QueueStatus.DONE
+                ? copy.attended(entry.attendingBy.displayName)
+                : copy.attending(entry.attendingBy.displayName)}
+            </dd>
+          </div>
+        ) : null}
         {entry.noShowAuto ? (
           <div>
             <dd>{copy.autoNoShow}</dd>
@@ -271,7 +290,7 @@ export function EntryDetail({
           </>
         ) : null}
 
-        {entry.status === QueueStatus.IN_CONSULTATION ? (
+        {entry.status === QueueStatus.IN_CONSULTATION && attendsIt ? (
           <>
             <Link
               href={ROUTES.patientRecord(entry.patient.id, { visitId: entry.visitId ?? undefined })}
@@ -281,14 +300,35 @@ export function EntryDetail({
             </Link>
             {actionButton(QUEUE_ACTION.FINISH, copy.finish)}
             {actionButton(QUEUE_ACTION.RELEASE, copy.returnToQueue)}
+            {entry.attendingBy?.id !== viewer.id ? actionButton(QUEUE_ACTION.TAKE_OVER, copy.takeOver, 'ghost') : null}
           </>
         ) : null}
+
+        {entry.status === QueueStatus.IN_CONSULTATION && !attendsIt ? (
+          <>
+            {entry.attendingBy ? (
+              <p className={styles['entry-detail__handoff']}>{copy.attendingOther(entry.attendingBy.displayName)}</p>
+            ) : null}
+            {actionButton(QUEUE_ACTION.TAKE_OVER, copy.takeOver, 'primary')}
+            <Link
+              href={ROUTES.patientRecord(entry.patient.id, { visitId: entry.visitId ?? undefined })}
+              className={styles['entry-detail__link']}
+            >
+              {copy.viewRecord}
+            </Link>
+          </>
+        ) : null}
+
+        {entry.status === QueueStatus.DONE ? actionButton(QUEUE_ACTION.REOPEN, copy.reopen) : null}
 
         {entry.status === QueueStatus.NO_SHOW ? actionButton(QUEUE_ACTION.REINSTATE, copy.reinstate, 'primary') : null}
         {entry.status === QueueStatus.CANCELLED ? actionButton(QUEUE_ACTION.RESTORE, copy.restore, 'primary') : null}
 
         {entry.status === QueueStatus.NO_SHOW || entry.status === QueueStatus.DONE ? (
-          <Link href={ROUTES.patientRecord(entry.patient.id)} className={styles['entry-detail__link']}>
+          <Link
+            href={ROUTES.patientRecord(entry.patient.id, { visitId: entry.visitId ?? undefined })}
+            className={styles['entry-detail__link']}
+          >
             {copy.viewRecord}
           </Link>
         ) : null}
