@@ -45,12 +45,20 @@
   border-radius: $radius-pill;
 }
 
+// 2–3 short options never need to scroll, and a scroll container would clip the focus ring.
 .tabs--segmented {
   gap: 0;
+  overflow: visible;
 
   .tabs__item {
     min-height: $touch-target;
     border-radius: 0;
+
+    // Segments overlap by their border, so lift the focused one or its neighbour covers the ring.
+    &:focus-visible {
+      position: relative;
+      z-index: 1;
+    }
 
     @include fine-pointer {
       min-height: $touch-target-fine;
