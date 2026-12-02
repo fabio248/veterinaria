@@ -1,12 +1,14 @@
 "use client";
 
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { BackLink, Button, ButtonLink } from "@/components/ui";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type ReactNode } from "react";
 import { ROUTES } from "@/lib/routes";
 import type { ConsultationActionErrorCode } from "../../actions/action-result";
-import { createConsultationDraftAction } from "../../actions/consultation.actions";
+import type { createConsultationDraftAction } from "../../actions/consultation.actions";
+import { consultationKeys, consultationMutations } from "../../query/consultation.query";
 import { ConsultationForm } from "../consultation-form/ConsultationForm";
 import { useConsultationForm } from "../consultation-form/useConsultationForm";
 import { useUnsavedChangesWarning } from "../consultation-form/useUnsavedChangesWarning";
@@ -79,6 +81,13 @@ export function NewConsultationForm({ patientId, intro }: NewConsultationFormPro
   const form = useConsultationForm({ mode: "create", patientId });
   const [phase, setPhase] = useState<Phase>("idle");
   const inFlight = useRef(false);
+  const queryClient = useQueryClient();
+  const createDraft = useMutation({
+    ...consultationMutations.createDraft(),
+    onSuccess: (result) => {
+      if (result.ok) void queryClient.invalidateQueries({ queryKey: consultationKeys.all });
+    },
+  });
 
   // While a create is pending, leaving would hide whether it happened: warn even with an empty form.
   // In-app links of the whole page (header included) ask with the same question as this screen's links.
@@ -101,7 +110,7 @@ export function NewConsultationForm({ patientId, intro }: NewConsultationFormPro
 
     let result: Awaited<ReturnType<typeof createConsultationDraftAction>>;
     try {
-      result = await createConsultationDraftAction(prepared.input);
+      result = await createDraft.mutateAsync(prepared.input);
     } catch {
       markUncertain(); // no response: the draft may exist
       return;

@@ -85,7 +85,13 @@ const callNext = useMutation({
 })
 ```
 
-A server action that returns `{ ok: false, … }` instead of throwing is unwrapped in `mutationFn`, so the failure reaches `onError` and `mutation.error`.
+A server action is **wrapped**, never passed as `mutationFn` itself: React Query calls `mutationFn(variables, context)`, and a server action would send the context (it holds the QueryClient) to the server as a second argument.
+
+```ts
+mutationFn: (input: unknown) => closeConsultationAction(input) // not: mutationFn: closeConsultationAction
+```
+
+Actions that return `{ ok: false, … }` for domain failures (the consultation actions) keep doing so: the form branches on the result, and only a thrown error (no response) rejects `mutateAsync`.
 
 ## Tests
 
