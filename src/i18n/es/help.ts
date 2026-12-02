@@ -418,7 +418,7 @@ export const helpSections: HelpSection[] = [
         ],
         image: { name: '11-expediente', alt: 'Expediente del paciente con la atención de hoy, el propietario y la última consulta' },
         marks: [
-          '«Ver historial clínico»: desde ahí se crea la consulta.',
+          '«Nueva consulta»: abre el formulario de la consulta clínica. Si ya empezaste una hoy, dice «Continuar borrador».',
           '«Marcar como atendido», cuando termines con el paciente.',
           '«Devolver a la cola», si iniciaste la atención por error.',
         ],
@@ -426,14 +426,15 @@ export const helpSections: HelpSection[] = [
           {
             tone: 'warning',
             title: 'Iniciar la atención no crea la consulta',
-            text: 'La consulta clínica se crea aparte: entra a «Ver historial clínico» y presiona «Nueva consulta».',
+            text: 'La consulta clínica se crea aparte: presiona «Nueva consulta» en la atención de hoy.',
           },
         ],
       },
       {
         title: 'Crea la consulta',
         body: [
-          'El historial lista las consultas del paciente, de la más reciente a la más antigua, y puedes filtrarlas por «Borradores» o «Cerradas». Presiona «Nueva consulta».',
+          'Presiona «Nueva consulta» en el expediente. Si guardaste un borrador hoy, el botón dice «Continuar borrador» y te lleva a ese borrador.',
+          'También puedes crearla desde «Ver historial clínico»: lista las consultas del paciente, de la más reciente a la más antigua, y puedes filtrarlas por «Borradores» o «Cerradas».',
         ],
         image: { name: '12-historial-clinico', alt: 'Historial clínico del paciente con el botón Nueva consulta' },
         marks: ['«Nueva consulta». Quedarás como veterinario responsable y eso no se puede cambiar después.'],
