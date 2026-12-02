@@ -4,11 +4,13 @@ import { Table } from "@/components/ui";
 import { fieldLabel } from "@/lib/audit/labels";
 import type { AuditChanges } from "@/lib/audit/types";
 import type { FieldDefinition } from "@/modules/forms/definition/schema";
+import type { CapturedFields } from "@/modules/forms/service/audit-labels";
 import { formatFieldValue } from "@/modules/forms/definition/values";
 import styles from "./bitacora.module.scss";
 
 /** Labels of configurable fields per form, and form versions by id (dynamic expediente). */
 export type FormLabels = {
+  /** Current labels: only a fallback, for rows whose form version can't be told (see `captured`). */
   fields: Record<FormScope, ReadonlyMap<string, FieldDefinition>>;
   versions: ReadonlyMap<string, { number: number; name: string }>;
 };
@@ -20,26 +22,37 @@ export type ChangesDetailProps = {
   /** The changed record's model, to read configurable fields with the right form. */
   entityType?: string;
   forms?: FormLabels;
+  /** This row's configurable fields as they were when the values were captured. */
+  captured?: CapturedFields;
 };
 
 const FIELD_VALUES = "fieldValues.";
 const SCOPE_BY_ENTITY: Record<string, FormScope> = { Consultation: "CONSULTATION", Patient: "PATIENT" };
 
-function configurableField(field: string, entityType: string | undefined, forms: FormLabels | undefined): FieldDefinition | null | undefined {
+/**
+ * The definition of a configurable field (`fieldValues.<key>`) for one side of
+ * the row: the form version it was captured with (`captured`), or, only when
+ * that version is unknown, the field's current definition. Undefined for other fields.
+ */
+function configurableField(field: string, props: ChangesDetailProps, side: "before" | "after"): FieldDefinition | null | undefined {
   if (!field.startsWith(FIELD_VALUES)) return undefined;
-  const scope = entityType ? SCOPE_BY_ENTITY[entityType] : undefined;
-  return (scope && forms?.fields[scope].get(field.slice(FIELD_VALUES.length))) || null;
+  const key = field.slice(FIELD_VALUES.length);
+  const captured = props.captured?.[side]?.get(key) ?? props.captured?.[side === "before" ? "after" : "before"]?.get(key);
+  if (captured) return captured;
+  // Fallback: version unknown (e.g. a row written before versions were logged): today's label.
+  const scope = props.entityType ? SCOPE_BY_ENTITY[props.entityType] : undefined;
+  return (scope && props.forms?.fields[scope].get(key)) || null;
 }
 
-function label(field: string, entityType: string | undefined, forms: FormLabels | undefined): string {
-  const configurable = configurableField(field, entityType, forms);
+function label(field: string, props: ChangesDetailProps): string {
+  const configurable = configurableField(field, props, "after");
   if (configurable !== undefined) return configurable ? `${configurable.label} (formulario)` : `Campo del formulario «${field.slice(FIELD_VALUES.length)}»`;
   return fieldLabel(field);
 }
 
-function formatValue(field: string, value: unknown, props: ChangesDetailProps): string {
+function formatValue(field: string, value: unknown, props: ChangesDetailProps, side: "before" | "after"): string {
   if (value === null || value === undefined || value === "") return "—";
-  const configurable = configurableField(field, props.entityType, props.forms);
+  const configurable = configurableField(field, props, side);
   if (configurable !== undefined) return formatFieldValue(configurable ?? undefined, value);
   if (field === "roleId" && typeof value === "string") return props.roleNames.get(value) ?? value;
   if (field === "reasons" && Array.isArray(value)) {
@@ -71,12 +84,12 @@ export function ChangesDetail(props: ChangesDetailProps) {
       <tbody>
         {fields.map(([field, { from, to }]) => (
           <tr key={field}>
-            <th scope="row">{label(field, props.entityType, props.forms)}</th>
+            <th scope="row">{label(field, props)}</th>
             <td>
-              <pre>{formatValue(field, from, props)}</pre>
+              <pre>{formatValue(field, from, props, "before")}</pre>
             </td>
             <td>
-              <pre>{formatValue(field, to, props)}</pre>
+              <pre>{formatValue(field, to, props, "after")}</pre>
             </td>
           </tr>
         ))}

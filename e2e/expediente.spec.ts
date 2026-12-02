@@ -152,3 +152,15 @@ test('the motivo change is in the bitácora, before → after', async ({ page })
   await expect(change.getByRole('cell').nth(0)).toHaveText('Consulta')
   await expect(change.getByRole('cell').nth(1)).toHaveText('Consulta, Vacunas')
 })
+
+test('the bitácora reads a renamed question with the label it was answered with', async ({ page }) => {
+  expect(consultationUrl).not.toBe('')
+  const consultationId = consultationUrl.split('/').pop()
+  await page.goto(`/administracion/bitacora?entityId=${consultationId}`)
+  const rows = page.getByRole('row').filter({ hasText: 'Consulta' }).filter({ has: page.getByText(/^Ver cambios/) })
+  await expect(rows.first()).toBeVisible()
+  for (const row of await rows.all()) await row.getByText(/^Ver cambios/).click()
+  // Answered before the rename (test above): the bitácora keeps «NEW_FIELD», never the new label.
+  await expect(page.getByRole('row', { name: new RegExp(`^${NEW_FIELD} \\(formulario\\)`) }).first()).toBeVisible()
+  await expect(page.getByText(RENAMED_FIELD)).toHaveCount(0)
+})

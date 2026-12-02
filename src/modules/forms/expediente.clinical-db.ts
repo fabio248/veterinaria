@@ -42,6 +42,7 @@ const forms = await import("./service/form.service");
 const consultations = await import("@/modules/consultations/service/consultation.service");
 const consultationErrors = await import("@/modules/consultations/errors");
 const profile = await import("@/modules/patients/service/patient-profile.service");
+const auditLabels = await import("./service/audit-labels");
 
 type Router = ReturnType<typeof import("@/test/prisma-test-transaction").createTransactionRouter<typeof prisma>>;
 const router = routing.router as Router;
@@ -310,6 +311,53 @@ describe("«Datos del paciente»", () => {
       await expect(
         profile.updatePatientProfile(reader, { patientId: f.patientId, formVersionId: form.id, fieldValues: {} }),
       ).rejects.toThrow(/Missing permission/);
+    });
+  });
+});
+
+describe("bitácora labels: the form version a value was captured with", () => {
+  async function publishWith(admin: SessionUser, edit: (definition: FormDefinitionV1) => void) {
+    const draft = await forms.startDraft(admin, FormScope.CONSULTATION);
+    const definition: FormDefinitionV1 = structuredClone(draft.definition);
+    edit(definition);
+    const saved = await forms.saveDraft(admin, { versionId: draft.id, expectedVersion: draft.version, definition });
+    return (await forms.publishDraft(admin, { versionId: draft.id, expectedVersion: saved.version })).published;
+  }
+
+  it("a renamed field keeps its old label on rows captured before the rename", async () => {
+    await inRollback(async (tx, f) => {
+      const withPulse = await publishWith(f.admin, (definition) => {
+        definition.sections[0].fields.push({ key: "pulso", type: FIELD_TYPE.NUMBER, label: "Pulso", required: false, unit: "lpm" });
+      });
+      const draft = await consultations.createConsultationDraft(f.vet, { patientId: f.patientId, formVersionId: withPulse.id, fieldValues: { pulso: 80 } });
+      const renamed = await publishWith(f.admin, (definition) => {
+        definition.sections[0].fields.find((field) => field.key === "pulso")!.label = "Pulso femoral";
+      });
+      // Same version (no formVersionId sent): still read with «Pulso».
+      const sameVersion = await consultations.updateConsultationDraft(f.vet, { id: draft.id, expectedVersion: draft.version, fieldValues: { pulso: 90 } });
+      // Moves to the renamed version: old value read with «Pulso», new one with «Pulso femoral».
+      await consultations.updateConsultationDraft(f.vet, { id: draft.id, expectedVersion: sameVersion.version, formVersionId: renamed.id, fieldValues: { pulso: 96 } });
+
+      const rows = await tx.auditLog.findMany({
+        where: { entityType: "Consultation", entityId: draft.id },
+        orderBy: { createdAt: "asc" },
+        select: { id: true, entityType: true, entityId: true, changes: true },
+      });
+      expect(rows).toHaveLength(3);
+      const captured = await auditLabels.loadCapturedFields(rows);
+      const label = (rowId: string, side: "before" | "after") => captured.get(rowId)?.[side]?.get("pulso")?.label;
+      expect(label(rows[0].id, "after")).toBe("Pulso");
+      expect(label(rows[1].id, "before")).toBe("Pulso");
+      expect(label(rows[1].id, "after")).toBe("Pulso");
+      expect(label(rows[2].id, "before")).toBe("Pulso");
+      expect(label(rows[2].id, "after")).toBe("Pulso femoral");
+    });
+  });
+
+  it("ignores rows without configurable fields", async () => {
+    await inRollback(async (_tx, f) => {
+      const captured = await auditLabels.loadCapturedFields([{ id: "x", entityType: "QueueEntry", entityId: f.entryId, changes: { reasons: {} } }]);
+      expect(captured.size).toBe(0);
     });
   });
 });

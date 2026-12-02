@@ -8,6 +8,18 @@
 | `npm run test:clinical-db` | Clinical (`*.clinical-db.ts`) | **legacy**: exactly `127.0.0.1:5433/veterinaria_test` |
 | `npm run test:db:isolated` | Audit log | **isolated**: a disposable PostgreSQL prepared for this run |
 | `npm run test:clinical-db:isolated` | Clinical | **isolated** |
+| `npm run test:e2e` | End to end (`e2e/*.spec.ts`, Playwright) | `DATABASE_URL` from `.env`, with the demo seed |
+
+## End to end (Playwright)
+
+`npm run test:e2e` builds the app and serves the production build on port 3100 (`next build && next start`), so pages don't compile on first visit and timings stay stable. The first run takes a few minutes longer because of the build; rebuild (just rerun) after changing app code.
+
+- **Dev-server mode:** `E2E_DEV=1 npm run test:e2e` uses `next dev` instead: quicker to start while writing a spec, but slower and less stable for a full run.
+- **Database:** the app and the specs use `DATABASE_URL`. Point it at a database used only for e2e, migrated and seeded (`npx prisma migrate deploy && npx prisma db seed`); the specs create patients, visits and form versions in it.
+- **Existing server:** if something already listens on port 3100, Playwright reuses it as is (whatever mode it runs in). Stop it to get a fresh build.
+- **Remote browser:** `PW_TEST_CONNECT_WS_ENDPOINT=ws://…` runs the browsers of a Playwright run-server elsewhere (e.g. Windows, from WSL).
+
+Nothing else depends on the e2e server mode: CI doesn't run Playwright, and Vercel previews only build.
 
 PostgreSQL tests write only inside transactions that are rolled back at the end of each test. Two mechanisms do this:
 

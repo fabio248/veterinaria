@@ -16,6 +16,7 @@ import { AuditSortHeader } from "./AuditSortControls";
 import styles from "./bitacora.module.scss";
 import { ChangesDetail, type FormLabels } from "./ChangesDetail";
 import { getFieldLabelIndex, getFormVersionNames } from "@/modules/forms/service/form.service";
+import { loadCapturedFields } from "@/modules/forms/service/audit-labels";
 
 export const metadata: Metadata = { title: "Bitácora · Veterinaria" };
 
@@ -118,6 +119,8 @@ export default async function AuditLogPage({ searchParams }: PageProps<"/adminis
     fields: fieldIndex,
     versions,
   };
+  // Configurable fields read with the form version their values were captured with.
+  const captured = await loadCapturedFields(page.entries);
   const canManageUsers = can(user, "users:manage");
   const labels = await resolveRecordLabels(page.entries, {
     patients: can(user, "patients:read"),
@@ -175,7 +178,7 @@ export default async function AuditLogPage({ searchParams }: PageProps<"/adminis
                   <td role="cell" data-label="Detalle">
                     <details className={styles.details}>
                       <summary>{changeCount > 0 ? `Ver cambios (${changeCount})` : "Ver detalle"}</summary>
-                      <ChangesDetail changes={entry.changes as AuditChanges} roleNames={roleNames} entityType={entry.entityType} forms={forms} />
+                      <ChangesDetail changes={entry.changes as AuditChanges} roleNames={roleNames} entityType={entry.entityType} forms={forms} captured={captured.get(entry.id)} />
                       {entry.ip && <p className={styles.muted}>IP: {entry.ip}</p>}
                     </details>
                   </td>

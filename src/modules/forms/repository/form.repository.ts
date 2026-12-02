@@ -76,6 +76,15 @@ export const formRepository = {
     });
   },
 
+  /** Every audit row of these records (to replay which form version was in effect, see audit/captured-versions). */
+  auditHistory(entityType: string, entityIds: string[], client: Client = prisma) {
+    if (entityIds.length === 0) return Promise.resolve([]);
+    return client.auditLog.findMany({
+      where: { entityType, entityId: { in: entityIds } },
+      select: { id: true, entityId: true, createdAt: true, changes: true },
+    });
+  },
+
   listVersionNames(client: Client = prisma) {
     return client.formVersion.findMany({ select: { id: true, number: true, form: { select: { name: true } } } });
   },
