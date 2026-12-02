@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
-import type { VisitReason } from "@/generated/prisma/enums";
+import type { DehydrationLevel, MucousMembraneColor, VisitReason } from "@/generated/prisma/enums";
 import type { ConsultationActionResult, ConsultationWriteReceipt } from "../../actions/action-result";
 import type { ConsultationTextField, ConsultationVitalField, PhysicalExamStatus } from "../../constants";
 import type { ConsultationFieldErrors } from "../../errors";
@@ -86,6 +86,14 @@ export function useConsultationForm(options: UseConsultationFormOptions) {
   const setFollowUpDate = useCallback(
     (followUpDate: string) => {
       if (!readOnly) setValues((current) => ({ ...current, followUpDate }));
+    },
+    [readOnly],
+  );
+
+  /** Mucosas / deshidratación: one choice each, null clears it. */
+  const setChoice = useCallback(
+    <K extends "mucousMembranes" | "dehydration">(field: K, value: K extends "mucousMembranes" ? MucousMembraneColor | null : DehydrationLevel | null) => {
+      if (!readOnly) setValues((current) => ({ ...current, [field]: value }));
     },
     [readOnly],
   );
@@ -184,6 +192,7 @@ export function useConsultationForm(options: UseConsultationFormOptions) {
     setVital,
     setReasons,
     setFollowUpDate,
+    setChoice,
     setExamStatus,
     setExamNotes,
     prepare,

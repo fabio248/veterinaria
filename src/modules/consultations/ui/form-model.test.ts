@@ -246,3 +246,13 @@ describe("motivos and follow-up", () => {
     expect(formChanges(values, baseline)).toEqual({ reasons: ["DEWORMING", "VACCINATION"], followUpDate: null });
   });
 });
+
+describe("mucosas and dehydration", () => {
+  it("loads them, and sends a change or a clear (null) only when they differ", () => {
+    const baseline = baselineFromDetail(consultationDetail({ mucousMembranes: "PINK", dehydration: "UNDER_5" }));
+    expect(baseline.values.mucousMembranes).toBe("PINK");
+    expect(formChanges(baseline.values, baseline)).toEqual({});
+    const values = { ...baseline.values, mucousMembranes: "ICTERIC" as const, dehydration: null };
+    expect(formChanges(values, baseline)).toEqual({ mucousMembranes: "ICTERIC", dehydration: null });
+  });
+});

@@ -13,7 +13,7 @@
  * - Shared with the browser if forms reuse it: no Node-only APIs.
  */
 import { z } from "zod";
-import { ConsultationStatus, VisitReason } from "@/generated/prisma/enums";
+import { ConsultationStatus, DehydrationLevel, MucousMembraneColor, VisitReason } from "@/generated/prisma/enums";
 import { closingFieldErrors, type ClosingSnapshot } from "../closing";
 import {
   CONSULTATION_LIMITS,
@@ -248,6 +248,8 @@ const clinicalFieldsShape = {
   heartRateBpm: nullableCount("La frecuencia cardiaca").optional(),
   respiratoryRateRpm: nullableCount("La frecuencia respiratoria").optional(),
   capillaryRefillSec: nullableMeasurement("El tiempo de llenado capilar").optional(),
+  mucousMembranes: z.enum(MucousMembraneColor, { error: "La coloración de mucosas no es válida." }).nullable().optional(),
+  dehydration: z.enum(DehydrationLevel, { error: "El porcentaje de deshidratación no es válido." }).nullable().optional(),
   physicalExam: physicalExamSchema.nullable().optional(),
   extraData: extraDataSchema.nullable().optional(),
   /** Required column: can be changed, never cleared. */

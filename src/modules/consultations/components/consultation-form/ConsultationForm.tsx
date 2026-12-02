@@ -46,7 +46,7 @@ const SECTION_FIELDS: Record<FormSection, readonly string[]> = {
   antiparasitic: ["antiparasitic"],
   soap: SOAP_FIELDS.map((field) => field.key),
   followUp: ["followUpDate"],
-  vitals: CONSULTATION_VITAL_FIELDS,
+  vitals: [...CONSULTATION_VITAL_FIELDS, "mucousMembranes", "dehydration"],
   physicalExam: ["physicalExam"],
 };
 
@@ -65,7 +65,7 @@ function storedData(section: FormSection, baseline: ConsultationFormBaseline): b
     case "followUp":
       return followUpDate !== "";
     case "vitals":
-      return CONSULTATION_VITAL_FIELDS.some((key) => vitals[key] !== "");
+      return CONSULTATION_VITAL_FIELDS.some((key) => vitals[key] !== "") || baseline.values.mucousMembranes !== null || baseline.values.dehydration !== null;
     case "physicalExam":
       return baseline.storedExam !== null;
   }
@@ -138,7 +138,19 @@ export function ConsultationForm({
         );
       case "vitals":
         return (
-          <VitalSignsSection key={section} idPrefix={idPrefix} values={form.values.vitals} errors={form.fieldErrors} onChange={form.setVital} required={required} {...frame(section)} />
+          <VitalSignsSection
+            key={section}
+            idPrefix={idPrefix}
+            values={form.values.vitals}
+            errors={form.fieldErrors}
+            onChange={form.setVital}
+            mucousMembranes={form.values.mucousMembranes}
+            dehydration={form.values.dehydration}
+            onMucousMembranesChange={(value) => form.setChoice("mucousMembranes", value)}
+            onDehydrationChange={(value) => form.setChoice("dehydration", value)}
+            required={required}
+            {...frame(section)}
+          />
         );
       case "physicalExam":
         return (

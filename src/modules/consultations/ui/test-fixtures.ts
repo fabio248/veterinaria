@@ -28,6 +28,8 @@ export function consultationDetail(overrides: Partial<ConsultationDetail> = {}):
     heartRateBpm: 120,
     respiratoryRateRpm: null,
     capillaryRefillSec: null,
+    mucousMembranes: null,
+    dehydration: null,
     clinicalDataVersion: 1,
     physicalExam: null,
     extraData: null,

@@ -248,21 +248,50 @@ await page.getByRole("link", { name: "Ver historial clínico" }).click();
 await page.getByRole("link", { name: "Nueva consulta" }).waitFor();
 await shot(page, "12-historial-clinico", [{ target: page.getByRole("link", { name: "Nueva consulta" }), n: 1 }]);
 await page.getByRole("link", { name: "Nueva consulta" }).click();
+// The motivo chosen on arrival («Consulta») comes pre-filled.
+await page.getByRole("checkbox", { name: "Consulta", exact: true, checked: true }).waitFor();
 await page.getByLabel(/Motivo de consulta/).fill("Vómito desde ayer, no quiere comer");
 await page.getByLabel(/S — Anamnesis/).fill("Comió restos de pollo el domingo. Tres episodios de vómito, sin diarrea.");
 await page.getByLabel(/A — Diagnóstico/).fill("Gastroenteritis aguda (presuntivo)");
 await page.getByLabel(/P — Plan/).fill("Dieta blanda 3 días, antiemético, control en 48 h.");
+const inTwoDays = new Date(Date.now() + 2 * 86_400_000).toLocaleDateString("en-CA", { timeZone: "America/El_Salvador" });
+await page.getByLabel(/Próximo control o próxima dosis/).fill(inTwoDays);
 await page.getByLabel(/^Peso/).fill("12,4");
 await page.getByLabel(/^Temperatura/).fill("38,9");
-await shot(page, "13-consulta-formulario", [
-  { target: page.getByLabel(/Motivo de consulta/), n: 1 },
-  { target: page.getByLabel(/^Peso/), n: 2 },
-]);
-await shot(page, "14-consulta-guardar", [{ target: page.getByRole("button", { name: "Guardar borrador" }), n: 1 }], { fit: false });
+await page.getByText("Rosadas", { exact: true }).click();
+await page.getByText("5 – 6 %", { exact: true }).click();
+await shot(
+  page,
+  "13-consulta-formulario",
+  [
+    { target: page.getByRole("region", { name: "Motivo de la visita" }), n: 1 },
+    { target: page.getByLabel(/Motivo de consulta/), n: 2 },
+    { target: page.getByRole("region", { name: "Signos vitales" }), n: 3 },
+    { target: page.locator("summary", { hasText: "Vacunas aplicadas" }), n: 4 },
+  ],
+  { maxHeight: 2400 },
+);
+await shot(
+  page,
+  "14-consulta-guardar",
+  [
+    { target: page.getByRole("button", { name: "Guardar borrador" }), n: 1 },
+    { target: page.getByRole("button", { name: "Cerrar consulta" }), n: 2 },
+  ],
+  { fit: false },
+);
 await page.getByRole("button", { name: "Guardar borrador" }).click();
 await page.waitForURL(/\/consultas\/[0-9a-f-]{36}$/);
 await page.getByRole("link", { name: "Editar borrador" }).waitFor();
-await shot(page, "15-consulta-borrador", [{ target: page.getByRole("link", { name: "Editar borrador" }), n: 1 }]);
+await shot(
+  page,
+  "15-consulta-borrador",
+  [
+    { target: page.getByRole("link", { name: "Editar borrador" }), n: 1 },
+    { target: page.getByText("Motivo de la visita", { exact: true }).locator(".."), n: 2 },
+  ],
+  { maxHeight: 2400 },
+);
 await page.getByRole("link", { name: "Editar borrador" }).click();
 await page.getByRole("button", { name: "Cerrar consulta" }).waitFor();
 await page.getByRole("button", { name: "Cerrar consulta" }).click();

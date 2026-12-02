@@ -205,7 +205,7 @@ export const helpSections: HelpSection[] = [
         marks: [
           'Quién la trae: el propietario u «Otra persona» (escribes su nombre y teléfono).',
           '«Emergencia»: actívala solo si necesita atención inmediata. Irá al inicio de la cola.',
-          '«Motivo»: puedes marcar varios.',
+          '«Motivo»: puedes marcar varios. La consulta los trae ya marcados y deciden qué se pide para cerrarla.',
           '«Agregar a la cola». La «Nota» de arriba la verá el médico en la cola.',
         ],
         notes: [
@@ -286,6 +286,7 @@ export const helpSections: HelpSection[] = [
         title: 'Hoy',
         body: [
           'Igual que con un paciente existente: quién lo trae, emergencia, motivo y nota. Presiona «Guardar y agregar a la cola» y la app crea el expediente y el turno a la vez.',
+          'El motivo que marques aquí llega ya marcado a la consulta, y de él depende qué campos se piden para cerrarla.',
         ],
         image: { name: '08-nuevo-paciente-hoy', alt: 'Tercer paso del registro: la visita de hoy y el botón Guardar y agregar a la cola' },
         marks: ['«Emergencia», si necesita atención inmediata.', '«Motivo» de la visita.', '«Guardar y agregar a la cola».'],
@@ -405,7 +406,7 @@ export const helpSections: HelpSection[] = [
   {
     id: 'consulta',
     title: 'Expediente y consulta clínica',
-    intro: 'Del expediente al cierre de la consulta: registra el motivo, las notas SOAP, los signos vitales y el examen físico.',
+    intro: 'Del expediente al cierre de la consulta: registra el motivo, las notas SOAP, las vacunas o el antiparasitario aplicados, el próximo control, los signos vitales y el examen físico.',
     audience: 'Personal clínico',
     anyPermission: ['consultations:read'],
     steps: [
@@ -445,12 +446,15 @@ export const helpSections: HelpSection[] = [
           'Arriba están los motivos de la visita, ya marcados con los que se eligieron en la llegada. Puedes cambiarlos: deciden qué secciones se muestran abiertas y qué campos se piden para cerrar.',
           'Con «Vacunas» se piden «Vacunas aplicadas» y el peso; con «Antiparasitario», «Antiparasitario aplicado» y el peso; con «Consulta», «Control», «Cirugía» o «Emergencia», el motivo, el diagnóstico y el plan; con «Prequirúrgica», además, peso, temperatura y frecuencias. Si eliges varios, se piden todos.',
           'Las secciones poco usuales para el motivo aparecen cerradas al final, con «Opcional». Ábrelas si necesitas anotar algo en ellas. Puedes guardar el borrador incompleto y terminarlo después.',
+          'En «Seguimiento» anota la fecha del «Próximo control o próxima dosis», si le diste una al propietario.',
           'En el examen físico ningún sistema viene marcado: elige «Normal», «Anormal» o «No evaluado» solo en los que revisaste. «Anormal» abre un cuadro para los hallazgos.',
         ],
-        image: { name: '13-consulta-formulario', alt: 'Formulario de consulta con el motivo, las notas SOAP, los signos vitales y el examen físico' },
+        image: { name: '13-consulta-formulario', alt: 'Formulario de consulta con los motivos de la visita, las notas SOAP, el seguimiento, los signos vitales y una sección cerrada' },
         marks: [
+          '«Motivo de la visita»: viene con lo que se eligió en la llegada.',
           'Los campos que se piden para cerrar dicen «Obligatorio para cerrar».',
-          '«Signos vitales»: todos opcionales. Acepta coma o punto decimal (38,5 o 38.5).',
+          '«Signos vitales»: acepta coma o punto decimal (38,5 o 38.5). Abajo marcas la «Coloración de mucosas» y el «% de deshidratación»; «Quitar selección» los deja sin registrar.',
+          'Una sección poco usual para el motivo: cerrada, con «Opcional». Tócala para abrirla.',
         ],
         notes: [
           {
@@ -465,8 +469,8 @@ export const helpSections: HelpSection[] = [
           'Presiona «Guardar borrador» al final del formulario. La app confirma con la hora en que se guardó y te lleva al detalle de la consulta.',
           'Si ya terminaste la consulta, no hace falta guardar el borrador primero: presiona «Cerrar consulta» en este mismo formulario (mira el paso «Cierra la consulta»).',
         ],
-        image: { name: '14-consulta-guardar', alt: 'Final del formulario de consulta con el botón Guardar borrador' },
-        marks: ['«Guardar borrador».'],
+        image: { name: '14-consulta-guardar', alt: 'Final del formulario de consulta con los botones Guardar borrador y Cerrar consulta' },
+        marks: ['«Guardar borrador».', '«Cerrar consulta», si ya terminaste.'],
         notes: [
           {
             tone: 'warning',
@@ -479,9 +483,10 @@ export const helpSections: HelpSection[] = [
         title: 'Completa el borrador cuando haga falta',
         body: [
           'Mientras la consulta esté en «Borrador», cualquier persona con permiso puede completarla desde su detalle con «Editar borrador». Guarda con «Guardar cambios».',
+          'El detalle muestra el «Motivo de la visita», los signos vitales con las mucosas y la deshidratación, y, si los anotaste, el bloque «Aplicaciones y seguimiento» con las vacunas, el antiparasitario y el próximo control.',
         ],
-        image: { name: '15-consulta-borrador', alt: 'Detalle de una consulta en borrador con el botón Editar borrador' },
-        marks: ['«Editar borrador» abre de nuevo el formulario.'],
+        image: { name: '15-consulta-borrador', alt: 'Detalle de una consulta en borrador con el motivo de la visita y el botón Editar borrador' },
+        marks: ['«Editar borrador» abre de nuevo el formulario.', '«Motivo de la visita».'],
         notes: [
           {
             tone: 'info',
