@@ -1,12 +1,13 @@
 'use client'
 
-import { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react'
+import { useId, useRef, type ReactNode, type RefObject } from 'react'
 
 import { uiCopy } from '@/i18n/es/ui'
 
 import { cx } from '../cx'
 import { IconButton } from '../IconButton/IconButton'
 import styles from './dialog.module.scss'
+import { useModalDialog } from './useModalDialog'
 
 type DialogProps = {
   open: boolean
@@ -63,18 +64,7 @@ export function Dialog({
   const titleId = useId()
   const descriptionId = useId()
 
-  useEffect(() => {
-    const dialog = ref.current
-    if (!dialog) return
-    if (open && !dialog.open) {
-      dialog.showModal()
-      initialFocusRef?.current?.focus()
-    }
-    if (!open && dialog.open) {
-      dialog.close()
-      returnFocusRef?.current?.focus()
-    }
-  }, [open, initialFocusRef, returnFocusRef])
+  useModalDialog(ref, open, { initialFocusRef, returnFocusRef })
 
   return (
     <dialog

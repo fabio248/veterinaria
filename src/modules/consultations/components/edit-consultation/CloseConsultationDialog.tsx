@@ -1,10 +1,26 @@
 "use client";
 
-import { useEffect, useRef } from "react";
 import { Alert, Button } from "@/components/ui";
 import dialogStyles from "./close-dialog.module.scss";
 
 export type MissingClosingField = { field: string; label: string; message: string };
+
+/**
+ * Ref callback: opens the dialog as a modal when it mounts and closes it when it unmounts
+ * (`open` as a fallback where showModal doesn't exist, e.g. jsdom). Focus goes to the safe choice.
+ */
+function showModalOnMount(dialog: HTMLDialogElement | null) {
+  if (!dialog) return;
+  if (typeof dialog.showModal === "function") {
+    if (!dialog.open) dialog.showModal();
+  } else {
+    dialog.setAttribute("open", "");
+  }
+  dialog.querySelector<HTMLElement>("[data-initial-focus]")?.focus();
+  return () => {
+    if (typeof dialog.close === "function" && dialog.open) dialog.close();
+  };
+}
 
 export type CloseConsultationDialogProps = {
   /** Required fields still blank in the form (from the schema's own closing rule). */
@@ -23,27 +39,11 @@ export type CloseConsultationDialogProps = {
  * what's missing and offers no confirmation (the server validates anyway).
  */
 export function CloseConsultationDialog({ missing, hasPendingChanges, onConfirm, onCancel }: CloseConsultationDialogProps) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const cancelRef = useRef<HTMLButtonElement>(null);
   const canConfirm = missing.length === 0;
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    if (typeof dialog.showModal === "function") {
-      if (!dialog.open) dialog.showModal();
-    } else {
-      dialog.setAttribute("open", "");
-    }
-    cancelRef.current?.focus();
-    return () => {
-      if (typeof dialog.close === "function" && dialog.open) dialog.close();
-    };
-  }, []);
 
   return (
     <dialog
-      ref={dialogRef}
+      ref={showModalOnMount}
       className={dialogStyles.dialog}
       aria-labelledby="cerrar-consulta-titulo"
       aria-describedby="cerrar-consulta-descripcion"
@@ -71,7 +71,7 @@ export function CloseConsultationDialog({ missing, hasPendingChanges, onConfirm,
         )}
       </div>
       <div className={dialogStyles.actions}>
-        <Button ref={cancelRef} variant="ghost" onClick={onCancel}>
+        <Button data-initial-focus variant="ghost" onClick={onCancel}>
           {canConfirm ? "Cancelar" : "Volver al formulario"}
         </Button>
         {canConfirm && (

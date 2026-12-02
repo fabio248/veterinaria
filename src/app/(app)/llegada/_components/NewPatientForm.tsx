@@ -3,7 +3,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useFormik, type FormikErrors } from 'formik'
 import { useRouter } from 'next/navigation'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 
 import {
   Alert,
@@ -22,6 +22,7 @@ import {
 import { PatientSex, PatientSpecies } from '@/generated/prisma/enums'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useElapsedFlag } from '@/hooks/useElapsedFlag'
+import { useFocusRequest } from '@/hooks/useFocusRequest'
 import { useRequestKey } from '@/hooks/useRequestKey'
 import { newPatientCopy as copy } from '@/i18n/es/arrival'
 import { SEX_OPTION_LABEL, SPECIES_LABEL } from '@/i18n/es/enums'
@@ -46,7 +47,6 @@ import { canonicalPhone } from '@/modules/people/phone'
 import type { ArrivalResult } from '@/modules/queue/schema/queue.schema'
 
 import { DUPLICATE_KIND, DuplicatePanel, type DuplicateState } from './DuplicatePanel'
-import { consumeArrivalQuery } from './handoff'
 import styles from './new-patient-form.module.scss'
 import {
   EMPTY_VISIT_FIELDS,
@@ -55,6 +55,7 @@ import {
   validateVisitFields,
   type VisitFieldsValue,
 } from './TodayVisitFields'
+import { useArrivalQueryPrefill } from './useArrivalQueryPrefill'
 
 const AVAILABILITY_DEBOUNCE_MS = 400
 const SLOW_AFTER_MS = 4_000
@@ -172,22 +173,12 @@ export function NewPatientForm({ initialOwner }: { initialOwner: LinkedOwner | n
   const [checkedSteps, setCheckedSteps] = useState<ReadonlySet<number>>(() => new Set())
   const [focusTarget, setFocusTarget] = useState<FocusTarget | null>(null)
 
-  /** The focus target already handled, so a later re-run (errors arriving) doesn't move focus again. */
-  const focusedTarget = useRef<FocusTarget | null>(null)
-  /** Bumped on every step change: «Guardar» arms anew each time step 3 appears. */
-  const [stepVisit, setStepVisit] = useState(0)
-  const [armedVisit, setArmedVisit] = useState(-1)
-
-  const changeStep = (next: number) => {
-    if (next !== step) setStepVisit((visit) => visit + 1)
-    setStep(next)
-  }
   const goToStep = (next: number) => {
-    changeStep(next)
+    setStep(next)
     setFocusTarget({ kind: 'heading', step: next })
   }
   const showField = (field: ErrorField) => {
-    changeStep(stepOf(field))
+    setStep(stepOf(field))
     setFocusTarget({ kind: 'field', field })
   }
 
@@ -195,14 +186,10 @@ export function NewPatientForm({ initialOwner }: { initialOwner: LinkedOwner | n
    * «Siguiente: Hoy» and «Guardar» share a spot, so a double tap on step 2 would save with step
    * 3's defaults (no emergency, no reason) unseen. «Guardar» ignores taps until step 3 has been on
    * screen for SUBMIT_ARM_MS; meanwhile it doesn't take pointer events, so a test runner's
-   * actionability wait (or a deliberate tap a moment later) simply lands once it's armed.
+   * actionability wait (or a deliberate tap a moment later) simply lands once it's armed. It arms
+   * anew each time step 3 appears.
    */
-  useEffect(() => {
-    if (step !== LAST_STEP) return
-    const timer = setTimeout(() => setArmedVisit(stepVisit), SUBMIT_ARM_MS)
-    return () => clearTimeout(timer)
-  }, [step, stepVisit])
-  const submitArmed = step === LAST_STEP && armedVisit === stepVisit
+  const submitArmed = useElapsedFlag(step === LAST_STEP, SUBMIT_ARM_MS)
 
   const suggestion = useQuery({
     queryKey: ['next-file-number'],
@@ -290,12 +277,7 @@ export function NewPatientForm({ initialOwner }: { initialOwner: LinkedOwner | n
 
   // Start from what the user searched for, if it looked like a pet's name (no digits: those are
   // phones or file numbers).
-  useEffect(() => {
-    const query = consumeArrivalQuery()
-    if (query && /\p{Letter}/u.test(query) && !/\d|@/.test(query)) {
-      void setFieldValue('petName', query.trim().replace(/^\p{Letter}/u, (letter) => letter.toUpperCase()), false)
-    }
-  }, [setFieldValue])
+  useArrivalQueryPrefill((petName) => void setFieldValue('petName', petName, false))
 
   const manualNumber = fileNumberEdited ? canonicalFileNumber(values.fileNumber) : ''
   const debouncedNumber = useDebouncedValue(manualNumber, AVAILABILITY_DEBOUNCE_MS)
@@ -381,22 +363,24 @@ export function NewPatientForm({ initialOwner }: { initialOwner: LinkedOwner | n
   // After a step change, focus the step's heading; after an error, the field to fix. A field's
   // error can render after this runs (Formik validates asynchronously), so a target whose control
   // isn't found yet stays pending and is retried when the errors change.
-  useEffect(() => {
-    if (!focusTarget || focusedTarget.current === focusTarget) return
-    if (focusTarget.kind === 'heading') {
-      headingRefs.current[focusTarget.step]?.focus()
-      focusedTarget.current = focusTarget
-      return
-    }
-    const { field } = focusTarget
-    const section = headingRefs.current[stepOf(field)]?.closest('section')
-    const control =
-      formRef.current?.querySelector<HTMLElement>(`[name="${field}"], [data-field="${field}"]`) ??
-      section?.querySelector<HTMLElement>('[aria-invalid="true"]')
-    if (!control) return
-    control.focus()
-    focusedTarget.current = focusTarget
-  }, [focusTarget, formik.errors])
+  useFocusRequest(
+    focusTarget,
+    (target) => {
+      if (target.kind === 'heading') {
+        headingRefs.current[target.step]?.focus()
+        return true
+      }
+      const { field } = target
+      const section = headingRefs.current[stepOf(field)]?.closest('section')
+      const control =
+        formRef.current?.querySelector<HTMLElement>(`[name="${field}"], [data-field="${field}"]`) ??
+        section?.querySelector<HTMLElement>('[aria-invalid="true"]')
+      if (!control) return false
+      control.focus()
+      return true
+    },
+    formik.errors,
+  )
 
   const stepChecked = formik.submitCount > 0 || checkedSteps.has(step)
   const missingCount = stepChecked ? STEP_FIELDS[step].filter((field) => (formik.errors as FieldErrors)[field]).length : 0

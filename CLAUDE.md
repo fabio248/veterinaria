@@ -6,6 +6,12 @@ All UI and styling work must follow `.claude/rules/design-system.md`.
 
 @.claude/rules/design-system.md
 
+## React effects
+
+No `useEffect` in components: derive during render, use event handlers, `key`, ref callbacks, `useSyncExternalStore` or React Query. An effect that syncs with an external system lives in a named hook (`use*.ts`). ESLint enforces it.
+
+@.claude/rules/react-effects.md
+
 ## Auth and permissions
 
 Every page, server action and route handler must follow `docs/auth.md`: check **permissions** (never role names) on the server with `requirePermission` / `requirePagePermission` / `withPermission`, and use `ROUTES` for paths.

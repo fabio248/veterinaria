@@ -29,6 +29,8 @@ test('offers the existing owner when the phone is already registered', async ({ 
   await page.getByRole('button', { name: 'Guardar y agregar a la cola' }).click()
 
   await expect(page.getByRole('heading', { name: '¿Es alguno de estos?' })).toBeVisible()
+  // The panel takes focus when it appears, so the question is read out and isn't missed.
+  await expect(page.getByRole('region', { name: '¿Es alguno de estos?' })).toBeFocused()
   await expect(page.getByText('Este teléfono ya es de María Elena López Hernández.')).toBeVisible()
   await page.getByRole('button', { name: 'Usar a María Elena López Hernández' }).click()
 
