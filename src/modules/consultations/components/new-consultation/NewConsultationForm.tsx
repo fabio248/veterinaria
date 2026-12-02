@@ -1,15 +1,20 @@
 "use client";
 
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { BackLink, Button, ButtonLink } from "@/components/ui";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
+import type { VisitReason } from "@/generated/prisma/enums";
 import { ROUTES } from "@/lib/routes";
 import type { ConsultationActionErrorCode } from "../../actions/action-result";
-import { createConsultationDraftAction } from "../../actions/consultation.actions";
+import type { createConsultationDraftAction } from "../../actions/consultation.actions";
+import { consultationKeys, consultationMutations } from "../../query/consultation.query";
 import { ConsultationForm } from "../consultation-form/ConsultationForm";
 import { useConsultationForm } from "../consultation-form/useConsultationForm";
-import { useUnsavedChangesWarning } from "../consultation-form/useUnsavedChangesWarning";
+import { useUnsavedChangesWarning } from "@/hooks/useUnsavedChangesWarning";
+import { CloseConsultationDialog, missingClosingFields } from "../edit-consultation/CloseConsultationDialog";
 import styles from "./new-consultation.module.scss";
 
 /**
@@ -57,13 +62,21 @@ export const LEAVE_PROMPTS = {
 export type NewConsultationFormProps = {
   /** From the server-side patient header, not from the URL. The action re-validates it. */
   patientId: string;
+  /** The motivos of the attendance in progress, prefilled (editable). */
+  initialReasons?: readonly VisitReason[];
   /** Heading and patient card, rendered by the server between the back link and the form. */
   intro?: ReactNode;
 };
 
+/** What the user asked the one write of this screen to do. */
+type Intent = "draft" | "close";
+
 /**
- * New consultation: the shared form plus "Guardar borrador". Writes only on
- * the button (or Enter), through createConsultationDraftAction, with the
+ * New consultation: the shared form plus "Guardar borrador" and "Cerrar
+ * consulta". Writes only on a button (or Enter, which saves the draft),
+ * through createConsultationDraftAction, or createClosedConsultationAction
+ * after the same irreversible-close confirmation as the edit screen (a visit
+ * finished in one go never has to be saved as a draft first). Both use the
  * tested payload model (no identity, status or server dates). Protects
  * against double submission with a synchronous in-flight guard (state
  * updates are asynchronous, so a fast double click could otherwise slip
@@ -74,11 +87,22 @@ export type NewConsultationFormProps = {
  * reload / close are covered by beforeunload (useUnsavedChangesWarning). The
  * browser's Back button is not intercepted.
  */
-export function NewConsultationForm({ patientId, intro }: NewConsultationFormProps) {
+export function NewConsultationForm({ patientId, initialReasons, intro }: NewConsultationFormProps) {
   const router = useRouter();
-  const form = useConsultationForm({ mode: "create", patientId });
+  const form = useConsultationForm({ mode: "create", patientId, initialReasons });
   const [phase, setPhase] = useState<Phase>("idle");
+  const [intent, setIntent] = useState<Intent>("draft");
+  const [confirmingClose, setConfirmingClose] = useState(false);
   const inFlight = useRef(false);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const queryClient = useQueryClient();
+  const invalidateOnSuccess = {
+    onSuccess: (result: Awaited<ReturnType<typeof createConsultationDraftAction>>) => {
+      if (result.ok) void queryClient.invalidateQueries({ queryKey: consultationKeys.all });
+    },
+  };
+  const createDraft = useMutation({ ...consultationMutations.createDraft(), ...invalidateOnSuccess });
+  const createClosed = useMutation({ ...consultationMutations.createClosed(), ...invalidateOnSuccess });
 
   // While a create is pending, leaving would hide whether it happened: warn even with an empty form.
   // In-app links of the whole page (header included) ask with the same question as this screen's links.
@@ -90,18 +114,37 @@ export function NewConsultationForm({ patientId, intro }: NewConsultationFormPro
     form.showStatus(UNCERTAIN_STATUS);
   }
 
-  async function submit() {
+  function requestClose() {
     if (inFlight.current || phase !== "idle") return;
-    const prepared = form.prepare("create");
+    setConfirmingClose(true);
+  }
+
+  // Cancelling the dialog returns focus to «Cerrar consulta». flushSync unmounts the modal first:
+  // while it is open, the page behind it is inert and can't take focus.
+  function cancelClose() {
+    flushSync(() => setConfirmingClose(false));
+    const trigger = closeButtonRef.current;
+    if (trigger && trigger.isConnected && !trigger.disabled) trigger.focus();
+  }
+
+  function confirmClose() {
+    setConfirmingClose(false);
+    void submit("close");
+  }
+
+  async function submit(nextIntent: Intent = "draft") {
+    if (inFlight.current || phase !== "idle") return;
+    const prepared = form.prepare(nextIntent === "close" ? "createClosed" : "create");
     if (!prepared) return;
 
     inFlight.current = true;
+    setIntent(nextIntent);
     setPhase("submitting");
     form.markSaving();
 
     let result: Awaited<ReturnType<typeof createConsultationDraftAction>>;
     try {
-      result = await createConsultationDraftAction(prepared.input);
+      result = await (nextIntent === "close" ? createClosed : createDraft).mutateAsync(prepared.input);
     } catch {
       markUncertain(); // no response: the draft may exist
       return;
@@ -162,12 +205,21 @@ export function NewConsultationForm({ patientId, intro }: NewConsultationFormPro
         form={form}
         idPrefix="nueva-consulta"
         busy={phase === "submitting" || phase === "created"}
-        onSubmit={submit}
+        onSubmit={() => submit("draft")}
         statusActions={statusActions}
         actions={
           <>
-            <Button type="submit" disabled={phase !== "idle"} aria-busy={phase === "submitting" || undefined}>
-              {phase === "submitting" ? "Guardando…" : phase === "created" ? "Borrador creado" : "Guardar borrador"}
+            <Button type="submit" disabled={phase !== "idle"} aria-busy={(phase === "submitting" && intent === "draft") || undefined}>
+              {phase === "submitting" && intent === "draft" ? "Guardando…" : phase === "created" && intent === "draft" ? "Borrador creado" : "Guardar borrador"}
+            </Button>
+            <Button
+              ref={closeButtonRef}
+              variant="ghost"
+              onClick={requestClose}
+              disabled={phase !== "idle"}
+              aria-busy={(phase === "submitting" && intent === "close") || undefined}
+            >
+              {phase === "submitting" && intent === "close" ? "Cerrando…" : phase === "created" && intent === "close" ? "Consulta cerrada" : "Cerrar consulta"}
             </Button>
             <ButtonLink href={history} variant="ghost">
               {phase === "created" ? "Volver al historial" : "Cancelar"}
@@ -175,6 +227,15 @@ export function NewConsultationForm({ patientId, intro }: NewConsultationFormPro
           </>
         }
       />
+      {confirmingClose && (
+        <CloseConsultationDialog
+          creating
+          missing={missingClosingFields(form.values)}
+          hasPendingChanges={form.dirty}
+          onConfirm={confirmClose}
+          onCancel={cancelClose}
+        />
+      )}
     </>
   );
 }

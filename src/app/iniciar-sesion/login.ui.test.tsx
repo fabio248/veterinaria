@@ -8,6 +8,7 @@ import type { LoginFormState } from './types'
 
 const mocks = vi.hoisted(() => ({
   getCurrentUser: vi.fn(),
+  getLoginPhoto: vi.fn(),
   login: vi.fn<(prev: LoginFormState, formData: FormData) => Promise<LoginFormState>>(),
   redirect: vi.fn((url: string) => {
     throw new Error(`NEXT_REDIRECT ${url}`)
@@ -15,23 +16,30 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('@/lib/auth/session', () => ({ getCurrentUser: mocks.getCurrentUser }))
+// The real one calls the Unsplash API (server-only); null means the bundled photo.
+vi.mock('@/lib/unsplash/login-photo', () => ({ getLoginPhoto: mocks.getLoginPhoto }))
 vi.mock('next/navigation', () => ({ redirect: mocks.redirect }))
 // The real action signs in through Better Auth; the page only needs its result.
 vi.mock('./actions', () => ({ login: mocks.login }))
 // Vite resolves a static image import to a bare URL; Next resolves it to StaticImageData.
-vi.mock('./clinic-photo.webp', () => ({
+vi.mock('@/components/auth/clinic-photo.webp', () => ({
   default: { src: '/clinic-photo.webp', width: 500, height: 888, blurDataURL: 'data:image/webp;base64,AA==' },
 }))
 
 const { default: LoginPage } = await import('./page')
 
-async function renderPage() {
-  return render(await LoginPage())
+function pageProps(searchParams: Record<string, string> = {}) {
+  return { params: Promise.resolve({}), searchParams: Promise.resolve(searchParams) }
+}
+
+async function renderPage(searchParams?: Record<string, string>) {
+  return render(await LoginPage(pageProps(searchParams)))
 }
 
 describe('LoginPage', () => {
   beforeEach(() => {
     mocks.getCurrentUser.mockReset().mockResolvedValue(null)
+    mocks.getLoginPhoto.mockReset().mockResolvedValue(null)
     mocks.login.mockReset()
   })
 
@@ -58,6 +66,25 @@ describe('LoginPage', () => {
     expect(screen.getByText('Llegadas, cola y consultas en un solo lugar.').closest('[data-surface="brand"]')).not.toBeNull()
   })
 
+  it('hotlinks the Unsplash photo and credits its photographer and Unsplash', async () => {
+    mocks.getLoginPhoto.mockResolvedValue({
+      src: 'https://images.unsplash.com/photo-1606214174585-fe31582dc6ee?ixid=abc',
+      photographer: 'Ana Pérez',
+      photographerUrl: 'https://unsplash.com/@ana?utm_source=clinica_ues&utm_medium=referral',
+      unsplashUrl: 'https://unsplash.com/?utm_source=clinica_ues&utm_medium=referral',
+    })
+    const { container } = await renderPage()
+
+    const photo = container.querySelector('img')
+    expect(photo).toHaveAttribute('alt', '')
+    expect(photo?.getAttribute('src')).toMatch(/^https:\/\/images\.unsplash\.com\/photo-1606214174585-fe31582dc6ee\?.*w=\d+/)
+    expect(screen.getByRole('link', { name: 'Ana Pérez' })).toHaveAttribute(
+      'href',
+      'https://unsplash.com/@ana?utm_source=clinica_ues&utm_medium=referral',
+    )
+    expect(screen.getByRole('link', { name: 'Unsplash' }).closest('p')).toHaveTextContent('Foto de Ana Pérez en Unsplash')
+  })
+
   it('announces a failed sign-in and marks both fields invalid', async () => {
     mocks.login.mockResolvedValue({ error: 'Correo o contraseña incorrectos.', email: 'admin@example.com' })
     const user = userEvent.setup()
@@ -79,7 +106,19 @@ describe('LoginPage', () => {
   it('sends a signed-in user home instead of showing the form', async () => {
     mocks.getCurrentUser.mockResolvedValue({ id: 'user-1' })
 
-    await expect(LoginPage()).rejects.toThrow('NEXT_REDIRECT')
+    await expect(LoginPage(pageProps())).rejects.toThrow('NEXT_REDIRECT')
     expect(mocks.redirect).toHaveBeenCalledWith(ROUTES.home)
+  })
+
+  it('confirms a password just created from an emailed link', async () => {
+    await renderPage({ contrasena: 'lista' })
+
+    expect(screen.getByRole('status')).toHaveTextContent('Tu contraseña quedó guardada')
+  })
+
+  it('shows no confirmation on a plain visit', async () => {
+    await renderPage()
+
+    expect(screen.queryByText(/Tu contraseña quedó guardada/)).not.toBeInTheDocument()
   })
 })

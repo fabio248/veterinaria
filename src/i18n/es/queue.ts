@@ -1,4 +1,4 @@
-import { QUEUE_ACTION, type QueueAction } from '@/modules/queue/schema/queue.schema'
+import { QUEUE_ACTION, type QueueAction } from '@/modules/queue/constants'
 
 export const QUEUE_VIEW = {
   WAITING: 'en-espera',
@@ -46,6 +46,8 @@ export const queueCopy = {
   allDone: (done: number) => `No hay pacientes en espera. ${done} atendidos hoy.`,
   groupEmergency: (count: number) => `Emergencias (${count})`,
   groupWaiting: (count: number) => `En espera (${count})`,
+  groupInConsultation: (count: number) => `En atención (${count})`,
+  groupDone: (count: number) => `Atendidos (${count})`,
   openFromPreviousDays: (count: number) => `Atenciones abiertas de días anteriores (${count})`,
   turn: 'Turno',
   turnShort: (turn: number) => `Turno ${turn}`,
@@ -53,6 +55,7 @@ export const queueCopy = {
   badgeCalled: 'Llamado',
   badgeTimesToday: (times: number) => `${times}.ª vez hoy`,
   broughtBy: (name: string) => `trae: ${name}`,
+  attendingBadge: (name: string) => `Atiende: ${name}`,
   wait: (minutes: number) =>
     minutes < 1 ? 'recién' : minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`,
   callNextTitle: 'Llamar siguiente',
@@ -87,6 +90,11 @@ export const entryDetailCopy = {
   unmarkEmergency: 'Quitar emergencia',
   noShow: 'No se presentó',
   finish: 'Marcar como atendido',
+  takeOver: 'Tomar la consulta',
+  reopen: 'Reabrir atención',
+  attending: (name: string) => `Atiende: ${name}`,
+  attended: (name: string) => `Lo atendió: ${name}`,
+  attendingOther: (name: string) => `${name} lleva esta consulta. Tómala para continuarla o cerrarla.`,
   reinstate: 'Reintegrar',
   cancelTurn: 'Cancelar turno',
   restore: 'Restaurar',
@@ -101,6 +109,8 @@ export const entryDetailCopy = {
     [QUEUE_ACTION.FINISH]: (turn: number) => `Turno ${turn} atendido.`,
     [QUEUE_ACTION.RELEASE]: (turn: number) => `Turno ${turn} devuelto a la cola.`,
     [QUEUE_ACTION.START]: (turn: number) => `Turno ${turn} en atención.`,
+    [QUEUE_ACTION.TAKE_OVER]: (turn: number) => `Ahora atiendes el turno ${turn}.`,
+    [QUEUE_ACTION.REOPEN]: (turn: number) => `Turno ${turn} reabierto.`,
   } satisfies Record<QueueAction, (turn: number) => string>,
   moved: (pet: string, position: number) => `${pet} ahora en la posición ${position}.`,
   autoNoShow: 'No se presentó (cierre automático del día)',
@@ -113,9 +123,19 @@ export const recordCopy = {
   firstVisit: 'Primera visita: completa los datos del paciente cuando puedas.',
   paperHistory: (fileNumber: string) => `Primera visita en el sistema. Tiene historia en papel (expediente ${fileNumber}).`,
   preview: 'Vista previa: no has iniciado la atención.',
+  attendedToday: (turn: number, name: string | null) =>
+    name ? `Atendido hoy: turno ${turn}, lo atendió ${name}.` : `Atendido hoy: turno ${turn}.`,
+  attendingOther: (name: string) => `${name} lleva esta consulta. Tómala para continuarla o cerrarla.`,
+  takeOver: 'Tomar la consulta',
+  takingOver: 'Tomando…',
+  reopen: 'Reabrir atención',
+  reopening: 'Reabriendo…',
+  reopenHint: 'Vuelve a «En atención» a tu nombre. Solo el mismo día.',
   owner: 'Propietario',
   finish: 'Marcar como atendido',
   finishing: 'Guardando…',
+  newConsultation: 'Nueva consulta',
+  continueDraft: 'Continuar borrador',
   release: 'Devolver a la cola',
   releasing: 'Devolviendo…',
   backToQueue: 'Volver a la cola',

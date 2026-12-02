@@ -1,10 +1,10 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useRef } from 'react'
 
 import { duplicateCopy as copy } from '@/i18n/es/arrival'
 import { formatList } from '@/i18n/es/format'
+import { focusOnMount } from '@/lib/dom/focus-on-mount'
 import { ROUTES } from '@/lib/routes'
 import type {
   DuplicatePatientCandidate,
@@ -33,16 +33,14 @@ type DuplicatePanelProps = {
   busy: boolean
 }
 
-/** «¿Es alguno de estos?» — shown when the server suspects the owner or pet is already registered. */
+/**
+ * «¿Es alguno de estos?» — shown when the server suspects the owner or pet is already registered.
+ * Takes focus when it appears. The form clears the duplicates before every resubmit, so a second
+ * answer mounts a new panel; if that ever changes, give the panel a `key`.
+ */
 export function DuplicatePanel({ state, onUseOwner, onConfirmNew, busy }: DuplicatePanelProps) {
-  const ref = useRef<HTMLElement>(null)
-
-  useEffect(() => {
-    ref.current?.focus()
-  }, [state])
-
   return (
-    <section ref={ref} tabIndex={-1} aria-labelledby="duplicate-title" className={styles['duplicate-panel']}>
+    <section ref={focusOnMount} tabIndex={-1} aria-labelledby="duplicate-title" className={styles['duplicate-panel']}>
       <h2 id="duplicate-title" className={styles['duplicate-panel__title']}>
         {copy.title}
       </h2>

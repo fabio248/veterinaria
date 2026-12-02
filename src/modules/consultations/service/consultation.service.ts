@@ -1,4 +1,5 @@
 import "server-only";
+import { EMPTY_CLOSING_SNAPSHOT } from "../closing";
 import { Prisma } from "@/generated/prisma/client";
 import { ConsultationStatus } from "@/generated/prisma/enums";
 import { auditedCreate, auditedUpdate, runAudited } from "@/lib/audit/audited";
@@ -241,6 +242,37 @@ export async function createConsultationDraft(actor: SessionUser, input: unknown
       patientId,
       veterinarianId: actor.id,
       status: ConsultationStatus.DRAFT,
+      clinicalDataVersion: CLINICAL_DATA_VERSION,
+    });
+    return consultationRepository.findDetailInTx(tx, created.id);
+  });
+}
+
+/**
+ * New consultation created already CLOSED, for a visit finished in one go
+ * («Cerrar consulta» on the new-consultation screen). Same input as a draft;
+ * the closing rule is checked on exactly what gets written, before anything
+ * is written. One INSERT and one CREATE audit row: never a DRAFT left behind.
+ * closedAt comes from the application server's clock, as in closeConsultation.
+ * Permission: CONSULTATION_PERMISSIONS.write and .read.
+ */
+export async function createClosedConsultation(actor: SessionUser, input: unknown): Promise<ConsultationDetail> {
+  authorizeWrite(actor);
+  const { patientId, ...fields } = parseConsultationInput(createConsultationDraftSchema, input);
+  const changes = pickConsultationChanges(fields);
+  assertClosable(EMPTY_CLOSING_SNAPSHOT, changes);
+
+  return runConsultationWrite(async (tx) => {
+    const patient = await consultationRepository.lockPatientForShare(tx, patientId);
+    if (!patient) throw new ConsultationPatientNotFoundError(patientId);
+    if (patient.deletedAt) throw new ConsultationPatientInactiveError(patientId);
+
+    const created = await auditedCreate(tx, { actor }, "Consultation", {
+      ...toWriteData(changes),
+      patientId,
+      veterinarianId: actor.id,
+      status: ConsultationStatus.CLOSED,
+      closedAt: new Date(),
       clinicalDataVersion: CLINICAL_DATA_VERSION,
     });
     return consultationRepository.findDetailInTx(tx, created.id);

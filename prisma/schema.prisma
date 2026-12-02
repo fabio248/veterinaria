@@ -95,17 +95,18 @@ model User {
   accounts  Account[]
   auditLogs AuditLog[]
 
-  peopleCreated       Person[]     @relation("PersonCreatedBy")
-  peopleUpdated       Person[]     @relation("PersonUpdatedBy")
-  patientsCreated     Patient[]    @relation("PatientCreatedBy")
-  patientsUpdated     Patient[]    @relation("PatientUpdatedBy")
-  patientsDeleted     Patient[]    @relation("PatientDeletedBy")
-  queueEntriesCreated QueueEntry[] @relation("QueueEntryCreatedBy")
-  queueEntriesUpdated QueueEntry[] @relation("QueueEntryUpdatedBy")
-  queueEntriesCalled  QueueEntry[] @relation("QueueEntryCalledBy")
-  queueEntriesStarted QueueEntry[] @relation("QueueEntryStartedBy")
-  visitsCreated       Visit[]      @relation("VisitCreatedBy")
-  visitsUpdated       Visit[]      @relation("VisitUpdatedBy")
+  peopleCreated         Person[]     @relation("PersonCreatedBy")
+  peopleUpdated         Person[]     @relation("PersonUpdatedBy")
+  patientsCreated       Patient[]    @relation("PatientCreatedBy")
+  patientsUpdated       Patient[]    @relation("PatientUpdatedBy")
+  patientsDeleted       Patient[]    @relation("PatientDeletedBy")
+  queueEntriesCreated   QueueEntry[] @relation("QueueEntryCreatedBy")
+  queueEntriesUpdated   QueueEntry[] @relation("QueueEntryUpdatedBy")
+  queueEntriesCalled    QueueEntry[] @relation("QueueEntryCalledBy")
+  queueEntriesStarted   QueueEntry[] @relation("QueueEntryStartedBy")
+  queueEntriesAttending QueueEntry[] @relation("QueueEntryAttendingBy")
+  visitsCreated         Visit[]      @relation("VisitCreatedBy")
+  visitsUpdated         Visit[]      @relation("VisitUpdatedBy")
 
   consultationsAttended Consultation[] @relation("ConsultationVeterinarian")
   consultationsCreated  Consultation[] @relation("ConsultationCreatedBy")
@@ -280,6 +281,25 @@ model ClinicDay {
 }
 
 /// EMERGENCY is set with QueueEntry.isEmergency (the «Emergencia» switch), never as a chip.
+/// Coloración de mucosas (consultation). Labels in src/i18n/es/enums.ts.
+enum MucousMembraneColor {
+  PINK
+  PALE_PINK
+  PALE
+  ICTERIC
+  CYANOTIC
+  CONGESTED
+}
+
+/// % de deshidratación, in the bands the clinic uses: < 5, 5-6, 7-8, 9-11, 12 or more.
+enum DehydrationLevel {
+  UNDER_5
+  FROM_5_TO_6
+  FROM_7_TO_8
+  FROM_9_TO_11
+  FROM_12
+}
+
 enum VisitReason {
   EMERGENCY
   CONSULTATION
@@ -330,6 +350,10 @@ model QueueEntry {
   startedAt       DateTime?          @db.Timestamptz(3)
   startedById     String?
   startedBy       User?              @relation("QueueEntryStartedBy", fields: [startedById], references: [id])
+  /// Who is attending it now: set by «Iniciar atención», moved by «Tomar la consulta» and
+  /// «Reabrir atención». startedById keeps who began it.
+  attendingById   String?
+  attendingBy     User?              @relation("QueueEntryAttendingBy", fields: [attendingById], references: [id])
   /// DONE / NO_SHOW / CANCELLED time.
   closedAt        DateTime?          @db.Timestamptz(3)
   noShowAuto      Boolean            @default(false)
@@ -477,7 +501,22 @@ model Consultation {
   /// P: treatment plan.
   plan           String?
 
+  /// Motivos de la visita (the arrival's chips, prefilled and editable). They decide which fields
+  /// are required to close and which sections the form shows open (REASON_RULES in
+  /// src/modules/consultations/reason-rules.ts). Empty = treated as «Consulta».
+  reasons       VisitReason[] @default([])
+  /// Vacunas aplicadas: name(s) and lote, as written by the vet.
+  vaccines      String?
+  /// Antiparasitario aplicado: product, dose and route, as written by the vet.
+  antiparasitic String?
+  /// Próximo control o próxima dosis (clinic-local date).
+  followUpDate  DateTime?     @db.Date
+
   // Vital signs: all optional, no clinical ranges enforced yet.
+  /// Coloración de mucosas.
+  mucousMembranes    MucousMembraneColor?
+  /// Estimated dehydration, in the clinic's percentage bands.
+  dehydration        DehydrationLevel?
   weightKg           Float?
   temperatureC       Float?
   heartRateBpm       Int?
@@ -525,9 +564,14 @@ enum AuditAction {
   DEACTIVATE
   REACTIVATE
   ROLE_CHANGE
+  /// An admin set a temporary password (before emailed links; kept for old rows).
   PASSWORD_RESET
   LOGIN
   LOGIN_FAILED
+  /// An admin emailed an invite or reset link.
+  PASSWORD_LINK_SENT
+  /// The user set their own password, through an emailed link or from their account.
+  PASSWORD_CHANGE
 }
 
 model AuditLog {

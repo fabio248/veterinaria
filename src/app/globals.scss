@@ -1,5 +1,6 @@
 // Colors, theme switching and the focus ring come from src/styles/tokens.css
 // (design system: .claude/rules/design-system.md). This file is the reset and base type.
+@use '../styles/variables' as *;
 @use '../styles/mixins' as *;
 
 *,
@@ -12,14 +13,24 @@
 
 html {
   height: 100%;
+  // When focus scrolls the page, keep the focused element and its ring clear of the sticky phone
+  // header and the fixed tab bar (from the tablet up, the sidebar replaces both).
+  scroll-padding-block: calc(#{$shell-header-height} + env(safe-area-inset-top) + 16px)
+    calc(#{$shell-tabbar-height} + env(safe-area-inset-bottom) + 16px);
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+
+  @include from($bp-tablet) {
+    scroll-padding-block: 16px;
+  }
 }
 
 html,
 body {
   max-width: 100vw;
-  overflow-x: hidden;
+  // `clip`, not `hidden`: `hidden` on both elements makes <body> a scroll container that never
+  // scrolls, so `position: sticky` (the shell sidebar) sticks to it and scrolls away with the page.
+  overflow-x: clip;
 }
 
 body {

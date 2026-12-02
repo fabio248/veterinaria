@@ -1,6 +1,6 @@
 import { Button, ButtonLink, Card, Field, Input, Select } from "@/components/ui";
 import { entityLabel } from "@/lib/audit/labels";
-import { AUDIT_SORT_PARAMS, auditLogHref, isDefaultAuditSort, type AuditSort } from "@/lib/audit/sort";
+import { AUDIT_SORT_PARAMS, auditLogHref, isDefaultAuditSort, type AuditSort } from "@/lib/audit/sort-url";
 import type { AuditActorOption, AuditLogFilters } from "@/lib/audit/types";
 import { ROUTES } from "@/lib/routes";
 import styles from "./bitacora.module.scss";

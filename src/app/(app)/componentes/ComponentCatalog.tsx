@@ -20,6 +20,7 @@ import {
   ChoiceGroup,
   DescriptionList,
   Dialog,
+  Disclosure,
   EmptyState,
   Field,
   Icon,
@@ -37,7 +38,15 @@ import {
   SearchInput,
   SegmentedControl,
   Select,
+  CardSkeleton,
+  FormSkeleton,
+  ListSkeleton,
+  PageHeaderSkeleton,
   Skeleton,
+  SkeletonRegion,
+  SkeletonText,
+  TableSkeleton,
+  ToolbarSkeleton,
   SortableHeader,
   SortSheet,
   sortRows,
@@ -65,14 +74,14 @@ const SECTIONS = [
   ['choices', 'Choice, ChoiceGroup y Switch'],
   ['feedback', 'Alert, InlineMessage y Toast'],
   ['badges', 'Badge y Avatar'],
-  ['cards', 'Card, DescriptionList y PageSection'],
+  ['cards', 'Card, DescriptionList, PageSection y Disclosure'],
   ['stats', 'StatGroup'],
   ['rows', 'ActionRow y ActionRowList'],
   ['stepper', 'Stepper'],
   ['navigation', 'PageHeader, tabs y Pagination'],
   ['table', 'Table'],
   ['sorting', 'SortableHeader y SortSheet'],
-  ['states', 'EmptyState, LoadingState y Skeleton'],
+  ['states', 'EmptyState, LoadingState y esqueletos'],
   ['dialog', 'Dialog'],
 ] as const
 
@@ -553,6 +562,14 @@ export function ComponentCatalog() {
               />
             </PageSection>
           </Demo>
+          <Demo code='<Disclosure title description meta defaultOpen?>' wide>
+            <Disclosure title="Examen físico por sistemas" description="Poco usual para este motivo" meta="Opcional">
+              <p>Contenido que solo se llena si hace falta.</p>
+            </Disclosure>
+            <Disclosure title="Vacunas aplicadas" meta="Con datos" defaultOpen>
+              <p>Abierto porque ya tiene datos.</p>
+            </Disclosure>
+          </Demo>
         </div>
       </Section>
 
@@ -835,9 +852,46 @@ export function ComponentCatalog() {
           <Demo code='tone="error" appearance="plain"'>
             <EmptyState tone="error" appearance="plain" title="No se pudo cargar" action={<Button variant="secondary">Reintentar</Button>} />
           </Demo>
-          <Demo code="<LoadingState rows> / <Skeleton>">
+          <Demo code="<LoadingState rows>">
             <LoadingState label="Cargando historial…" rows={2} />
-            <Skeleton height={24} width="60%" />
+          </Demo>
+          <Demo code='<Skeleton shape="title|text|circle|pill"> / <SkeletonText>'>
+            <SkeletonRegion label="Cargando ejemplo…">
+              <Skeleton shape="title" />
+              <SkeletonText lines={3} />
+              <span style={{ display: 'flex', gap: 8 }}>
+                <Skeleton shape="circle" />
+                <Skeleton shape="pill" />
+              </span>
+            </SkeletonRegion>
+          </Demo>
+        </div>
+        <p className={styles.section__description}>
+          Pantallas completas (route <code>loading.tsx</code>, primera carga de una consulta): envuelve los esqueletos en{' '}
+          <code>SkeletonRegion</code>, que se anuncia una vez. Cambian de forma entre teléfono y escritorio solo con CSS.
+        </p>
+        <div className={styles.grid}>
+          <Demo code="<PageHeaderSkeleton back actions={1}> + <ToolbarSkeleton>">
+            <SkeletonRegion>
+              <PageHeaderSkeleton back actions={1} />
+              <ToolbarSkeleton filters={3} />
+            </SkeletonRegion>
+          </Demo>
+          <Demo code='<ListSkeleton media="tile" separated>'>
+            <SkeletonRegion>
+              <ListSkeleton rows={3} media="tile" separated />
+            </SkeletonRegion>
+          </Demo>
+          <Demo code="<TableSkeleton> (tarjetas en teléfono)">
+            <SkeletonRegion>
+              <TableSkeleton columns={4} rows={3} />
+            </SkeletonRegion>
+          </Demo>
+          <Demo code='<CardSkeleton layout="tiles"> / <FormSkeleton columns>'>
+            <SkeletonRegion>
+              <CardSkeleton lines={4} layout="tiles" />
+              <FormSkeleton fields={3} columns={3} />
+            </SkeletonRegion>
           </Demo>
         </div>
       </Section>

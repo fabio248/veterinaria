@@ -1,6 +1,6 @@
 'use client'
 
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
@@ -20,8 +20,10 @@ import { api, ApiRequestError } from '@/lib/http/api-client'
 import { keepFocus } from '@/lib/dom/keep-focus'
 import { API_ROUTES, ROUTES } from '@/lib/routes'
 import { clinicToday } from '@/lib/time/clinic-date'
+import { arrivalKeys } from '@/modules/arrival/query/arrival.query'
 import type { EnqueueRequest } from '@/modules/arrival/schema/arrival.schema'
 import { ageInMonths } from '@/modules/patients/age'
+import { queueKeys } from '@/modules/queue/query/queue.query'
 import type { ArrivalResult } from '@/modules/queue/schema/queue.schema'
 
 import styles from './attach-form.module.scss'
@@ -64,10 +66,15 @@ export function AttachForm({ patient, owner, companions, activeEntries }: Attach
   const [errors, setErrors] = useState<VisitFieldsErrors>({})
   const [duplicates, setDuplicates] = useState<ActiveEntry[]>(activeEntries)
 
+  const queryClient = useQueryClient()
   const mutation = useMutation({
     mutationFn: (body: EnqueueRequest) => api.post<ArrivalResult>(API_ROUTES.arrivals, body),
     onSuccess: (result) => {
       requestKey.clear()
+      // A new turn: the queue and searches (which show «en la cola») changed.
+      void queryClient.invalidateQueries({ queryKey: queueKeys.all })
+      void queryClient.invalidateQueries({ queryKey: arrivalKeys.searches() })
+      // Registered: «Siguiente llegada» starts with an empty search.
       clearArrivalSearch()
       router.replace(ROUTES.arrivalTicket(result.entry.id))
     },
@@ -78,8 +85,9 @@ export function AttachForm({ patient, owner, companions, activeEntries }: Attach
     },
   })
   const isSlow = useElapsedFlag(mutation.isPending, SLOW_AFTER_MS)
-  const dirty = JSON.stringify(fields) !== JSON.stringify(EMPTY_VISIT_FIELDS)
-  useUnsavedChangesWarning(dirty && !mutation.isSuccess ? formCopy.leavePrompt : null)
+  // Typed data is lost on leaving: ask first (until the save succeeds and we move to the ticket).
+  const unsaved = JSON.stringify(fields) !== JSON.stringify(EMPTY_VISIT_FIELDS) && !mutation.isSuccess
+  useUnsavedChangesWarning(unsaved, unsaved ? formCopy.leavePrompt : null)
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault()

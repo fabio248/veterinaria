@@ -83,3 +83,27 @@ export const VITAL_SIGN_FIELDS: readonly {
   { key: "respiratoryRateRpm", label: "Fr. R. (frecuencia respiratoria)", unit: "rpm", unitName: "respiraciones por minuto", integer: true },
   { key: "capillaryRefillSec", label: "T.LL.C. (llenado capilar)", unit: "s", unitName: "segundos", integer: false },
 ];
+
+/** Preventive applications: free text, as the vets already write them. */
+export const PREVENTIVE_FIELDS = {
+  vaccines: {
+    title: "Vacunas aplicadas",
+    label: "Vacunas aplicadas",
+    hint: "Nombre de cada vacuna y su lote, por ejemplo: Quíntuple (lote A123), Antirrábica.",
+  },
+  antiparasitic: {
+    title: "Antiparasitario aplicado",
+    label: "Antiparasitario aplicado",
+    hint: "Producto, dosis y vía, por ejemplo: Pirantel 1 tableta vía oral.",
+  },
+} as const;
+
+export const FOLLOW_UP_LABEL = "Próximo control o próxima dosis";
+
+/** Label of every field a closing rule can require, as the form shows it. */
+export const RULE_FIELD_LABELS: Record<string, string> = Object.fromEntries([
+  ...SOAP_FIELDS.map((field) => [field.key, field.label]),
+  ...VITAL_SIGN_FIELDS.map((field) => [field.key, field.label]),
+  ["vaccines", PREVENTIVE_FIELDS.vaccines.label],
+  ["antiparasitic", PREVENTIVE_FIELDS.antiparasitic.label],
+]);

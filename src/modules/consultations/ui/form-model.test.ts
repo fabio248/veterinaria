@@ -48,7 +48,9 @@ describe("baselineFromDetail", () => {
     const { values } = baselineFromDetail(
       consultationDetail({ physicalExam: { ojos: { status: "abnormal", notes: "Secreción" }, oidos: { status: "normal" } } }),
     );
-    expect(values.text).toEqual({ chiefComplaint: "Cojera", subjective: "Desde ayer", objective: "", diagnosis: "", plan: "" });
+    expect(values.text).toEqual({ chiefComplaint: "Cojera", subjective: "Desde ayer", objective: "", diagnosis: "", plan: "", vaccines: "", antiparasitic: "" });
+    expect(values.reasons).toEqual([]);
+    expect(values.followUpDate).toBe("");
     expect(values.vitals).toEqual({ weightKg: "4.2", temperatureC: "38.5", heartRateBpm: "120", respiratoryRateRpm: "", capillaryRefillSec: "" });
     expect(values.exam.ojos).toEqual({ status: "abnormal", notes: "Secreción" });
     expect(values.exam.oidos).toEqual({ status: "normal", notes: "" });
@@ -227,5 +229,30 @@ describe("baselineAfterSave", () => {
       v.text.plan = "Plan B";
     });
     expect(formChanges(later, saved)).toEqual({ plan: "Plan B" });
+  });
+});
+
+describe("motivos and follow-up", () => {
+  it("prefilled motivos are the baseline (nothing pending) but a create sends them", () => {
+    const baseline = emptyBaseline(["VACCINATION"]);
+    expect(formChanges(baseline.values, baseline)).toEqual({});
+    expect(buildCreateInput("p", baseline.values)).toEqual({ patientId: "p", reasons: ["VACCINATION"] });
+  });
+
+  it("sends the motivos and the follow-up date only when they change; an emptied date is null", () => {
+    const baseline = baselineFromDetail(consultationDetail({ reasons: ["DEWORMING"], followUpDate: new Date("2027-01-15T00:00:00.000Z") }));
+    expect(baseline.values.followUpDate).toBe("2027-01-15");
+    const values = { ...baseline.values, reasons: ["DEWORMING", "VACCINATION"] as typeof baseline.values.reasons, followUpDate: "" };
+    expect(formChanges(values, baseline)).toEqual({ reasons: ["DEWORMING", "VACCINATION"], followUpDate: null });
+  });
+});
+
+describe("mucosas and dehydration", () => {
+  it("loads them, and sends a change or a clear (null) only when they differ", () => {
+    const baseline = baselineFromDetail(consultationDetail({ mucousMembranes: "PINK", dehydration: "UNDER_5" }));
+    expect(baseline.values.mucousMembranes).toBe("PINK");
+    expect(formChanges(baseline.values, baseline)).toEqual({});
+    const values = { ...baseline.values, mucousMembranes: "ICTERIC" as const, dehydration: null };
+    expect(formChanges(values, baseline)).toEqual({ mucousMembranes: "ICTERIC", dehydration: null });
   });
 });

@@ -1,9 +1,9 @@
 'use client'
 
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useFormik, type FormikErrors } from 'formik'
 import { useRouter } from 'next/navigation'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 
 import {
   Alert,
@@ -22,6 +22,7 @@ import {
 import { PatientSex, PatientSpecies } from '@/generated/prisma/enums'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useElapsedFlag } from '@/hooks/useElapsedFlag'
+import { useFocusRequest } from '@/hooks/useFocusRequest'
 import { useRequestKey } from '@/hooks/useRequestKey'
 import { useUnsavedChangesWarning } from '@/hooks/useUnsavedChangesWarning'
 import { newPatientCopy as copy } from '@/i18n/es/arrival'
@@ -29,25 +30,28 @@ import { SEX_OPTION_LABEL, SPECIES_LABEL } from '@/i18n/es/enums'
 import { errorMessage } from '@/i18n/es/errors'
 import { formCopy } from '@/i18n/es/form'
 import { ERROR_CODE } from '@/lib/errors'
+import { applyDigitMask } from '@/lib/dom/input-mask'
 import { keepFocus } from '@/lib/dom/keep-focus'
 import { api, ApiRequestError } from '@/lib/http/api-client'
 import { API_ROUTES, ROUTES } from '@/lib/routes'
 import { clinicToday } from '@/lib/time/clinic-date'
-import {
-  BIRTH_KIND,
-  type DuplicatePatientCandidate,
-  type DuplicatePersonCandidate,
-  type RegisterNewRequest,
+import { BIRTH_KIND } from '@/modules/arrival/constants'
+import { arrivalKeys, arrivalQueries } from '@/modules/arrival/query/arrival.query'
+import type {
+  DuplicatePatientCandidate,
+  DuplicatePersonCandidate,
+  RegisterNewRequest,
 } from '@/modules/arrival/schema/arrival.schema'
 import { AGE_LIMITS, AGE_UNIT, type AgeUnit } from '@/modules/patients/age'
 import { canonicalFileNumber, FILE_NUMBER_MAX_LENGTH, isValidFileNumber } from '@/modules/patients/file-number'
-import type { FileNumberAvailability } from '@/modules/patients/service/patient.service'
-import { canonicalDui } from '@/modules/people/dui'
-import { canonicalPhone } from '@/modules/people/phone'
+import { patientKeys, patientQueries } from '@/modules/patients/query/patient.query'
+import { queueKeys } from '@/modules/queue/query/queue.query'
+import { canonicalDui, formatDuiInput } from '@/modules/people/dui'
+import { canonicalPhone, formatPhoneInput } from '@/modules/people/phone'
 import type { ArrivalResult } from '@/modules/queue/schema/queue.schema'
 
 import { DUPLICATE_KIND, DuplicatePanel, type DuplicateState } from './DuplicatePanel'
-import { clearArrivalSearch, consumeArrivalQuery } from './handoff'
+import { OWNER_MATCH_KIND, OwnerMatches } from './OwnerMatches'
 import styles from './new-patient-form.module.scss'
 import {
   EMPTY_VISIT_FIELDS,
@@ -56,6 +60,8 @@ import {
   validateVisitFields,
   type VisitFieldsValue,
 } from './TodayVisitFields'
+import { clearArrivalSearch } from './handoff'
+import { useArrivalQueryPrefill } from './useArrivalQueryPrefill'
 
 const AVAILABILITY_DEBOUNCE_MS = 400
 const SLOW_AFTER_MS = 4_000
@@ -173,22 +179,12 @@ export function NewPatientForm({ initialOwner }: { initialOwner: LinkedOwner | n
   const [checkedSteps, setCheckedSteps] = useState<ReadonlySet<number>>(() => new Set())
   const [focusTarget, setFocusTarget] = useState<FocusTarget | null>(null)
 
-  /** The focus target already handled, so a later re-run (errors arriving) doesn't move focus again. */
-  const focusedTarget = useRef<FocusTarget | null>(null)
-  /** Bumped on every step change: «Guardar» arms anew each time step 3 appears. */
-  const [stepVisit, setStepVisit] = useState(0)
-  const [armedVisit, setArmedVisit] = useState(-1)
-
-  const changeStep = (next: number) => {
-    if (next !== step) setStepVisit((visit) => visit + 1)
-    setStep(next)
-  }
   const goToStep = (next: number) => {
-    changeStep(next)
+    setStep(next)
     setFocusTarget({ kind: 'heading', step: next })
   }
   const showField = (field: ErrorField) => {
-    changeStep(stepOf(field))
+    setStep(stepOf(field))
     setFocusTarget({ kind: 'field', field })
   }
 
@@ -196,25 +192,23 @@ export function NewPatientForm({ initialOwner }: { initialOwner: LinkedOwner | n
    * «Siguiente: Hoy» and «Guardar» share a spot, so a double tap on step 2 would save with step
    * 3's defaults (no emergency, no reason) unseen. «Guardar» ignores taps until step 3 has been on
    * screen for SUBMIT_ARM_MS; meanwhile it doesn't take pointer events, so a test runner's
-   * actionability wait (or a deliberate tap a moment later) simply lands once it's armed.
+   * actionability wait (or a deliberate tap a moment later) simply lands once it's armed. It arms
+   * anew each time step 3 appears.
    */
-  useEffect(() => {
-    if (step !== LAST_STEP) return
-    const timer = setTimeout(() => setArmedVisit(stepVisit), SUBMIT_ARM_MS)
-    return () => clearTimeout(timer)
-  }, [step, stepVisit])
-  const submitArmed = step === LAST_STEP && armedVisit === stepVisit
+  const submitArmed = useElapsedFlag(step === LAST_STEP, SUBMIT_ARM_MS)
 
-  const suggestion = useQuery({
-    queryKey: ['next-file-number'],
-    queryFn: ({ signal }) => api.get<{ suggested: string }>(API_ROUTES.nextFileNumber, { signal }),
-    staleTime: 0,
-  })
+  const queryClient = useQueryClient()
+  const suggestion = useQuery(patientQueries.nextFileNumber())
 
   const mutation = useMutation({
     mutationFn: (body: RegisterNewRequest) => api.post<ArrivalResult>(API_ROUTES.arrivalsNewPatient, body),
     onSuccess: (result) => {
       requestKey.clear()
+      // A new patient, a new owner (maybe) and a new turn: numbers, searches and the queue changed.
+      void queryClient.invalidateQueries({ queryKey: patientKeys.all })
+      void queryClient.invalidateQueries({ queryKey: arrivalKeys.all })
+      void queryClient.invalidateQueries({ queryKey: queueKeys.all })
+      // Registered: «Siguiente llegada» starts with an empty search.
       clearArrivalSearch()
       router.replace(ROUTES.arrivalTicket(result.entry.id))
     },
@@ -290,23 +284,43 @@ export function NewPatientForm({ initialOwner }: { initialOwner: LinkedOwner | n
   })
   const { values, setFieldValue } = formik
   // Typed data is lost on leaving: ask first (until the save succeeds and we move to the ticket).
-  useUnsavedChangesWarning(formik.dirty && !mutation.isSuccess ? formCopy.leavePrompt : null)
+  const unsaved = formik.dirty && !mutation.isSuccess
+  useUnsavedChangesWarning(unsaved, unsaved ? formCopy.leavePrompt : null)
 
   // Start from what the user searched for, if it looked like a pet's name (no digits: those are
   // phones or file numbers).
-  useEffect(() => {
-    const query = consumeArrivalQuery()
-    if (query && /\p{Letter}/u.test(query) && !/\d|@/.test(query)) {
-      void setFieldValue('petName', query.trim().replace(/^\p{Letter}/u, (letter) => letter.toUpperCase()), false)
-    }
-  }, [setFieldValue])
+  useArrivalQueryPrefill((petName) => void setFieldValue('petName', petName, false))
+
+  // «¿Ya está registrado?» while typing the owner: exact phone / DUI, only for complete values.
+  const lookupPhone = useDebouncedValue(linkedOwner ? '' : (canonicalPhone(values.ownerPhone) ?? ''), AVAILABILITY_DEBOUNCE_MS)
+  const lookupDui = useDebouncedValue(linkedOwner ? '' : (canonicalDui(values.ownerDui) ?? ''), AVAILABILITY_DEBOUNCE_MS)
+  const ownerLookup = useQuery({
+    ...arrivalQueries.ownerLookup({ phone: lookupPhone, dui: lookupDui }),
+    enabled: !linkedOwner && Boolean(lookupPhone || lookupDui),
+  })
+  // Only for what is on screen now (the debounce may lag a keystroke behind).
+  const duiMatch =
+    ownerLookup.data?.byDui && lookupDui === (canonicalDui(values.ownerDui) ?? '') ? ownerLookup.data.byDui : null
+  const phoneMatches =
+    ownerLookup.data && lookupPhone === (canonicalPhone(values.ownerPhone) ?? '')
+      ? ownerLookup.data.byPhone.filter((person) => person.id !== duiMatch?.id)
+      : []
+
+  /** Link an existing person as the owner (inline match or the duplicate panel after a save). */
+  const linkExistingOwner = (person: { id: string; displayName: string; phoneMasked: string | null }) => {
+    setLinkedOwner({ id: person.id, displayName: person.displayName, phoneMasked: person.phoneMasked })
+    setServerErrors({})
+    setDuplicates(null)
+    // A rejected save is resolved: drop its error so the banner doesn't linger.
+    mutation.reset()
+    // Show the owner step with the chosen person in place of the typed one.
+    goToStep(1)
+  }
 
   const manualNumber = fileNumberEdited ? canonicalFileNumber(values.fileNumber) : ''
   const debouncedNumber = useDebouncedValue(manualNumber, AVAILABILITY_DEBOUNCE_MS)
   const availability = useQuery({
-    queryKey: ['file-number-availability', debouncedNumber],
-    queryFn: ({ signal }) =>
-      api.get<FileNumberAvailability>(API_ROUTES.fileNumberAvailability(debouncedNumber), { signal }),
+    ...patientQueries.fileNumberAvailability(debouncedNumber),
     enabled: fileNumberEdited && isValidFileNumber(debouncedNumber),
   })
 
@@ -385,22 +399,24 @@ export function NewPatientForm({ initialOwner }: { initialOwner: LinkedOwner | n
   // After a step change, focus the step's heading; after an error, the field to fix. A field's
   // error can render after this runs (Formik validates asynchronously), so a target whose control
   // isn't found yet stays pending and is retried when the errors change.
-  useEffect(() => {
-    if (!focusTarget || focusedTarget.current === focusTarget) return
-    if (focusTarget.kind === 'heading') {
-      headingRefs.current[focusTarget.step]?.focus()
-      focusedTarget.current = focusTarget
-      return
-    }
-    const { field } = focusTarget
-    const section = headingRefs.current[stepOf(field)]?.closest('section')
-    const control =
-      formRef.current?.querySelector<HTMLElement>(`[name="${field}"], [data-field="${field}"]`) ??
-      section?.querySelector<HTMLElement>('[aria-invalid="true"]')
-    if (!control) return
-    control.focus()
-    focusedTarget.current = focusTarget
-  }, [focusTarget, formik.errors])
+  useFocusRequest(
+    focusTarget,
+    (target) => {
+      if (target.kind === 'heading') {
+        headingRefs.current[target.step]?.focus()
+        return true
+      }
+      const { field } = target
+      const section = headingRefs.current[stepOf(field)]?.closest('section')
+      const control =
+        formRef.current?.querySelector<HTMLElement>(`[name="${field}"], [data-field="${field}"]`) ??
+        section?.querySelector<HTMLElement>('[aria-invalid="true"]')
+      if (!control) return false
+      control.focus()
+      return true
+    },
+    formik.errors,
+  )
 
   const stepChecked = formik.submitCount > 0 || checkedSteps.has(step)
   const missingCount = stepChecked ? STEP_FIELDS[step].filter((field) => (formik.errors as FieldErrors)[field]).length : 0
@@ -648,12 +664,17 @@ export function NewPatientForm({ initialOwner }: { initialOwner: LinkedOwner | n
                 type="tel"
                 inputMode="tel"
                 autoComplete="off"
+                placeholder="0000-0000"
                 maxLength={20}
                 value={values.ownerPhone}
-                onChange={formik.handleChange}
+                onChange={(event) => {
+                  applyDigitMask(event.target, formatPhoneInput)
+                  formik.handleChange(event)
+                }}
                 onBlur={formik.handleBlur}
               />
             </Field>
+            <OwnerMatches kind={OWNER_MATCH_KIND.PHONE} people={phoneMatches} onUse={linkExistingOwner} />
             <div className={styles['new-patient-form__pair']}>
               <Field label={copy.ownerFirstNames} required error={errorFor('ownerFirstNames')}>
                 <Input
@@ -687,12 +708,14 @@ export function NewPatientForm({ initialOwner }: { initialOwner: LinkedOwner | n
                 maxLength={12}
                 value={values.ownerDui}
                 onChange={(event) => {
+                  applyDigitMask(event.target, formatDuiInput)
                   setServerErrors(({ ownerDui, ...rest }) => (void ownerDui, rest))
                   formik.handleChange(event)
                 }}
                 onBlur={formik.handleBlur}
               />
             </Field>
+            <OwnerMatches kind={OWNER_MATCH_KIND.DUI} people={duiMatch ? [duiMatch] : []} onUse={linkExistingOwner} />
           </>
         )}
       </section>
@@ -717,13 +740,7 @@ export function NewPatientForm({ initialOwner }: { initialOwner: LinkedOwner | n
         <DuplicatePanel
           state={duplicates}
           busy={mutation.isPending}
-          onUseOwner={(person) => {
-            setLinkedOwner({ id: person.id, displayName: person.displayName, phoneMasked: person.phoneMasked })
-            setServerErrors({})
-            setDuplicates(null)
-            // Show the owner step with the chosen person in place of the typed one.
-            goToStep(1)
-          }}
+          onUseOwner={linkExistingOwner}
           onConfirmNew={() => {
             confirmNotDuplicate.current = true
             void formik.submitForm()

@@ -6,7 +6,16 @@
 export const ROUTES = {
   home: '/',
   login: '/iniciar-sesion',
+  /** Login page after a password was set through an emailed link: shows a confirmation. */
+  loginAfterPasswordSet: '/iniciar-sesion?contrasena=lista',
+  /** Public page an invite or reset email links to (see src/lib/auth/password-links.ts). */
+  setPasswordPage: '/nueva-contrasena',
+  setPassword: (token: string) => `/nueva-contrasena?token=${encodeURIComponent(token)}`,
+  /** The signed-in user's own password. */
+  accountPassword: '/cuenta/contrasena',
   forbidden: '/sin-acceso',
+  /** User guide: the main flows step by step, for any signed-in user. */
+  help: '/ayuda',
   arrival: '/llegada',
   arrivalNewPatient: (options?: { ownerId?: string }) =>
     options?.ownerId ? `/llegada/nuevo?propietario=${encodeURIComponent(options.ownerId)}` : '/llegada/nuevo',
@@ -21,7 +30,8 @@ export const ROUTES = {
   admin: {
     users: '/administracion/usuarios',
     newUser: '/administracion/usuarios/nuevo',
-    user: (id: string) => `/administracion/usuarios/${id}`,
+    user: (id: string, options?: { invite?: 'sent' | 'failed' }) =>
+      `/administracion/usuarios/${id}${options?.invite ? `?invitacion=${options.invite === 'sent' ? 'enviada' : 'fallida'}` : ''}`,
     auditLog: '/administracion/bitacora',
   },
   /**
@@ -43,13 +53,14 @@ export const ROUTES = {
 } as const
 
 /** Paths reachable without a session (prefix match). */
-export const PUBLIC_PATHS: readonly string[] = [ROUTES.login, ROUTES.api.auth]
+export const PUBLIC_PATHS: readonly string[] = [ROUTES.login, ROUTES.setPasswordPage, ROUTES.api.auth]
 
 /** API routes (English: code, never shown to users). */
 export const API_ROUTES = {
   arrivalSearch: '/api/arrival/search',
   arrivals: '/api/arrivals',
   arrivalsNewPatient: '/api/arrivals/new-patient',
+  arrivalsOwnerLookup: '/api/arrivals/owner-lookup',
   nextFileNumber: '/api/patients/next-file-number',
   fileNumberAvailability: (value: string) =>
     `/api/patients/file-number-availability?value=${encodeURIComponent(value)}`,

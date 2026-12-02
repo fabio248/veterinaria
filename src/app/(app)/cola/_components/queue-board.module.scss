@@ -234,12 +234,14 @@
   background: var(--surface-raised);
   border-radius: $radius-lg $radius-lg 0 0;
   box-shadow: var(--shadow-raised);
+  // Swipe-down to close (useSwipeToClose) drags the sheet through --sheet-drag.
+  transform: translateY(var(--sheet-drag, 0));
 
   @include from($bp-tablet) {
     right: 50%;
     left: auto;
     width: min(560px, 100vw - 32px);
-    transform: translateX(50%);
+    transform: translateX(50%) translateY(var(--sheet-drag, 0));
   }
 
   @include from($bp-desktop) {
@@ -256,6 +258,19 @@
     border: 1px solid var(--border-default);
     border-radius: $radius-lg;
     box-shadow: none;
+  }
+}
+
+// Decorative cue that the sheet can be swiped down.
+.queue-board__grabber {
+  width: 36px;
+  height: 4px;
+  margin: -6px auto 10px;
+  background: var(--border-default);
+  border-radius: $radius-pill;
+
+  @include from($bp-desktop) {
+    display: none;
   }
 }
 

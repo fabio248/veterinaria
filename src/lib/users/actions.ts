@@ -1,17 +1,17 @@
 "use server";
 
-import { hashPassword } from "better-auth/crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { auditEvent, auditedCreate, auditedDeactivate, auditedReactivate, auditedUpdate, runAudited } from "@/lib/audit/audited";
 import type { AuditTx } from "@/lib/audit/types";
 import { ForbiddenError, requirePermission } from "@/lib/auth/authorize";
+import { sendPasswordLink } from "@/lib/auth/password-links";
 import type { SessionUser } from "@/lib/auth/types";
 import { prisma } from "@/lib/prisma";
 import { ROUTES } from "@/lib/routes";
-import { createUserSchema, resetPasswordSchema, updateUserSchema } from "./schemas";
-import type { CreateUserFormState, ResetPasswordFormState, UpdateUserFormState, UserFormState } from "./types";
+import { createUserSchema, updateUserSchema } from "./schemas";
+import type { CreateUserFormState, PasswordLinkFormState, UpdateUserFormState, UserFormState } from "./types";
 
 const MESSAGES = {
   forbidden: "No tienes permiso para gestionar usuarios.",
@@ -21,6 +21,11 @@ const MESSAGES = {
   selfRole: "No puedes cambiar tu propio rol.",
   lastManager: "Debe quedar al menos una persona activa que pueda gestionar usuarios.",
   invalid: "Revisa los campos marcados.",
+  linkInactive: "Está desactivado: reactívalo antes de enviarle un enlace.",
+  linkFailed: "No se pudo enviar el correo. Inténtalo de nuevo en unos minutos.",
+  inviteSent: (email: string) => `Invitación enviada a ${email}.`,
+  resetSent: (email: string) =>
+    `Enlace enviado a ${email}. Su contraseña actual sigue funcionando hasta que elija una nueva.`,
 } as const;
 
 /** Business-rule violation shown to the admin as a form error. */
@@ -85,22 +90,38 @@ export async function createUser(_prev: CreateUserFormState, formData: FormData)
   if (!parsed.success) {
     return { error: MESSAGES.invalid, fieldErrors: z.flattenError(parsed.error).fieldErrors, values };
   }
-  const { password, ...data } = parsed.data;
+  const data = parsed.data;
 
   if (await prisma.user.findUnique({ where: { email: data.email }, select: { id: true } })) {
     return { error: MESSAGES.invalid, fieldErrors: { email: [MESSAGES.emailTaken] }, values };
   }
 
-  const passwordHash = await hashPassword(password);
-  await runAudited(async (tx) => {
-    const user = await auditedCreate(tx, { actor }, "User", data);
-    await tx.account.create({
-      data: { userId: user.id, accountId: user.id, providerId: "credential", password: passwordHash },
-    });
-  });
+  // No password: the person creates it from the emailed invite, so the admin never knows it.
+  const user = await runAudited((tx) => auditedCreate(tx, { actor }, "User", data));
+  const sent = await deliverPasswordLink(actor, user);
 
   revalidatePath(ROUTES.admin.users);
-  redirect(ROUTES.admin.users);
+  // The detail page says whether the invite went out and can resend it.
+  redirect(ROUTES.admin.user(user.id, { invite: sent ? "sent" : "failed" }));
+}
+
+/**
+ * Emails the invite or reset link and audits it. Returns the kind of link sent, or null when
+ * the email failed (logged; the caller tells the admin). Sending can't be rolled back, so the
+ * audit row is written once the email is out.
+ */
+async function deliverPasswordLink(actor: SessionUser, user: { id: string; name: string; email: string }) {
+  let kind: Awaited<ReturnType<typeof sendPasswordLink>>;
+  try {
+    kind = await sendPasswordLink(user);
+  } catch (error) {
+    console.error("Failed to send password link", error);
+    return null;
+  }
+  await runAudited((tx) =>
+    auditEvent(tx, { actor }, { action: "PASSWORD_LINK_SENT", entityType: "User", entityId: user.id }),
+  );
+  return kind;
 }
 
 export async function updateUser(
@@ -166,36 +187,18 @@ export async function setUserActive(id: string, active: boolean): Promise<UserFo
   return { success: active ? "Usuario reactivado." : "Usuario desactivado." };
 }
 
-export async function resetUserPassword(
-  id: string,
-  _prev: ResetPasswordFormState,
-  formData: FormData,
-): Promise<ResetPasswordFormState> {
+/** Emails the user a link to create (invite) or reset their password; the admin never sets it. */
+export async function sendUserPasswordLink(id: string): Promise<PasswordLinkFormState> {
   const actor = await authorizeManager();
   if (isFormState(actor)) return actor;
 
-  const parsed = resetPasswordSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { error: MESSAGES.invalid, fieldErrors: z.flattenError(parsed.error).fieldErrors };
-  const passwordHash = await hashPassword(parsed.data.password);
+  const user = await prisma.user.findUnique({ where: { id }, select: { id: true, name: true, email: true, active: true } });
+  if (!user) return { error: MESSAGES.notFound };
+  if (!user.active) return { error: MESSAGES.linkInactive };
 
-  const failure = await runUserChange(async (tx) => {
-    const user = await tx.user.findUnique({ where: { id }, select: { id: true } });
-    if (!user) throw new UserRuleError(MESSAGES.notFound);
+  const kind = await deliverPasswordLink(actor, user);
+  if (!kind) return { error: MESSAGES.linkFailed };
 
-    const credential = await tx.account.findFirst({
-      where: { userId: id, providerId: "credential" },
-      select: { id: true },
-    });
-    if (credential) {
-      await tx.account.update({ where: { id: credential.id }, data: { password: passwordHash } });
-    } else {
-      await tx.account.create({ data: { userId: id, accountId: id, providerId: "credential", password: passwordHash } });
-    }
-    // The old password may be known to someone else: sign them out everywhere.
-    await tx.session.deleteMany({ where: { userId: id } });
-    await auditEvent(tx, { actor }, { action: "PASSWORD_RESET", entityType: "User", entityId: id });
-  });
-  if (failure) return failure;
-
-  return { success: "Contraseña restablecida. Comparte la nueva contraseña temporal con la persona." };
+  revalidatePath(ROUTES.admin.user(id));
+  return { success: kind === "invite" ? MESSAGES.inviteSent(user.email) : MESSAGES.resetSent(user.email) };
 }

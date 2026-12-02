@@ -1,10 +1,11 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { PatientSex, PatientSpecies, QueueStatus, VisitReason } from '@/generated/prisma/enums'
+import { queueKeys } from '@/modules/queue/query/queue.query'
 import type { QueueEntryView, QueueSnapshot } from '@/modules/queue/schema/queue.schema'
+import { createTestQueryClient, renderWithQueryClient } from '@/test/query-client'
 
 import { QueueBoard } from './QueueBoard'
 import { QueueRow } from './QueueRow'
@@ -26,6 +27,7 @@ vi.mock('@/lib/http/api-client', async (importOriginal) => ({
 }))
 
 const NOW = '2026-12-01T16:58:00.000Z'
+const VIEWER = { id: 'u-vet-a', canSupervise: false }
 
 function entry(turnNumber: number, name: string, overrides: Partial<QueueEntryView> = {}): QueueEntryView {
   return {
@@ -54,6 +56,7 @@ function entry(turnNumber: number, name: string, overrides: Partial<QueueEntryVi
     },
     owner: { id: `o${turnNumber}`, displayName: 'Rosa Idalia Alvarado', phoneMasked: null },
     broughtBy: null,
+    attendingBy: null,
     ...overrides,
   }
 }
@@ -77,13 +80,15 @@ function snapshot(overrides: Partial<QueueSnapshot> = {}): QueueSnapshot {
   }
 }
 
-function renderBoard(initial: QueueSnapshot = snapshot()) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(
-    <QueryClientProvider client={client}>
-      <QueueBoard initialSnapshot={initial} />
-    </QueryClientProvider>,
-  )
+/** The board as the page hands it over: the server's snapshot already in the query cache. */
+function seededClient(initial: QueueSnapshot) {
+  const client = createTestQueryClient()
+  client.setQueryData(queueKeys.today(), initial, { updatedAt: Date.parse(initial.serverNow) })
+  return client
+}
+
+function renderBoard(initial: QueueSnapshot = snapshot(), viewer = VIEWER) {
+  return renderWithQueryClient(<QueueBoard viewer={viewer} />, { client: seededClient(initial) })
 }
 
 beforeEach(() => {
@@ -108,11 +113,11 @@ describe('nextToCall', () => {
 })
 
 describe('QueueBoard count tabs', () => {
-  it('shows three tabs with the counts already loaded, the current view pressed', () => {
+  it('shows three tabs with the counts already loaded, none pressed by default', () => {
     renderBoard()
     const tabs = screen.getByRole('group', { name: 'Estado de la cola' })
     expect(within(tabs).getAllByRole('button')).toHaveLength(3)
-    expect(within(tabs).getByRole('button', { name: 'En espera 3' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(tabs).getByRole('button', { name: 'En espera 3' })).toHaveAttribute('aria-pressed', 'false')
     expect(within(tabs).getByRole('button', { name: 'En atención 1' })).toHaveAttribute('aria-pressed', 'false')
     expect(within(tabs).getByRole('button', { name: 'Atendidos 2' })).toHaveAttribute('aria-pressed', 'false')
     // The less frequent views stay reachable, with their counts.
@@ -120,12 +125,40 @@ describe('QueueBoard count tabs', () => {
     expect(screen.getByRole('button', { name: 'Cancelados (1)' })).toHaveAttribute('aria-pressed', 'false')
   })
 
+  it('lists the whole day by default: waiting, then in consultation, then done', () => {
+    renderBoard()
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
+    expect(headings).toEqual(['Emergencias (1)', 'En espera (2)', 'En atención (1)', 'Atendidos (2)'])
+    const rows = screen.getAllByRole('button', { name: /^Turno \d+, / }).map((row) => row.getAttribute('aria-label') ?? row.textContent)
+    expect(rows.map((row) => row?.match(/Turno (\d+)/)?.[1])).toEqual(['9', '7', '11', '8', '6', '5'])
+    // Cancelled and no-show turns stay behind their own links.
+    expect(screen.queryByRole('button', { name: 'Turno 4, Coco' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Llamar siguiente/ })).toBeInTheDocument()
+  })
+
+  it('turns a filter off when its tab is pressed again', async () => {
+    const replaceState = vi.spyOn(window.history, 'replaceState')
+    navigation.search = 'ver=en-atencion'
+    renderBoard()
+    await userEvent.click(screen.getByRole('button', { name: /^En atención/ }))
+    expect(replaceState).toHaveBeenCalledWith(null, '', '/cola')
+    navigation.search = 'ver=cancelados'
+    renderBoard()
+    await userEvent.click(screen.getAllByRole('button', { name: /^Cancelados/ }).at(-1)!)
+    expect(replaceState).toHaveBeenLastCalledWith(null, '', '/cola')
+    replaceState.mockRestore()
+  })
+
   it('switches the view through the URL', async () => {
+    // The History API, not the router: switching tabs must not ask the server for the page again.
+    const replaceState = vi.spyOn(window.history, 'replaceState')
     renderBoard()
     await userEvent.click(screen.getByRole('button', { name: /^Atendidos/ }))
-    expect(navigation.replace).toHaveBeenCalledWith('/cola?ver=atendidos', { scroll: false })
+    expect(replaceState).toHaveBeenCalledWith(null, '', '/cola?ver=atendidos')
     await userEvent.click(screen.getByRole('button', { name: /^Cancelados/ }))
-    expect(navigation.replace).toHaveBeenCalledWith('/cola?ver=cancelados', { scroll: false })
+    expect(replaceState).toHaveBeenCalledWith(null, '', '/cola?ver=cancelados')
+    expect(navigation.replace).not.toHaveBeenCalled()
+    replaceState.mockRestore()
   })
 
   it('presses the tab of the view in the URL and lists only its entries', () => {
@@ -212,5 +245,151 @@ describe('QueueRow', () => {
     expect(button).toHaveAttribute('data-entry-id', 'e11')
     await userEvent.click(button)
     expect(onSelect).toHaveBeenCalledOnce()
+  })
+})
+
+describe('QueueBoard detail focus', () => {
+  it('focuses the patient name when a turn opens, and each time another one opens', async () => {
+    renderBoard()
+    await userEvent.click(screen.getByRole('button', { name: /^Turno 11, Canela/ }))
+    expect(screen.getByRole('heading', { name: 'Canela' })).toHaveFocus()
+    await userEvent.click(screen.getByRole('button', { name: /^Turno 9, Rocky/ }))
+    expect(screen.getByRole('heading', { name: 'Rocky' })).toHaveFocus()
+  })
+
+  it('closes on Escape even with focus on the body, and returns focus to the row', async () => {
+    renderBoard()
+    const row = screen.getByRole('button', { name: /^Turno 11, Canela/ })
+    await userEvent.click(row)
+    act(() => (document.activeElement as HTMLElement).blur())
+    expect(document.body).toHaveFocus()
+
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('heading', { name: 'Canela' })).not.toBeInTheDocument()
+    await vi.waitFor(() => expect(row).toHaveFocus())
+  })
+
+  it('moves focus to the list heading when a refresh removes the open turn', async () => {
+    const { client } = renderBoard()
+    await userEvent.click(screen.getByRole('button', { name: /^Turno 11, Canela/ }))
+    expect(screen.getByRole('heading', { name: 'Canela' })).toHaveFocus()
+
+    // Another phone deleted the patient: the next snapshot no longer has the entry.
+    const current = snapshot()
+    act(() => {
+      client.setQueryData(queueKeys.today(), {
+        ...current,
+        waiting: current.waiting.filter((item) => item.patient.name !== 'Canela'),
+      })
+    })
+
+    // React Query notifies its observers on a later tick.
+    await vi.waitFor(() => expect(screen.queryByRole('heading', { name: 'Canela' })).not.toBeInTheDocument())
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus()
+  })
+
+  it('focuses «Eliminar» when the delete confirmation opens', async () => {
+    // jsdom has no layout, so no scrollIntoView.
+    Element.prototype.scrollIntoView = vi.fn()
+    const deletable = entry(12, 'Luna', { patient: { ...entry(12, 'Luna').patient, canDelete: true } })
+    renderBoard(snapshot({ waiting: [deletable] }))
+    await userEvent.click(screen.getByRole('button', { name: /^Turno 12, Luna/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Eliminar paciente (registro por error)' }))
+
+    const confirmation = screen.getByRole('group', { name: /^¿Eliminar a Luna/ })
+    expect(confirmation.scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' })
+    expect(within(confirmation).getByRole('button', { name: 'Eliminar' })).toHaveFocus()
+  })
+})
+
+describe('QueueBoard consultation hand-off', () => {
+  const attendedBy = (id: string, displayName: string) => ({ attendingBy: { id, displayName } })
+
+  function renderInConsultation(attending: { id: string; displayName: string }, viewer = VIEWER) {
+    navigation.search = 'ver=en-atencion'
+    renderBoard(
+      snapshot({
+        inConsultation: [
+          entry(8, 'Michi', {
+            status: QueueStatus.IN_CONSULTATION,
+            startedAt: '2026-12-01T16:30:00.000Z',
+            visitId: 'v8',
+            attendingBy: attending,
+          }),
+        ],
+      }),
+      viewer,
+    )
+  }
+
+  it('shows who attends in the row', () => {
+    renderInConsultation(attendedBy('u-vet-b', 'Dra. Ana López').attendingBy)
+    expect(screen.getByRole('button', { name: /^Turno 8, Michi/ })).toHaveTextContent('Atiende: Dra. Ana López')
+  })
+
+  it('offers «Tomar la consulta» instead of finishing when another vet attends', async () => {
+    renderInConsultation(attendedBy('u-vet-b', 'Dra. Ana López').attendingBy)
+    await userEvent.click(screen.getByRole('button', { name: /^Turno 8, Michi/ }))
+    expect(screen.getByText(/Dra. Ana López lleva esta consulta/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Tomar la consulta' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Marcar como atendido' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Devolver a la cola' })).not.toBeInTheDocument()
+  })
+
+  it('lets the vet attending it continue, finish or put it back', async () => {
+    renderInConsultation(attendedBy(VIEWER.id, 'Dr. Luis Pérez').attendingBy)
+    await userEvent.click(screen.getByRole('button', { name: /^Turno 8, Michi/ }))
+    expect(screen.getByRole('link', { name: 'Continuar atención' })).toHaveAttribute('href', '/pacientes/p8?visita=v8')
+    expect(screen.getByRole('button', { name: 'Marcar como atendido' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Tomar la consulta' })).not.toBeInTheDocument()
+  })
+
+  it('lets a supervisor act on any consultation and also take it over', async () => {
+    renderInConsultation(attendedBy('u-vet-b', 'Dra. Ana López').attendingBy, { id: 'u-admin', canSupervise: true })
+    await userEvent.click(screen.getByRole('button', { name: /^Turno 8, Michi/ }))
+    expect(screen.getByRole('button', { name: 'Marcar como atendido' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Tomar la consulta' })).toBeInTheDocument()
+  })
+
+  it('offers «Reabrir atención» on a turn attended today', async () => {
+    navigation.search = 'ver=atendidos'
+    renderBoard()
+    await userEvent.click(screen.getByRole('button', { name: /^Turno 6, Toby/ }))
+    expect(screen.getByRole('button', { name: 'Reabrir atención' })).toBeInTheDocument()
+  })
+})
+
+describe('QueueBoard clocks', () => {
+  // The poll never answers in these tests (see the api mock), so the data only gets older.
+  beforeEach(() => {
+    vi.useFakeTimers({ now: new Date(NOW) })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+  const advance = (ms: number) => act(() => vi.advanceTimersByTime(ms))
+
+  it('counts the seconds since the last update, then warns that the list is stale', () => {
+    renderBoard()
+    expect(screen.getByText('Actualizado ahora')).toBeInTheDocument()
+
+    advance(10_000)
+    expect(screen.getByText('Actualizado hace 10 s')).toBeInTheDocument()
+
+    advance(21_000)
+    expect(screen.getByText(/^Sin actualizar desde las /)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Actualizar' })).toBeInTheDocument()
+  })
+
+  it('keeps the wait minutes moving without a poll', () => {
+    renderBoard()
+    const canela = screen.getByRole('button', { name: /^Turno 11, Canela/ })
+    // Arrived 16:40, server clock 16:58.
+    expect(canela).toHaveTextContent('18 min')
+
+    advance(60_000)
+    expect(canela).toHaveTextContent('19 min')
+    advance(60_000)
+    expect(canela).toHaveTextContent('20 min')
   })
 })

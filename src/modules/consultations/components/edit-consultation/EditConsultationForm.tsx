@@ -1,22 +1,23 @@
 "use client";
 
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { BackLink, Button, ButtonLink } from "@/components/ui";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { ROUTES } from "@/lib/routes";
 import type { ConsultationActionErrorCode } from "../../actions/action-result";
-import { closeConsultationAction, getConsultationForEditAction, updateConsultationDraftAction } from "../../actions/consultation.actions";
-import { CLOSING_REQUIRED_FIELDS } from "../../constants";
-import { CONSULTATION_ERROR_MESSAGES } from "../../errors";
-import { closingFieldErrors } from "../../schema/consultation.schema";
+import type { closeConsultationAction, getConsultationForEditAction, updateConsultationDraftAction } from "../../actions/consultation.actions";
+import { queueKeys } from "@/modules/queue/query/queue.query";
+import { consultationKeys, consultationMutations, consultationQueries } from "../../query/consultation.query";
+import { CONSULTATION_ERROR_MESSAGES } from "../../error-codes";
 import type { ConsultationDetail } from "../../types";
-import { SOAP_FIELDS } from "../../ui/clinical-catalog";
 import { ConsultationForm } from "../consultation-form/ConsultationForm";
 import { useConsultationForm, type PreparedSave } from "../consultation-form/useConsultationForm";
-import { useUnsavedChangesWarning } from "../consultation-form/useUnsavedChangesWarning";
+import { useUnsavedChangesWarning } from "@/hooks/useUnsavedChangesWarning";
 import styles from "../new-consultation/new-consultation.module.scss";
-import { CloseConsultationDialog, type MissingClosingField } from "./CloseConsultationDialog";
+import { CloseConsultationDialog, missingClosingFields } from "./CloseConsultationDialog";
 
 /**
  * idle            -> can save / close
@@ -118,8 +119,6 @@ export const EDIT_LEAVE_PROMPTS = {
     "Esta consulta ya no se puede modificar desde aquí. Si sales, se perderán los datos de este formulario que no se guardaron; cópialos si los necesitas. ¿Salir de todos modos?",
 } as const;
 
-const FIELD_LABELS: ReadonlyMap<string, string> = new Map(SOAP_FIELDS.map((field) => [field.key, field.label]));
-
 export type EditConsultationFormProps = {
   detail: ConsultationDetail;
   /** Heading, patient card and consultation facts, rendered by the server between the back link and the form. */
@@ -148,24 +147,37 @@ export function EditConsultationForm({ detail, intro }: EditConsultationFormProp
   const [phase, setPhase] = useState<Phase>("idle");
   const [confirmingClose, setConfirmingClose] = useState(false);
   const inFlight = useRef(false);
+  const queryClient = useQueryClient();
+  const invalidateConsultations = () => queryClient.invalidateQueries({ queryKey: consultationKeys.all });
+  const updateDraft = useMutation({
+    ...consultationMutations.updateDraft(),
+    onSuccess: (result) => {
+      if (result.ok) void invalidateConsultations();
+    },
+  });
+  const closeDraft = useMutation({
+    ...consultationMutations.close(),
+    onSuccess: (result) => {
+      if (!result.ok) return;
+      void invalidateConsultations();
+      // Closing finishes the visit's consultation: the queue's «En atención» list changes.
+      void queryClient.invalidateQueries({ queryKey: queueKeys.all });
+    },
+  });
+  /** The stored draft, read now (never from cache): for the state check and the explicit reload. */
+  const fetchStored = (id: string) => queryClient.fetchQuery(consultationQueries.forEdit(id));
   const lastClose = useRef<PreparedSave | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
-  const restoreFocusAfterCancel = useRef(false);
   /** A save's result was uncertain and no later save, close or reload settled it: conflicts stay neutral. */
   const saveUncertain = useRef(false);
 
-  // After the dialog is cancelled (Cancelar or Escape) and unmounted, return focus to «Cerrar consulta»
-  // if it still exists and is enabled. Not after confirming.
-  useEffect(() => {
-    if (confirmingClose || !restoreFocusAfterCancel.current) return;
-    restoreFocusAfterCancel.current = false;
+  // Cancelling the dialog (Cancelar or Escape) returns focus to «Cerrar consulta», if it still exists
+  // and is enabled. Not after confirming. flushSync unmounts the dialog first: while it is open as a
+  // modal, the page behind it is inert and can't take focus.
+  function cancelClose() {
+    flushSync(() => setConfirmingClose(false));
     const trigger = closeButtonRef.current;
     if (trigger && trigger.isConnected && !trigger.disabled) trigger.focus();
-  }, [confirmingClose]);
-
-  function cancelClose() {
-    restoreFocusAfterCancel.current = true;
-    setConfirmingClose(false);
   }
   const conflict = form.conflictVersion !== null;
 
@@ -197,7 +209,7 @@ export function EditConsultationForm({ detail, intro }: EditConsultationFormProp
 
     let result: Awaited<ReturnType<typeof updateConsultationDraftAction>>;
     try {
-      result = await updateConsultationDraftAction(prepared.input);
+      result = await updateDraft.mutateAsync(prepared.input);
     } catch {
       markSaveUncertain(); // no response: the save may have applied
       return;
@@ -220,20 +232,6 @@ export function EditConsultationForm({ detail, intro }: EditConsultationFormProp
     setPhase("idle"); // success (also viewRefreshed: false), validation or conflict
   }
 
-  /** Required fields still blank, checked with the schema's own closing rule (the server re-checks). */
-  function missingClosingFields(): MissingClosingField[] {
-    const current = Object.fromEntries(CLOSING_REQUIRED_FIELDS.map((field) => [field, form.values.text[field]])) as Record<
-      (typeof CLOSING_REQUIRED_FIELDS)[number],
-      string
-    >;
-    const errors = closingFieldErrors(current, {}) ?? {};
-    return Object.entries(errors).map(([field, messages]) => ({
-      field,
-      label: FIELD_LABELS.get(field) ?? field,
-      message: messages?.join(" ") ?? "",
-    }));
-  }
-
   function requestClose() {
     if (inFlight.current || !WRITABLE_PHASES.has(phase) || conflict || form.readOnly) return;
     setConfirmingClose(true);
@@ -252,7 +250,7 @@ export function EditConsultationForm({ detail, intro }: EditConsultationFormProp
 
     let result: Awaited<ReturnType<typeof closeConsultationAction>>;
     try {
-      result = await closeConsultationAction(prepared.input);
+      result = await closeDraft.mutateAsync(prepared.input);
     } catch {
       setPhase("close-uncertain"); // the guard stays closed until the state is checked
       form.showStatus(CLOSE_UNCERTAIN_STATUS);
@@ -300,7 +298,7 @@ export function EditConsultationForm({ detail, intro }: EditConsultationFormProp
     setPhase("checking");
     let result: Awaited<ReturnType<typeof getConsultationForEditAction>>;
     try {
-      result = await getConsultationForEditAction(form.consultationId);
+      result = await fetchStored(form.consultationId);
     } catch {
       setPhase(previous);
       form.showStatus({ ...CLOSE_UNCERTAIN_STATUS, message: "Tampoco se pudo comprobar el estado actual. Tus datos siguen en el formulario; intenta de nuevo." });
@@ -350,7 +348,7 @@ export function EditConsultationForm({ detail, intro }: EditConsultationFormProp
     setPhase("reloading");
     let result: Awaited<ReturnType<typeof getConsultationForEditAction>>;
     try {
-      result = await getConsultationForEditAction(form.consultationId);
+      result = await fetchStored(form.consultationId);
     } catch {
       setPhase(previous);
       form.showStatus({ tone: "error", message: "No se pudo cargar la versión actual. Tus cambios siguen en el formulario; intenta de nuevo." });
@@ -440,7 +438,7 @@ export function EditConsultationForm({ detail, intro }: EditConsultationFormProp
       />
       {confirmingClose && (
         <CloseConsultationDialog
-          missing={missingClosingFields()}
+          missing={missingClosingFields(form.values)}
           hasPendingChanges={form.dirty}
           onConfirm={confirmClose}
           onCancel={cancelClose}

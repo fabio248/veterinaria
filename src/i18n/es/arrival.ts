@@ -184,6 +184,10 @@ export const ticketCopy = {
   announce: (pet: string, turn: number) => `${pet} en la cola. Turno ${turn}.`,
 } as const
 
+export const ownerMatchCopy = {
+  otherPerson: 'Si es otra persona con el mismo número, sigue llenando sus datos.',
+} as const
+
 export const duplicateCopy = {
   title: '¿Es alguno de estos?',
   phoneTaken: (name: string) => `Este teléfono ya es de ${name}.`,

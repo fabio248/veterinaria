@@ -2,30 +2,30 @@
 
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useId, useRef, useState, type ReactNode } from 'react'
 
-import { Alert, Button, ButtonLink, Icon } from '@/components/ui'
+import { Alert, Button, ButtonLink, Icon, ListSkeleton } from '@/components/ui'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useElapsedFlag } from '@/hooks/useElapsedFlag'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 import { arrivalSearchCopy as copy } from '@/i18n/es/arrival'
 import { keepFocus } from '@/lib/dom/keep-focus'
-import { api } from '@/lib/http/api-client'
-import { API_ROUTES, ROUTES } from '@/lib/routes'
+import { ROUTES } from '@/lib/routes'
 import { normalizeText } from '@/lib/text/normalize'
 import { clinicToday } from '@/lib/time/clinic-date'
 import { isSearchable } from '@/modules/arrival/classify-query'
+import { arrivalQueries } from '@/modules/arrival/query/arrival.query'
 import type { SearchResult } from '@/modules/arrival/schema/search.schema'
 
 import styles from './arrival-search.module.scss'
-import { readArrivalSearch, rememberArrivalQuery, saveArrivalSearch } from './handoff'
+import { rememberArrivalQuery, saveArrivalSearch } from './handoff'
 import { SearchResultRow } from './SearchResultRow'
 import { RegisterNewPatientLink } from './RegisterNewPatientLink'
+import { useArrivalSearchRestore } from './useArrivalSearchRestore'
 
 const DEBOUNCE_MS = 250
 const SKELETON_AFTER_MS = 300
 const SLOW_AFTER_MS = 4_000
-const SEARCH_STALE_MS = 30_000
 /** Same-name hint threshold: «Hay 5 “Canela”…». */
 const SAME_NAME_HINT_MIN = 3
 
@@ -60,14 +60,8 @@ export function ArrivalSearch({ subtitle, dashboard }: ArrivalSearchProps = {}) 
   const resultsId = useId()
   const online = useOnlineStatus()
 
-  // Back from a result («Volver», «Cancelar», browser Back): restore the search. On desktop the
-  // box is focused on load, ready to type (on phones the tap focuses it, to keep the keyboard).
-  useEffect(() => {
-    const saved = readArrivalSearch()
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage is client-only: reading it during render would mismatch the server HTML.
-    if (saved) setQuery(saved)
-    if (window.matchMedia?.('(hover: hover) and (pointer: fine)').matches) inputRef.current?.focus()
-  }, [])
+  // Kept for the tab: back from a result, the same search is still there (and focused on desktop).
+  useArrivalSearchRestore(inputRef, setQuery)
   const updateQuery = (next: string) => {
     setQuery(next)
     saveArrivalSearch(next.trim() ? next : '')
@@ -77,11 +71,10 @@ export function ArrivalSearch({ subtitle, dashboard }: ArrivalSearchProps = {}) 
   const searchable = isSearchable(debounced)
 
   const search = useQuery({
-    queryKey: ['arrival-search', debounced],
-    queryFn: ({ signal }) => api.post<SearchResult>(API_ROUTES.arrivalSearch, { q: debounced }, { signal }),
+    ...arrivalQueries.search(debounced),
     enabled: searchable && online,
+    // While a refined search loads, keep the previous results on screen (dimmed), not a blank list.
     placeholderData: keepPreviousData,
-    staleTime: SEARCH_STALE_MS,
   })
 
   const typing = query.trim() !== debounced
@@ -214,11 +207,7 @@ export function ArrivalSearch({ subtitle, dashboard }: ArrivalSearchProps = {}) 
         aria-busy={fetching}
       >
         {showSkeleton && !idle ? (
-          <ul className={styles['arrival-search__list']} aria-hidden="true">
-            {[0, 1, 2].map((index) => (
-              <li key={index} className={styles['arrival-search__skeleton']} />
-            ))}
-          </ul>
+          <ListSkeleton rows={3} lines={3} media="tile" trailing={false} separated />
         ) : null}
 
         {search.isError && !idle && !result ? (

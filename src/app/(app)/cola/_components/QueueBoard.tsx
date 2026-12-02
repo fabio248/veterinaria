@@ -1,32 +1,40 @@
 'use client'
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
+import { usePathname, useSearchParams } from 'next/navigation'
+import { useCallback, useId, useRef, useState } from 'react'
 
 import { Button, ButtonLink, Icon, SegmentedControl } from '@/components/ui'
 import { QueueStatus } from '@/generated/prisma/enums'
+import { useEscapeKey } from '@/hooks/useEscapeKey'
+import { useFocusRequest } from '@/hooks/useFocusRequest'
+import { useFocusTrap } from '@/hooks/useFocusTrap'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useNow } from '@/hooks/useNow'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
+import { useShellChromeInert } from '@/hooks/useShellChromeInert'
+import { useSwipeToClose } from '@/hooks/useSwipeToClose'
 import { deleteCopy } from '@/i18n/es/arrival'
 import { errorMessage } from '@/i18n/es/errors'
 import { formatTime } from '@/i18n/es/format'
 import { QUEUE_VIEW, QUEUE_VIEW_EMPTY, QUEUE_VIEW_LABEL, queueCopy as copy, type QueueView } from '@/i18n/es/queue'
 import { ERROR_CODE } from '@/lib/errors'
-import { makeShellChromeInert } from '@/lib/dom/shell-chrome'
 import { api, ApiRequestError } from '@/lib/http/api-client'
-import { rememberedQueueSearch, rememberQueueScroll, rememberQueueSearch, savedQueueScroll } from '@/lib/navigation/queue-return'
 import { API_ROUTES, ROUTES } from '@/lib/routes'
 import { CLINIC_TIME_ZONE } from '@/lib/time/clinic-date'
-import type { QueueActionResult, QueueEntryView, QueueSnapshot } from '@/modules/queue/schema/queue.schema'
+import { arrivalKeys } from '@/modules/arrival/query/arrival.query'
+import { patientKeys } from '@/modules/patients/query/patient.query'
+import { queueKeys, queueQueries } from '@/modules/queue/query/queue.query'
+import type { QueueActionResult, QueueEntryView } from '@/modules/queue/schema/queue.schema'
 
-import { EntryDetail, QUEUE_QUERY_KEY } from './EntryDetail'
+import { EntryDetail, type QueueViewer } from './EntryDetail'
 import styles from './queue-board.module.scss'
 import { QueueRow } from './QueueRow'
 import { ALL_VIEWS, allEntries, entriesFor, nextToCall, PRIMARY_VIEWS, SECONDARY_VIEWS } from './queue-views'
+import { useQueueReturn } from './useQueueReturn'
 
-const POLL_MS = 5_000
+/** Wait minutes only change once a minute: the board doesn't need a per-second clock. */
+const WAIT_TICK_MS = 30_000
 const STALE_AFTER_MS = 30_000
 
 const DAY_LABEL = new Intl.DateTimeFormat('es-SV', {
@@ -36,8 +44,12 @@ const DAY_LABEL = new Intl.DateTimeFormat('es-SV', {
   timeZone: CLINIC_TIME_ZONE,
 })
 
-export function QueueBoard({ initialSnapshot }: { initialSnapshot: QueueSnapshot }) {
-  const router = useRouter()
+type QueueBoardProps = {
+  /** The signed-in user: decides between «Tomar la consulta» and the attending vet's actions. */
+  viewer: QueueViewer
+}
+
+export function QueueBoard({ viewer }: QueueBoardProps) {
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const queryClient = useQueryClient()
@@ -52,72 +64,20 @@ export function QueueBoard({ initialSnapshot }: { initialSnapshot: QueueSnapshot
   const [conflictHead, setConflictHead] = useState<QueueEntryView | null>(null)
 
   const viewParam = searchParams.get('ver')
-  const view: QueueView = ALL_VIEWS.includes(viewParam as QueueView) ? (viewParam as QueueView) : QUEUE_VIEW.WAITING
+  /** The filter on, or null for the whole day (the default): waiting, then in consultation, then done. */
+  const view: QueueView | null = ALL_VIEWS.includes(viewParam as QueueView) ? (viewParam as QueueView) : null
+  // Coming back from another screen keeps the view and scroll the queue was left on.
+  useQueueReturn(pathname, searchParams.toString())
 
-  // Coming back to the queue (after registering an arrival, from the expediente…): the cached
-  // snapshot is older than the one the server just rendered, so show the fresh one right away
-  // instead of the stale list until the next poll. Runs once, before the query subscribes.
-  useState(() => {
-    const cached = queryClient.getQueryData<QueueSnapshot>(QUEUE_QUERY_KEY)
-    if (cached && Date.parse(cached.serverNow) < Date.parse(initialSnapshot.serverNow)) {
-      queryClient.setQueryData(QUEUE_QUERY_KEY, initialSnapshot, { updatedAt: Date.parse(initialSnapshot.serverNow) })
-    }
-  })
-
-  // Arriving at the bare `/cola` (sidebar, «Ver la cola», the expediente's back link…) after
-  // leaving it on another view: restore that view, so no screen has to know about it. Read once,
-  // before the mirror below overwrites it; sessionStorage is client-only (empty on the server).
-  const [restoreTo] = useState(() => (viewParam === null ? rememberedQueueSearch() : ''))
-  useEffect(() => {
-    if (restoreTo) router.replace(`${pathname}?${restoreTo}`, { scroll: false })
-    // Only when arriving at the page.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  // The view is in the URL; mirror it for the next visit (see queue-return).
-  const search = searchParams.toString()
-  useEffect(() => {
-    if (restoreTo && search !== restoreTo) return // the restore above is on its way
-    rememberQueueSearch(search)
-  }, [search, restoreTo])
-
-  // Keep the scroll position across a round trip (new arrival, expediente, reload) for the same view.
-  // Layout effect: stop listening before the next page's scroll-to-top can overwrite the saved value.
-  useLayoutEffect(() => {
-    let frame = 0
-    const onScroll = () => {
-      cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(() => rememberQueueScroll(search, window.scrollY))
-    }
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => {
-      cancelAnimationFrame(frame)
-      window.removeEventListener('scroll', onScroll)
-    }
-  }, [search])
-  // Once per arrival, for the view shown after any restore; switching views starts at the top.
-  const scrollPending = useRef(true)
-  useEffect(() => {
-    if (!scrollPending.current || (restoreTo && search !== restoreTo)) return
-    scrollPending.current = false
-    const y = savedQueueScroll(search)
-    if (!y) return
-    // After the router's own scroll handling for this navigation.
-    const frame = requestAnimationFrame(() => window.scrollTo(0, y))
-    return () => cancelAnimationFrame(frame)
-  }, [search, restoreTo])
-
-  const queue = useQuery({
-    queryKey: QUEUE_QUERY_KEY,
-    queryFn: ({ signal }) => api.get<QueueSnapshot>(API_ROUTES.queue, { signal }),
-    initialData: initialSnapshot,
-    initialDataUpdatedAt: Date.parse(initialSnapshot.serverNow),
-    refetchInterval: POLL_MS,
-    refetchIntervalInBackground: false,
-    staleTime: 2_000,
-  })
+  // The page fetched the snapshot on the server and hydrated it: this never suspends on first load.
+  const queue = useSuspenseQuery(queueQueries.today())
   const snapshot = queue.data
-  const now = useNow(1_000, Date.parse(initialSnapshot.serverNow))
+  // The clock starts at the server's time of the first snapshot, so server and client render the same.
+  const [initialNow] = useState(() => Date.parse(snapshot.serverNow))
+  // Coarse clock for the rows' wait minutes; every poll also brings it forward. The per-second
+  // «actualizado hace…» ticks inside QueueFreshness, so it doesn't re-render the board.
+  const tick = useNow(WAIT_TICK_MS, initialNow)
+  const now = Math.max(tick, queue.dataUpdatedAt)
   // Wait times use the server clock, not the phone's.
   const serverOffset = Date.parse(snapshot.serverNow) - queue.dataUpdatedAt
   const minutesSince = (iso: string | null) =>
@@ -135,14 +95,17 @@ export function QueueBoard({ initialSnapshot }: { initialSnapshot: QueueSnapshot
         setConflictHead((error.details?.head as QueueEntryView | undefined) ?? null)
       }
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: QUEUE_QUERY_KEY }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queueKeys.all }),
   })
 
-  const setView = (next: QueueView) => {
-    router.replace(next === QUEUE_VIEW.WAITING ? pathname : `${pathname}?ver=${next}`, { scroll: false })
+  // The view is client state kept in the URL: the History API updates `useSearchParams` without
+  // asking the server for the page (and a fresh snapshot) again.
+  const setView = (next: QueueView | null) => {
+    window.history.replaceState(null, '', next ? `${pathname}?ver=${next}` : pathname)
   }
+  const showsWaiting = view === null || view === QUEUE_VIEW.WAITING
 
-  const entries = entriesFor(snapshot, view)
+  const entries = view ? entriesFor(snapshot, view) : []
   const selected = selectedId ? (allEntries(snapshot).find((entry) => entry.id === selectedId) ?? null) : null
 
   /** Close the detail and give focus back to the row that opened it (or the list). */
@@ -159,30 +122,47 @@ export function QueueBoard({ initialSnapshot }: { initialSnapshot: QueueSnapshot
   // A refresh removed the open entry (e.g. another phone deleted it): close cleanly
   // (adjusting state during render, React's pattern for derived state) and move focus
   // to the list heading so it isn't lost.
-  const [lostSelection, setLostSelection] = useState(0)
+  const [lostSelection, setLostSelection] = useState<{ entryId: string } | null>(null)
   if (selectedId && !selected) {
     setSelectedId(null)
-    setLostSelection((count) => count + 1)
+    setLostSelection({ entryId: selectedId })
   }
-  useEffect(() => {
-    if (lostSelection > 0) mainRef.current?.querySelector<HTMLElement>('h1')?.focus()
-  }, [lostSelection])
+  useFocusRequest(lostSelection, () => {
+    mainRef.current?.querySelector<HTMLElement>('h1')?.focus()
+    return true
+  })
 
   // The modal sheet covers the whole app: the shell chrome goes inert along with the list.
   const modalOpen = Boolean(selected) && detailIsModal
-  useEffect(() => {
-    if (!modalOpen) return
-    return makeShellChromeInert()
-  }, [modalOpen])
+  useShellChromeInert(modalOpen)
+  // EntryDetail focuses its heading when it mounts; as a modal sheet, Tab then wraps inside it and
+  // Escape closes it. closeDetail decides where focus goes back.
+  const closeSelected = () => {
+    if (selectedId) closeDetail(selectedId)
+  }
+  const detailFocusTrap = useFocusTrap({ enabled: modalOpen, restoreFocus: false, onEscape: closeSelected })
+  // Beside the list (desktop), or with focus on <body>: Escape anywhere closes the detail, unless a
+  // popup is open on top (it closes first).
+  useEscapeKey(Boolean(selectedId), closeSelected)
 
-  useEffect(() => {
-    if (!selectedId) return
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') closeDetail(selectedId)
-    }
-    document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
+  // Swipe the sheet down to close it (phones). Both setups are ref callbacks on the same element.
+  // Stable between selections, so the 1 s clock and polling re-renders don't reset a drag.
+  const closeOnSwipe = useCallback(() => {
+    if (selectedId) closeDetail(selectedId)
   }, [selectedId, closeDetail])
+  const swipeRef = useSwipeToClose({ enabled: modalOpen, onClose: closeOnSwipe })
+  const trapRef = detailFocusTrap.ref
+  const detailRef = useCallback(
+    (node: HTMLElement | null) => {
+      const untrap = trapRef(node)
+      const unswipe = swipeRef(node)
+      return () => {
+        unswipe?.()
+        untrap?.()
+      }
+    },
+    [trapRef, swipeRef],
+  )
 
   const restorePatient = useMutation({
     mutationFn: (patientId: string) => api.post(API_ROUTES.patientRestore(patientId), {}),
@@ -190,7 +170,11 @@ export function QueueBoard({ initialSnapshot }: { initialSnapshot: QueueSnapshot
       setAnnouncement(deleteCopy.restored(deletedPatient?.id === patientId ? deletedPatient.name : ''))
       setDeletedPatient(null)
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: QUEUE_QUERY_KEY }),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: queueKeys.all })
+      void queryClient.invalidateQueries({ queryKey: arrivalKeys.searches() })
+      void queryClient.invalidateQueries({ queryKey: patientKeys.all })
+    },
   })
   const head = nextToCall(snapshot.waiting)
   const totalToday = allEntries(snapshot).length - snapshot.openFromPreviousDays.length
@@ -204,8 +188,6 @@ export function QueueBoard({ initialSnapshot }: { initialSnapshot: QueueSnapshot
     return { previous: index > 0 ? group[index - 1] : null, next: index >= 0 ? (group[index + 1] ?? null) : null }
   }
 
-  const ageMs = now - queue.dataUpdatedAt
-  const isStale = ageMs > STALE_AFTER_MS
   const lastUpdate = formatTime(new Date(queue.dataUpdatedAt).toISOString())
 
   const rowMinutes = (entry: QueueEntryView) =>
@@ -229,6 +211,53 @@ export function QueueBoard({ initialSnapshot }: { initialSnapshot: QueueSnapshot
     </ul>
   )
 
+  /** Emergencies first, then the rest; `titled` heads the regular group even without emergencies. */
+  const renderWaiting = (titled: boolean) => (
+    <>
+      {emergencies.length > 0 ? (
+        <section className={styles['queue-board__group']}>
+          <h2 className={`${styles['queue-board__group-title']} ${styles['queue-board__group-title--emergency']}`}>
+            <Icon name="warning" />
+            {copy.groupEmergency(emergencies.length)}
+          </h2>
+          {renderList(emergencies)}
+        </section>
+      ) : null}
+      {regular.length > 0 ? (
+        <section className={styles['queue-board__group']}>
+          {titled || emergencies.length > 0 ? (
+            <h2 className={styles['queue-board__group-title']}>{copy.groupWaiting(regular.length)}</h2>
+          ) : null}
+          {renderList(regular)}
+        </section>
+      ) : null}
+    </>
+  )
+
+  /** Visits left open on earlier days first, then today's. */
+  const renderInConsultation = (titled: boolean) => (
+    <>
+      {snapshot.openFromPreviousDays.length > 0 ? (
+        <section className={styles['queue-board__group']}>
+          <h2 className={styles['queue-board__group-title']}>
+            {copy.openFromPreviousDays(snapshot.openFromPreviousDays.length)}
+          </h2>
+          {renderList(snapshot.openFromPreviousDays)}
+        </section>
+      ) : null}
+      {snapshot.inConsultation.length > 0 ? (
+        <section className={styles['queue-board__group']}>
+          {titled || snapshot.openFromPreviousDays.length > 0 ? (
+            <h2 className={styles['queue-board__group-title']}>
+              {copy.groupInConsultation(snapshot.inConsultation.length)}
+            </h2>
+          ) : null}
+          {renderList(snapshot.inConsultation)}
+        </section>
+      ) : null}
+    </>
+  )
+
   return (
     <div className={`${styles['queue-board']} ${selected ? styles['queue-board--with-detail'] : ''}`}>
       <div
@@ -243,19 +272,12 @@ export function QueueBoard({ initialSnapshot }: { initialSnapshot: QueueSnapshot
           </h1>
           <p className={styles['queue-board__freshness']}>
             <span>{DAY_LABEL.format(new Date(snapshot.serverNow))} ·</span>{' '}
-            {isStale ? (
-              <>
-                <span className={styles['queue-board__stale']}>
-                  <Icon name="clock" />
-                  {copy.staleSince(lastUpdate)}
-                </span>
-                <Button variant="text" size="sm" onClick={() => queue.refetch()}>
-                  {copy.refresh}
-                </Button>
-              </>
-            ) : (
-              <span>{copy.updatedAgo(Math.max(0, Math.round(ageMs / 1000)))}</span>
-            )}
+            <QueueFreshness
+              dataUpdatedAt={queue.dataUpdatedAt}
+              initialNow={initialNow}
+              lastUpdate={lastUpdate}
+              onRefresh={() => queue.refetch()}
+            />
           </p>
         </header>
 
@@ -269,8 +291,9 @@ export function QueueBoard({ initialSnapshot }: { initialSnapshot: QueueSnapshot
           <SegmentedControl
             label={copy.viewsLabel}
             appearance="stats"
-            value={(PRIMARY_VIEWS as readonly QueueView[]).includes(view) ? view : null}
+            value={view && (PRIMARY_VIEWS as readonly QueueView[]).includes(view) ? view : null}
             onChange={setView}
+            onClear={() => setView(null)}
             options={PRIMARY_VIEWS.map((option) => ({
               value: option,
               label: QUEUE_VIEW_LABEL[option],
@@ -287,7 +310,7 @@ export function QueueBoard({ initialSnapshot }: { initialSnapshot: QueueSnapshot
                   size="sm"
                   aria-pressed={option === view}
                   iconStart={option === view ? 'check' : undefined}
-                  onClick={() => setView(option)}
+                  onClick={() => setView(option === view ? null : option)}
                 >
                   {copy.secondaryView(QUEUE_VIEW_LABEL[option], entriesFor(snapshot, option).length)}
                 </Button>
@@ -296,7 +319,7 @@ export function QueueBoard({ initialSnapshot }: { initialSnapshot: QueueSnapshot
           </p>
         </div>
 
-        {view === QUEUE_VIEW.WAITING ? (
+        {showsWaiting ? (
           <div className={styles['queue-board__call']}>
             {conflictHead ? (
               <div role="alert" className={styles['queue-board__conflict']}>
@@ -383,47 +406,32 @@ export function QueueBoard({ initialSnapshot }: { initialSnapshot: QueueSnapshot
           </div>
         ) : null}
 
-        {view === QUEUE_VIEW.WAITING && totalToday === 0 ? (
+        {showsWaiting && totalToday === 0 && snapshot.openFromPreviousDays.length === 0 ? (
           <div className={styles['queue-board__empty']}>
             <p>{copy.emptyDay}</p>
             <ButtonLink href={ROUTES.arrival} variant="secondary">
               {copy.registerArrival}
             </ButtonLink>
           </div>
+        ) : view === null ? (
+          <>
+            {renderWaiting(true)}
+            {renderInConsultation(true)}
+            {snapshot.done.length > 0 ? (
+              <section className={styles['queue-board__group']}>
+                <h2 className={styles['queue-board__group-title']}>{copy.groupDone(snapshot.done.length)}</h2>
+                {renderList(snapshot.done)}
+              </section>
+            ) : null}
+          </>
         ) : view === QUEUE_VIEW.WAITING && snapshot.waiting.length === 0 ? (
           <p className={styles['queue-board__empty']}>{copy.allDone(snapshot.done.length)}</p>
         ) : entries.length === 0 ? (
           <p className={styles['queue-board__empty']}>{QUEUE_VIEW_EMPTY[view]}</p>
         ) : view === QUEUE_VIEW.WAITING ? (
-          <>
-            {emergencies.length > 0 ? (
-              <section className={styles['queue-board__group']}>
-                <h2 className={`${styles['queue-board__group-title']} ${styles['queue-board__group-title--emergency']}`}>
-                  <Icon name="warning" />
-                  {copy.groupEmergency(emergencies.length)}
-                </h2>
-                {renderList(emergencies)}
-              </section>
-            ) : null}
-            {regular.length > 0 ? (
-              <section className={styles['queue-board__group']}>
-                {emergencies.length > 0 ? (
-                  <h2 className={styles['queue-board__group-title']}>{copy.groupWaiting(regular.length)}</h2>
-                ) : null}
-                {renderList(regular)}
-              </section>
-            ) : null}
-          </>
-        ) : view === QUEUE_VIEW.IN_CONSULTATION && snapshot.openFromPreviousDays.length > 0 ? (
-          <>
-            <section className={styles['queue-board__group']}>
-              <h2 className={styles['queue-board__group-title']}>
-                {copy.openFromPreviousDays(snapshot.openFromPreviousDays.length)}
-              </h2>
-              {renderList(snapshot.openFromPreviousDays)}
-            </section>
-            {renderList(snapshot.inConsultation)}
-          </>
+          renderWaiting(false)
+        ) : view === QUEUE_VIEW.IN_CONSULTATION ? (
+          renderInConsultation(false)
         ) : (
           renderList(entries)
         )}
@@ -433,14 +441,18 @@ export function QueueBoard({ initialSnapshot }: { initialSnapshot: QueueSnapshot
         <>
           <div className={styles['queue-board__backdrop']} onClick={() => closeDetail(selected.id)} aria-hidden="true" />
           <aside
+            {...detailFocusTrap}
+            ref={detailRef}
             className={styles['queue-board__detail']}
             role={detailIsModal ? 'dialog' : undefined}
             aria-modal={detailIsModal ? true : undefined}
             aria-labelledby={detailIsModal ? detailHeadingId : undefined}
           >
+            {detailIsModal ? <div className={styles['queue-board__grabber']} aria-hidden="true" /> : null}
             <EntryDetail
               key={selected.id}
               entry={selected}
+              viewer={viewer}
               {...neighbours(selected)}
               online={online}
               headingId={detailHeadingId}
@@ -459,5 +471,38 @@ export function QueueBoard({ initialSnapshot }: { initialSnapshot: QueueSnapshot
         </>
       ) : null}
     </div>
+  )
+}
+
+/**
+ * «actualizado hace N s», or the stale warning with «Actualizar». Owns the per-second clock, so
+ * only this text re-renders every second.
+ */
+function QueueFreshness({
+  dataUpdatedAt,
+  initialNow,
+  lastUpdate,
+  onRefresh,
+}: {
+  dataUpdatedAt: number
+  initialNow: number
+  lastUpdate: string
+  onRefresh: () => void
+}) {
+  const now = useNow(1_000, initialNow)
+  const ageMs = now - dataUpdatedAt
+
+  return ageMs > STALE_AFTER_MS ? (
+    <>
+      <span className={styles['queue-board__stale']}>
+        <Icon name="clock" />
+        {copy.staleSince(lastUpdate)}
+      </span>
+      <Button variant="text" size="sm" onClick={onRefresh}>
+        {copy.refresh}
+      </Button>
+    </>
+  ) : (
+    <span>{copy.updatedAgo(Math.max(0, Math.round(ageMs / 1000)))}</span>
   )
 }

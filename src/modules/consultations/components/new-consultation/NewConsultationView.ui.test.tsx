@@ -1,4 +1,6 @@
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
+// Every render gets a fresh QueryClient: the forms and record actions write through useMutation.
+import { renderWithQueryClient as render } from "@/test/query-client";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
@@ -11,7 +13,7 @@ const patient = { id: PATIENT, name: "Luna", species: "CAT" as const, breed: nul
 
 describe("NewConsultationView", () => {
   it("active patient: header and a usable form", () => {
-    render(<NewConsultationView result={{ kind: "ok", patient }} patientId={PATIENT} />);
+    render(<NewConsultationView result={{ kind: "ok", patient, reasons: [] }} patientId={PATIENT} />);
     expect(screen.getByRole("heading", { level: 1, name: "Nueva consulta" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Paciente" })).toHaveTextContent("Luna");
     expect(screen.getByRole("textbox", { name: "Motivo de consulta" })).toBeEnabled();

@@ -3,7 +3,9 @@
  * users with consultations:read (no clinical query at all without it). The patient service,
  * the consultation service and the session are mocked; `can` is the real one.
  */
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
+// Every render gets a fresh QueryClient: the forms and record actions write through useMutation.
+import { renderWithQueryClient as render } from '@/test/query-client'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { PermissionKey, SessionUser } from '@/lib/auth/types'
@@ -22,7 +24,13 @@ vi.mock('@/modules/patients/service/patient.service', () => ({ patientService: {
 const consultations = vi.hoisted(() => ({ listPatientConsultations: vi.fn() }))
 vi.mock('@/modules/consultations/service/consultation.service', () => ({ listPatientConsultations: consultations.listPatientConsultations }))
 // Client components with their own mutations; not under test here.
-vi.mock('./_components/RecordActions', () => ({ RecordActions: () => null }))
+const recordActions = vi.hoisted(() => ({ props: vi.fn() }))
+vi.mock('./_components/RecordActions', () => ({
+  RecordActions: (props: unknown) => {
+    recordActions.props(props)
+    return null
+  },
+}))
 vi.mock('./_components/FileNumberEditor', () => ({ FileNumberEditor: ({ fileNumber }: { fileNumber: string }) => <span>Expediente {fileNumber}</span> }))
 
 const { default: PatientRecordPage } = await import('./page')
@@ -120,6 +128,96 @@ describe('expediente', () => {
     expect(card).toHaveTextContent('Este paciente aún no tiene consultas registradas.')
     expect(within(card).queryByRole('link', { name: 'Ver consulta' })).not.toBeInTheDocument()
     expect(within(card).getByRole('link', { name: 'Ver historial clínico' })).toBeInTheDocument()
+  })
+
+  describe('«Nueva consulta» in «Atención de hoy»', () => {
+    const attending = (attendingById: string) => ({
+      ...summary,
+      isToday: true,
+      visit: {
+        queueEntry: {
+          id: 'e1',
+          status: 'IN_CONSULTATION',
+          turnNumber: 4,
+          reasons: [],
+          broughtById: 'o1',
+          broughtBy: { firstNames: 'Prueba', lastNames: 'Propietaria' },
+          attendingBy: { id: attendingById, name: 'Dra. A' },
+        },
+      },
+    })
+    const consultationProp = () => recordActions.props.mock.calls.at(-1)?.[0].consultation
+
+    it('the vet attending, with consultations:write, gets «Nueva consulta» to a new draft', async () => {
+      auth.requirePagePermission.mockResolvedValue(userWith('patients:read', 'consultations:read', 'consultations:write'))
+      patients.getRecordSummary.mockResolvedValue(attending('u1'))
+      await render$()
+      expect(consultationProp()).toEqual({ href: `/consultas/paciente/${PATIENT}/nueva`, label: 'Nueva consulta', icon: 'plus' })
+    })
+
+    it("with today's draft: «Continuar borrador» to that draft", async () => {
+      auth.requirePagePermission.mockResolvedValue(userWith('patients:read', 'consultations:read', 'consultations:write'))
+      patients.getRecordSummary.mockResolvedValue(attending('u1'))
+      consultations.listPatientConsultations.mockResolvedValue({
+        entries: [
+          {
+            id: CONSULTATION,
+            status: 'DRAFT',
+            version: 1,
+            attendedAt: new Date(),
+            closedAt: null,
+            veterinarian: { id: 'u1', name: 'Dra. A' },
+            chiefComplaintPreview: null,
+            diagnosisPreview: null,
+          },
+        ],
+        nextCursor: null,
+      })
+      await render$()
+      expect(consultationProp()).toEqual({ href: `/consultas/${CONSULTATION}/editar`, label: 'Continuar borrador', icon: 'edit' })
+    })
+
+    it('an older draft does not count: «Nueva consulta»', async () => {
+      auth.requirePagePermission.mockResolvedValue(userWith('patients:read', 'consultations:read', 'consultations:write'))
+      patients.getRecordSummary.mockResolvedValue(attending('u1'))
+      consultations.listPatientConsultations.mockResolvedValue({
+        entries: [
+          {
+            id: CONSULTATION,
+            status: 'DRAFT',
+            version: 1,
+            attendedAt: new Date('2026-01-05T16:00:00.000Z'),
+            closedAt: null,
+            veterinarian: { id: 'u1', name: 'Dra. A' },
+            chiefComplaintPreview: null,
+            diagnosisPreview: null,
+          },
+        ],
+        nextCursor: null,
+      })
+      await render$()
+      expect(consultationProp()).toMatchObject({ label: 'Nueva consulta' })
+    })
+
+    it('not offered without consultations:write', async () => {
+      auth.requirePagePermission.mockResolvedValue(userWith('patients:read', 'consultations:read', 'queue:manage'))
+      patients.getRecordSummary.mockResolvedValue(attending('u1'))
+      await render$()
+      expect(consultationProp()).toBeNull()
+    })
+
+    it('not offered when someone else attends and the viewer cannot supervise', async () => {
+      auth.requirePagePermission.mockResolvedValue(userWith('patients:read', 'consultations:read', 'consultations:write'))
+      patients.getRecordSummary.mockResolvedValue(attending('someone-else'))
+      await render$()
+      expect(consultationProp()).toBeNull()
+    })
+
+    it('not offered in preview (no attendance)', async () => {
+      auth.requirePagePermission.mockResolvedValue(userWith('patients:read', 'consultations:read', 'consultations:write'))
+      await render$()
+      expect(consultationProp()).toBeNull()
+    })
   })
 
   it('a missing patient is a 404', async () => {

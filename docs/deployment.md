@@ -7,7 +7,7 @@ The app is deployed on Vercel (Hobby plan, project `fabio248s-projects/veterinar
 | Environment | Git branch | URL | Database (Neon branch) | Users |
 |---|---|---|---|---|
 | Production | `main` | https://veterinaria-red.vercel.app | `main` | Real accounts. The first admin is created with `npm run admin:create`, everyone else from the app |
-| Testing | `develop` | https://veterinaria-git-develop-fabio248s-projects.vercel.app | `preview/develop` | `SEED_*` dev users + demo patients |
+| Testing | `develop` | https://veterinaria-git-develop-fabio248s-projects.vercel.app | `preview/develop` | `SEED_*` dev users + demo patients. Sends real emails (invites, password links) |
 | PR / branch preview | any other branch | `veterinaria-git-<branch>-fabio248s-projects.vercel.app`, linked by the Vercel bot on each PR | `preview/<branch>`, copied from `dev` | `SEED_*` dev users + demo patients |
 
 - Previews are public (Deployment Protection is off), so collaborators without a Vercel account can open them. They hold test data only. Share the dev logins privately, never in a PR.
@@ -45,6 +45,8 @@ Variables live in Vercel, not in Git. Each deployment reads them **once, at buil
 | `BETTER_AUTH_SECRET` | its own value | a different value |
 | `BETTER_AUTH_URL` | `https://veterinaria-red.vercel.app` | **unset**: each preview uses its own URL (`VERCEL_URL` / `VERCEL_BRANCH_URL`, see `src/lib/auth/auth.ts`) |
 | `SEED_ADMIN_*`, `SEED_VET_*` | unset | dev logins (`admin@example.com`, `medico@example.com`) |
+| `GMAIL_USER`, `GMAIL_APP_PASSWORD` | **required** (the app fails at boot without them): the project's Gmail account and its app password | set for the **`develop` branch only**, so Testing sends real emails. Other previews have none: their invites and password links are printed in the function logs instead of sent |
+| `UNSPLASH_ACCESS_KEY` | optional: the Unsplash app's Access Key, for a random photo on the login page on every visit (without it, the bundled clinic photo) | optional, same key. A new Unsplash app allows 50 API requests an hour; the login page uses about one (a batch of 30 photos cached for an hour per deployment) |
 
 ### Adding a new variable
 
@@ -54,12 +56,24 @@ Only Vercel project members (today: the owner) can add variables. If your PR nee
 2. If the app reads it at runtime, validate it in `src/lib/config` (a missing value then fails at boot, not on first use).
 3. Add it in Vercel **before the PR's preview builds**:
    ```bash
-   vercel env add MY_VAR preview                # every preview
-   vercel env add MY_VAR preview my-branch      # only this branch while testing
+   vercel env add MY_VAR --environment preview                         # every preview
+   vercel env add MY_VAR --environment preview --git-branch my-branch  # only this branch
    ```
-   Add `--sensitive` for secrets.
+   Values are stored as secrets by default: hidden in the dashboard and in `vercel env pull`.
 4. If the preview already built without it: push a commit or click **Redeploy**. Existing deployments never pick up new values, and the same goes for changed values.
-5. **Before merging to `main`**, add it to production: `vercel env add MY_VAR production`.
+5. **Before merging to `main`**, add it to production: `vercel env add MY_VAR --environment production`.
+
+To copy a value from your local `.env` without pasting it (here, into Testing):
+
+```bash
+printf %s "$(grep '^MY_VAR=' .env | cut -d= -f2- | tr -d '"')" | vercel env add MY_VAR --environment preview --git-branch develop
+```
+
+### Gmail
+
+Invites and password links go out through the project's Gmail account and an app password (https://myaccount.google.com/apppasswords, 2-Step Verification on). Production and Testing share it, and Gmail allows about 500 emails a day for the account. When testing, invite an address you can read, such as `<account>+test1@gmail.com`: `@example.com` addresses bounce.
+
+To change the app password, update `GMAIL_APP_PASSWORD` for Production and for Preview (`develop`), then redeploy both. Until then they keep the old value, and emails fail once the old password is revoked.
 
 ## First admin in production
 
@@ -67,7 +81,7 @@ The seed never creates users in production, and sign-up is disabled, so create t
 
 1. Neon → **Connect** → branch **`main`**. Copy the connection string into a gitignored `.env.production.local` as `DATABASE_URL="..."`. (Vercel marks it sensitive, so `vercel env pull` can't fetch it.)
 2. Run `DOTENV_CONFIG_PATH=.env.production.local npm run admin:create` and check that the `Database:` line shows the Neon host. It asks for name, email and password, asks for confirmation, and refuses if an active user can already manage users.
-3. Sign in and create the other users from the app. Then delete `.env.production.local`.
+3. Sign in and create the other users from the app: each one gets an email to create their own password. Then delete `.env.production.local`.
 
 Already done for production (December 2026).
 

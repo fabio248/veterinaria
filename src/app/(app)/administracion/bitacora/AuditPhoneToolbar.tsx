@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { Button, ButtonLink, Dialog } from "@/components/ui";
-import type { AuditSort } from "@/lib/audit/sort";
+import type { AuditSort } from "@/lib/audit/sort-url";
 import type { AuditActorOption, AuditLogFilters } from "@/lib/audit/types";
 import type { ActiveFilterChip } from "./active-filters";
 import { AuditFilters } from "./AuditFilters";

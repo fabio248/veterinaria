@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent, { PointerEventsCheckLevel, type UserEvent } from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -6,17 +6,21 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { API_FAILURE, ApiRequestError } from '@/lib/http/api-client'
 import { ERROR_CODE } from '@/lib/errors'
 import { API_ROUTES } from '@/lib/routes'
+import { createTestQueryClient } from '@/test/query-client'
 
 import { NewPatientForm, SUBMIT_ARM_MS } from './NewPatientForm'
 
 const post = vi.fn()
+/** The owner step's live lookup, kept apart so it never eats a save's mocked answer. */
+const lookup = vi.fn()
 const replace = vi.fn()
 
 vi.mock('@/lib/http/api-client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/http/api-client')>()),
   api: {
     get: vi.fn(async () => ({ suggested: '2026-23' })),
-    post: (...args: unknown[]) => post(...args),
+    post: (path: string, ...args: unknown[]) =>
+      path === '/api/arrivals/owner-lookup' ? lookup(path, ...args) : post(path, ...args),
   },
 }))
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace }) }))
@@ -43,7 +47,7 @@ const BASE_FORM_DATA_KEYS = [
 ]
 
 function renderForm() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+  const client = createTestQueryClient()
   return render(
     <QueryClientProvider client={client}>
       <NewPatientForm initialOwner={null} />
@@ -79,6 +83,8 @@ async function fillOwner(user: UserEvent) {
 
 beforeEach(() => {
   post.mockReset()
+  lookup.mockReset()
+  lookup.mockResolvedValue({ byDui: null, byPhone: [] })
   replace.mockReset()
   sessionStorage.clear()
 })
@@ -222,6 +228,50 @@ describe('NewPatientForm steps', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Propietario' })).toHaveFocus()
     expect(screen.getByText('Propietario:')).toBeVisible()
     expect(screen.queryByLabelText('Nombres')).not.toBeInTheDocument()
+    // The rejected save is resolved: its «Ese teléfono ya está registrado» must not linger.
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('offers an existing owner as soon as their phone is typed, and links them', async () => {
+    const user = userEvent.setup()
+    lookup.mockResolvedValue({
+      byDui: null,
+      byPhone: [
+        {
+          id: 'p1',
+          displayName: 'Fabio Flores',
+          phoneMasked: '••••-6733',
+          pets: [{ id: 'a1', name: 'Haku', fileNumber: '2026-21' }],
+          petCount: 1,
+        },
+      ],
+    })
+    renderForm()
+    await screen.findByText('Sugerido')
+    await fillPet(user)
+    await user.click(next())
+    await user.type(screen.getByLabelText(/Teléfono celular/), '71236733')
+
+    const useOwner = await screen.findByRole('button', { name: 'Usar a Fabio Flores' })
+    expect(lookup).toHaveBeenCalledWith(API_ROUTES.arrivalsOwnerLookup, { phone: '71236733', dui: undefined }, expect.anything())
+    expect(screen.getByText('Este teléfono ya es de Fabio Flores.')).toBeVisible()
+    expect(screen.getByText('Mascotas: Haku (2026-21)')).toBeVisible()
+
+    await user.click(useOwner)
+    expect(screen.getByRole('heading', { level: 2, name: 'Propietario' })).toHaveFocus()
+    expect(screen.getByText('Propietario:')).toBeVisible()
+    expect(screen.queryByLabelText('Nombres')).not.toBeInTheDocument()
+  })
+
+  it('does not look up an incomplete phone', async () => {
+    const user = userEvent.setup()
+    renderForm()
+    await screen.findByText('Sugerido')
+    await fillPet(user)
+    await user.click(next())
+    await user.type(screen.getByLabelText(/Teléfono celular/), '7123')
+    await act(() => new Promise((resolve) => setTimeout(resolve, 500)))
+    expect(lookup).not.toHaveBeenCalled()
   })
 
   it('focuses the companion’s name, then a bad companion phone, when saving fails on step 3', async () => {
@@ -291,5 +341,43 @@ describe('NewPatientForm steps', () => {
     expect(getComputedStyle(saveButton()).pointerEvents).toBe('none')
     await userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never }).click(saveButton())
     expect(post).not.toHaveBeenCalled()
+  })
+})
+
+describe('NewPatientForm unsaved changes', () => {
+  it('asks before «Cancelar» throws away what was typed, and stays when the answer is no', async () => {
+    const user = userEvent.setup()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    renderForm()
+    const cancel = screen.getByRole('link', { name: 'Cancelar' })
+
+    // Nothing typed: leaving is free.
+    cancel.addEventListener('click', (event) => event.preventDefault(), { once: true })
+    await user.click(cancel)
+    expect(confirm).not.toHaveBeenCalled()
+
+    await user.type(screen.getByLabelText('Nombre'), 'Kira')
+    await user.click(cancel)
+    expect(confirm).toHaveBeenCalledWith('Tienes datos sin guardar en este formulario. ¿Salir y perderlos?')
+    expect(screen.getByLabelText('Nombre')).toHaveValue('Kira')
+    confirm.mockRestore()
+  })
+
+  it('starts on the pet’s name and forgets the «Llegada» search once the arrival is saved', async () => {
+    const user = userEvent.setup()
+    sessionStorage.setItem('arrival:search', 'kira')
+    post.mockResolvedValue({ entry: { id: 'e1' } })
+    renderForm()
+    await screen.findByText('Sugerido')
+    expect(screen.getByLabelText('Nombre')).toHaveFocus()
+
+    await fillPet(user)
+    await user.click(next())
+    await fillOwner(user)
+    await user.click(next())
+    await user.click(screen.getByText('Vacunas'))
+    await save(user)
+    await vi.waitFor(() => expect(replace).toHaveBeenCalled())
+    expect(sessionStorage.getItem('arrival:search')).toBeNull()
   })
 })

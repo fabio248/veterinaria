@@ -1,7 +1,6 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 
-import { LoadingState } from '@/components/ui'
 import { arrivalSearchCopy, arrivalTodayCopy } from '@/i18n/es/arrival'
 import { formatWeekdayDate } from '@/i18n/es/format'
 import { requirePagePermission } from '@/lib/auth/authorize'
@@ -9,7 +8,7 @@ import type { TodaySummary } from '@/modules/arrival/schema/today.schema'
 
 import { ArrivalSearch } from './_components/ArrivalSearch'
 import { loadTodaySummary } from './_components/load-today-summary'
-import { TodaySection } from './_components/TodayDashboard'
+import { TodaySection, TodaySectionSkeleton } from './_components/TodayDashboard'
 
 export const metadata: Metadata = {
   title: arrivalSearchCopy.title,
@@ -48,7 +47,7 @@ export default async function ArrivalPage() {
         </>
       }
       dashboard={
-        <Suspense fallback={<LoadingState label={arrivalTodayCopy.loading} rows={3} />}>
+        <Suspense fallback={<TodaySectionSkeleton />}>
           <StreamedDashboard summary={summary} />
         </Suspense>
       }

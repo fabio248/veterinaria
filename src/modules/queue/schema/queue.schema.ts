@@ -8,24 +8,13 @@ import {
   VisitReason,
 } from '@/generated/prisma/enums'
 
-/** Isomorphic: shared by route handlers and screens. */
+import { MOVE_DIRECTION, QUEUE_ACTION } from '../constants'
 
-/** `POST /api/queue/entries/:id/:action` */
-export const QUEUE_ACTION = {
-  CALL: 'call',
-  /** «Devolver a la cola» after a call: CALLED → WAITING, same place. */
-  RETURN: 'return',
-  START: 'start',
-  /** Undo a mis-tapped «Iniciar atención»: IN_CONSULTATION → WAITING, its visit cancelled. */
-  RELEASE: 'release',
-  FINISH: 'finish',
-  NO_SHOW: 'no-show',
-  REINSTATE: 'reinstate',
-  CANCEL: 'cancel',
-  RESTORE: 'restore',
-} as const
-
-export type QueueAction = (typeof QUEUE_ACTION)[keyof typeof QUEUE_ACTION]
+/**
+ * Isomorphic request schemas and view types. The plain constants live in `../constants` (no zod),
+ * which is what client components import; they are re-exported here for server callers.
+ */
+export { MOVE_DIRECTION, QUEUE_ACTION, type MoveDirection, type QueueAction } from '../constants'
 
 export const queueActionSchema = z.enum(QUEUE_ACTION)
 
@@ -36,14 +25,6 @@ export const queueActionBodySchema = z.object({
     .exclude([QueueCancelReason.PATIENT_DELETED])
     .optional(),
 })
-
-export const MOVE_DIRECTION = {
-  UP: 'up',
-  DOWN: 'down',
-  TOP: 'top',
-} as const
-
-export type MoveDirection = (typeof MOVE_DIRECTION)[keyof typeof MOVE_DIRECTION]
 
 export const moveEntrySchema = z.object({
   direction: z.enum(MOVE_DIRECTION),
@@ -99,6 +80,8 @@ export type QueueEntryView = {
     canDelete: boolean
   }
   owner: { id: string; displayName: string; phoneMasked: string | null }
+  /** Who is attending it now (IN_CONSULTATION / DONE); null before «Iniciar atención». */
+  attendingBy: { id: string; displayName: string } | null
   /** null when the owner brought it. */
   broughtBy: { id: string; displayName: string } | null
 }

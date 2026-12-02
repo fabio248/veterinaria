@@ -1,0 +1,286 @@
+@use '../../../styles/variables' as *;
+@use '../../../styles/mixins' as *;
+
+// Layout mirrors the real components (PageHeader, ActionRow, Table, Card, Field), so the page
+// doesn't shift when the content replaces the skeleton. Colors: the skeleton blocks use
+// border-subtle (see skeleton.module.scss); containers use the same surface + border as the
+// component they stand in for.
+
+.button {
+  width: 160px;
+  height: $touch-target;
+  border-radius: $radius;
+}
+
+// PageHeader
+.page-header {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.page-header__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  align-items: center;
+}
+
+.page-header__text {
+  display: flex;
+  flex: 1 1 240px;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.page-header__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+// ActionRowList / cards
+.list {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: $radius-lg;
+}
+
+.list__row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: $touch-target-primary;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border-subtle);
+
+  &:last-child {
+    border-bottom: 0;
+  }
+}
+
+.list--separated {
+  gap: 8px;
+  overflow: visible;
+  background: none;
+  border: 0;
+  border-radius: 0;
+
+  .list__row {
+    min-height: 72px;
+    background: var(--surface-card);
+    border: 1px solid var(--border-default);
+    border-radius: $radius;
+  }
+}
+
+.list__tile {
+  width: 48px;
+  height: 48px;
+  border-radius: $radius;
+}
+
+.list__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.list__title {
+  height: 1em;
+}
+
+// Phones keep the trailing control only when there's room for it next to the text.
+.list__trailing {
+  display: none;
+
+  @include from($bp-phone-lg) {
+    display: block;
+  }
+}
+
+// Table (stackOnPhone): cards on phones, grid rows from tablet.
+.table {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: $radius-lg;
+}
+
+.table__row {
+  display: grid;
+  gap: 6px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border-subtle);
+
+  &:last-child {
+    border-bottom: 0;
+  }
+
+  @include from($bp-tablet) {
+    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+    gap: 16px;
+    align-items: center;
+    min-height: 56px;
+  }
+}
+
+.table__row--head {
+  display: none;
+  background: var(--surface-subtle);
+
+  @include from($bp-tablet) {
+    display: grid;
+    min-height: 48px;
+  }
+}
+
+.table__cell {
+  display: grid;
+  grid-template-columns: minmax(88px, 30%) minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+
+  @include from($bp-tablet) {
+    display: block;
+  }
+}
+
+.table__cell--title {
+  display: block;
+}
+
+.table__cell-label {
+  @include from($bp-tablet) {
+    display: none;
+  }
+}
+
+// Card + DescriptionList
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: $radius-lg;
+
+  @include from($bp-tablet) {
+    padding: 24px;
+  }
+}
+
+.card__header {
+  height: 1.1em;
+}
+
+.card__facts {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.card__fact {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  @include from($bp-tablet) {
+    display: grid;
+    grid-template-columns: minmax(120px, 30%) minmax(0, 1fr);
+    gap: 16px;
+  }
+}
+
+.card__facts--tiles {
+  display: grid;
+  grid-template-columns: repeat(var(--tiles-phone, 2), minmax(0, 1fr));
+  gap: 8px;
+
+  @include from($bp-tablet) {
+    grid-template-columns: repeat(var(--tiles, 4), minmax(0, 1fr));
+  }
+
+  .card__fact {
+    display: flex;
+    padding: 12px;
+    background: var(--surface-subtle);
+    border-radius: $radius;
+  }
+}
+
+// Form
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.form__fields {
+  display: grid;
+  gap: 20px 16px;
+}
+
+@include from($bp-tablet) {
+  .form__fields--2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .form__fields--3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.form__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.form__control {
+  height: $touch-target;
+}
+
+.form__submit {
+  align-self: stretch;
+
+  @include from($bp-tablet) {
+    align-self: flex-start;
+  }
+}
+
+// Search + filters
+.toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  @include from($bp-tablet) {
+    flex-direction: row;
+    align-items: center;
+  }
+}
+
+.toolbar__search {
+  height: $touch-target;
+
+  // Only in the row layout: in the phone column, `flex: 1` would collapse its height to 0.
+  @include from($bp-tablet) {
+    flex: 1;
+  }
+}
+
+.toolbar__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

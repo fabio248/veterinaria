@@ -1,7 +1,7 @@
 /**
  * Remembers how the user left «Cola de hoy» (its URL search params and scroll), so arriving at
  * the bare `/cola` from any screen (sidebar, «Ver la cola», back links) restores the same view
- * instead of the default: the queue page does it (QueueBoard), links stay plain `/cola`.
+ * instead of the default: the queue does it (useQueueReturn), links stay plain `/cola`.
  *
  * The view itself lives in the URL (`?ver=…`: shareable, works with Back/Forward and reload);
  * sessionStorage only mirrors it for the next visit. Tab-scoped and best-effort: blocked storage

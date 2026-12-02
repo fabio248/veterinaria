@@ -19,10 +19,18 @@ export const ENTRY_VIEW_INCLUDE = {
     },
   },
   broughtBy: true,
+  attendingBy: { select: { id: true, name: true } },
   visit: { select: { id: true, status: true } },
 } satisfies Prisma.QueueEntryInclude
 
 export type EntryWithRelations = Prisma.QueueEntryGetPayload<{ include: typeof ENTRY_VIEW_INCLUDE }>
+
+/** Display order of a day's entries: emergencies first, then stored order, then turn. */
+const DAY_ENTRIES_ORDER = [
+  { isEmergency: 'desc' },
+  { sortKey: 'asc' },
+  { turnNumber: 'asc' },
+] satisfies Prisma.QueueEntryOrderByWithRelationInput[]
 
 export const queueRepository = {
   /**
@@ -79,7 +87,20 @@ export const queueRepository = {
     return db.queueEntry.findMany({
       where: { clinicDayId },
       include: ENTRY_VIEW_INCLUDE,
-      orderBy: [{ isEmergency: 'desc' }, { sortKey: 'asc' }, { turnNumber: 'asc' }],
+      orderBy: DAY_ENTRIES_ORDER,
+    })
+  },
+
+  /**
+   * The same rows, include and order as `findDayEntries`, looked up by the day's date: one query
+   * for reads that don't need the clinic day itself (the polled snapshot). Empty when the day
+   * has no row yet.
+   */
+  findDayEntriesByDate(db: Db, date: Date) {
+    return db.queueEntry.findMany({
+      where: { clinicDay: { date } },
+      include: ENTRY_VIEW_INCLUDE,
+      orderBy: DAY_ENTRIES_ORDER,
     })
   },
 

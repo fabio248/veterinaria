@@ -32,6 +32,7 @@ demo) rather than styling a one-off.
 | Person's initials next to their name | `Avatar` (`sm` / `md` / `lg`) | Decorative (aria-hidden): always write the name beside it |
 | Container | `Card` (+ `CardHeader`) | `recessed` for panels inside a card or page; `CardHeader size="sm"` for a small muted label («Propietario») |
 | Key/value facts | `DescriptionList` (`stacked` / `inline` / `single` / `tiles`) | `tiles` for patient facts and vital signs; an item's `alert` flags a value with icon + text |
+| Card-shaped section that starts collapsed (optional fields: «Examen físico», «Vacunas aplicadas») | `Disclosure` | Native `<details>`; `defaultOpen` when it already has data; content stays mounted while closed |
 | Titled section without a card («Signos vitales») | `PageSection` | Small uppercase heading that names the region, optional `meta` |
 | At-a-glance counts («4 En espera») | `StatGroup` inside a `Card` | Neutral numbers; an alerting count goes in an `Alert` |
 | Tappable list row | `ActionRowButton` / `ActionRowLink` | `accent="alert"` for emergencies; `labelMeta` for a file number on the title line |
@@ -46,9 +47,11 @@ demo) rather than styling a one-off.
 | Sortable columns (tablet and up) | `SortableHeader` in the table's header row | Controlled `SortValue` (`{ key, direction }`) + `SortField`s; sort client-side with `sortRows` |
 | Sorting on phones («Orden» chip + «Ordenar por» sheet) | `SortSheet` (`phoneOnly` next to a `stackOnPhone` table) | Same `fields` / `value` / `onChange` as the headers, so one state drives both |
 | Empty, not found, no access, failed | `EmptyState` | |
-| Loading | `LoadingState`, `Skeleton` | |
+| Loading a small region («Cargando historial…») | `LoadingState` | Visible message + optional rows |
+| Loading a screen or a list (route `loading.tsx`, a query's first load) | `SkeletonRegion` + `PageHeaderSkeleton` / `ListSkeleton` / `TableSkeleton` / `CardSkeleton` / `FormSkeleton` / `ToolbarSkeleton` | Shaped like the content so nothing jumps; one status message, shapes `aria-hidden`; phone vs desktop in CSS only. Screen skeletons reuse the screen's own layout classes (`QueueBoardSkeleton`, `ArrivalSkeletons`, `ClinicalSkeletons`) |
 | Confirmation or small form in a modal | `Dialog` | Replaces `window.confirm`; pass `returnFocusRef` (the opener) so focus comes back after closing, Safari included |
 | Bottom sheet on phones (menus, pickers, «Más») | `Dialog placement="sheet"` | Docked to the bottom edge on phones, centered from tablet |
+| Any other modal popup (a custom sheet, a `role="dialog"` panel) | `useFocusTrap` (`@/hooks/useFocusTrap`) | Spread `{...focusTrap}` on its root and render it only while open: focus moves in on mount, Tab wraps inside, focus returns on unmount (`returnFocusRef`). No `useEffect`. Make the page behind it `inert` |
 
 ## Normalized decisions
 

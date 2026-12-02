@@ -4,14 +4,16 @@
  */
 import type { ConsultationActionResult, ConsultationWriteReceipt } from "../actions/action-result";
 import type { FormStatusMessage } from "../components/form/FormStatus";
-import { CLINIC_TIME_ZONE } from "@/lib/audit/filters";
+import { CLINIC_TIME_ZONE } from "@/lib/time/clinic-date";
 
 const timeFormat = new Intl.DateTimeFormat("es-SV", { timeStyle: "short", timeZone: CLINIC_TIME_ZONE });
 
-export type SaveKind = "create" | "update" | "close";
+/** createClosed: a new consultation created already closed. */
+export type SaveKind = "create" | "createClosed" | "update" | "close";
 
 const SUCCESS_TEXT: Record<SaveKind, string> = {
   create: "Borrador creado",
+  createClosed: "Consulta cerrada",
   update: "Borrador guardado",
   close: "Consulta cerrada",
 };

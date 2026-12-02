@@ -1,4 +1,6 @@
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
+// Every render gets a fresh QueryClient: the forms and record actions write through useMutation.
+import { renderWithQueryClient as render } from "@/test/query-client";
 import { describe, expect, it, vi } from "vitest";
 import { consultationDetail, FIXTURE_PATIENT } from "../../ui/test-fixtures";
 

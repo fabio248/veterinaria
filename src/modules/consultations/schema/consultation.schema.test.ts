@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CONSULTATION_LIMITS } from "../constants";
+import { EMPTY_CLOSING_SNAPSHOT } from "../closing";
 import { ConsultationValidationError } from "../errors";
 import {
   assertClosable,
@@ -344,8 +345,8 @@ describe("pickConsultationChanges", () => {
 });
 
 describe("closing rule (merged draft + changes)", () => {
-  const complete: ClosingSnapshot = { chiefComplaint: "Vómito", diagnosis: "Gastritis", plan: "Dieta" };
-  const empty: ClosingSnapshot = { chiefComplaint: null, diagnosis: null, plan: null };
+  const empty: ClosingSnapshot = EMPTY_CLOSING_SNAPSHOT;
+  const complete: ClosingSnapshot = { ...empty, chiefComplaint: "Vómito", diagnosis: "Gastritis", plan: "Dieta" };
 
   it("passes when the stored draft is complete, with no vital signs", () => {
     expect(closingFieldErrors(complete, {})).toBeNull();
@@ -373,7 +374,7 @@ describe("closing rule (merged draft + changes)", () => {
   });
 
   it("assertClosable throws a validation error without clinical values", () => {
-    const stored = { chiefComplaint: "Convulsiones recurrentes", diagnosis: null, plan: "Fenobarbital" };
+    const stored = { ...EMPTY_CLOSING_SNAPSHOT, chiefComplaint: "Convulsiones recurrentes", plan: "Fenobarbital" };
     let thrown: unknown;
     try {
       assertClosable(stored, {});
@@ -384,6 +385,58 @@ describe("closing rule (merged draft + changes)", () => {
     const error = thrown as ConsultationValidationError;
     expect(error.fieldErrors).toEqual({ diagnosis: ["Escribe el diagnóstico para cerrar la consulta (puede ser provisional)."] });
     expect(JSON.stringify({ ...error, message: error.message })).not.toMatch(/Convulsiones|Fenobarbital/);
+  });
+});
+
+describe("closing rule by motivo", () => {
+  const empty = EMPTY_CLOSING_SNAPSHOT;
+
+  it("a vaccine visit needs the vaccines and the weight, not a diagnosis", () => {
+    expect(Object.keys(closingFieldErrors({ ...empty, reasons: ["VACCINATION"] }, {}) ?? {})).toEqual(["vaccines", "weightKg"]);
+    expect(closingFieldErrors({ ...empty, reasons: ["VACCINATION"], vaccines: "Quíntuple", weightKg: 4.2 }, {})).toBeNull();
+  });
+
+  it("a deworming visit needs the product and the weight", () => {
+    expect(Object.keys(closingFieldErrors({ ...empty, reasons: ["DEWORMING"] }, {}) ?? {})).toEqual(["antiparasitic", "weightKg"]);
+  });
+
+  it("several motivos need everything each one needs", () => {
+    expect(Object.keys(closingFieldErrors({ ...empty, reasons: ["CONSULTATION", "VACCINATION"] }, {}) ?? {}).sort()).toEqual(
+      ["chiefComplaint", "diagnosis", "plan", "vaccines", "weightKg"].sort(),
+    );
+  });
+
+  it("prequirúrgica also needs the main vital signs", () => {
+    expect(Object.keys(closingFieldErrors({ ...empty, reasons: ["PRE_SURGICAL"] }, {}) ?? {})).toEqual(
+      expect.arrayContaining(["weightKg", "temperatureC", "heartRateBpm", "respiratoryRateRpm"]),
+    );
+  });
+
+  it("uses the motivos sent in the same request over the stored ones", () => {
+    const stored = { ...empty, chiefComplaint: "Vacuna", vaccines: "Antirrábica", weightKg: 5 };
+    expect(closingFieldErrors(stored, { reasons: ["VACCINATION"] })).toBeNull();
+    expect(Object.keys(closingFieldErrors({ ...stored, reasons: ["VACCINATION"] }, { reasons: [] }) ?? {})).toEqual(["diagnosis", "plan"]);
+  });
+
+  it("no motivos = the consultation rule (older consultations)", () => {
+    expect(Object.keys(closingFieldErrors(empty, {}) ?? {})).toEqual(["chiefComplaint", "diagnosis", "plan"]);
+  });
+});
+
+describe("motivos and follow-up input", () => {
+  it("accepts known motivos once each, and a calendar date", () => {
+    const parsed = createConsultationDraftSchema.parse({
+      patientId: PATIENT,
+      reasons: ["VACCINATION", "DEWORMING", "VACCINATION"],
+      followUpDate: "2027-01-15",
+    });
+    expect(parsed.reasons).toEqual(["VACCINATION", "DEWORMING"]);
+    expect(parsed.followUpDate).toEqual(new Date("2027-01-15T00:00:00.000Z"));
+  });
+
+  it("rejects an unknown motivo and a malformed date", () => {
+    expect(createConsultationDraftSchema.safeParse({ patientId: PATIENT, reasons: ["NAP"] }).success).toBe(false);
+    expect(createConsultationDraftSchema.safeParse({ patientId: PATIENT, followUpDate: "15/01/2027" }).success).toBe(false);
   });
 });
 
@@ -510,5 +563,16 @@ describe("validation errors never echo clinical values", () => {
     expect(error.formErrors).toEqual(["Campos no permitidos: 1 campo desconocido."]);
     const serialized = JSON.stringify({ fieldErrors: error.fieldErrors, formErrors: error.formErrors, message: error.message });
     expect(serialized).not.toMatch(/neoplasia|confidencial/);
+  });
+});
+
+describe("mucosas and dehydration input", () => {
+  it("accepts a known value or null, and rejects anything else", () => {
+    expect(createConsultationDraftSchema.parse({ patientId: PATIENT, mucousMembranes: "PALE_PINK", dehydration: null })).toMatchObject({
+      mucousMembranes: "PALE_PINK",
+      dehydration: null,
+    });
+    expect(createConsultationDraftSchema.safeParse({ patientId: PATIENT, mucousMembranes: "Rosadas" }).success).toBe(false);
+    expect(createConsultationDraftSchema.safeParse({ patientId: PATIENT, dehydration: "6" }).success).toBe(false);
   });
 });

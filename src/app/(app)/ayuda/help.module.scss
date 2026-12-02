@@ -1,0 +1,488 @@
+@use '../../../styles/variables' as *;
+@use '../../../styles/mixins' as *;
+
+// User guide (/ayuda): long-form reading, so line lengths are capped and steps are cards.
+
+.help__visually-hidden {
+  @include visually-hidden;
+}
+
+.help__meta {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--content-secondary);
+}
+
+// «Control name» inside running text: reads as a key cap, never color alone.
+.help__ui {
+  padding: 1px 6px;
+  font-size: 0.94em;
+  font-weight: 600;
+  color: var(--content-primary);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-default);
+  border-radius: $radius-sm;
+  box-decoration-break: clone;
+}
+
+// --- The journey summary ---------------------------------------------------------------
+
+.help__summary-title {
+  margin-bottom: 16px;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.help__journey {
+  display: grid;
+  gap: 12px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  counter-reset: journey;
+
+  @include from($bp-tablet) {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.help__journey-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 16px;
+  counter-increment: journey;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: $radius-md;
+}
+
+.help__journey-label {
+  font-weight: 700;
+  color: var(--content-primary);
+
+  &::before {
+    content: counter(journey) '. ';
+  }
+}
+
+.help__journey-text {
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--content-secondary);
+}
+
+// --- Layout ------------------------------------------------------------------------------
+// One column with the index on top; from a wide content area (the shell's sidebar can be open or
+// not, so this is a container query, not a media query) the index is a sticky column on the right.
+
+$help-index-width: 280px;
+$help-two-columns: 960px;
+
+.help {
+  container: help / inline-size;
+}
+
+.help__layout {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+
+  @container help (min-width: #{$help-two-columns}) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) $help-index-width;
+    gap: 40px;
+    align-items: start;
+  }
+}
+
+.help__main {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+  // Room at the end so the floating «Índice» button never sits on the last tip.
+  padding-bottom: $touch-target + 16px;
+
+  @container help (min-width: #{$help-two-columns}) {
+    grid-row: 1;
+    grid-column: 1;
+    padding-bottom: 0;
+  }
+}
+
+// --- Index: search and sections --------------------------------------------------------
+
+.help__index {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  scroll-margin-top: calc(var(--shell-sticky-top) + 16px);
+
+  @container help (min-width: #{$help-two-columns}) {
+    position: sticky;
+    top: calc(var(--shell-sticky-top) + 24px);
+    grid-row: 1;
+    grid-column: 2;
+    max-height: calc(100dvh - var(--shell-sticky-top) - 48px);
+    // Room for the focus ring of the links, which the scroll box would clip.
+    padding: $focus-ring-extent;
+    margin: calc(-1 * #{$focus-ring-extent});
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+.help__index-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--content-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.help__status {
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--content-secondary);
+}
+
+.help__toc-list {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+
+  @include from($bp-tablet) {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    column-gap: 24px;
+  }
+
+  // Side column: an outline, each section followed by its steps.
+  @container help (min-width: #{$help-two-columns}) {
+    display: flex;
+    gap: 8px;
+  }
+}
+
+.help__toc-link {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: $touch-target;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--content-link);
+
+  @include fine-pointer {
+    min-height: $touch-target-fine;
+  }
+
+  // The current section is in link color and marked with a bar, not color alone.
+  @container help (min-width: #{$help-two-columns}) {
+    min-height: 32px;
+    padding: 4px 0 4px 12px;
+    font-size: 16px;
+    color: var(--content-primary);
+    border-left: 2px solid transparent;
+
+    &[aria-current='location'] {
+      color: var(--content-link);
+      border-left-color: var(--action-primary);
+    }
+  }
+}
+
+.help__toc-title {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+
+  @container help (min-width: #{$help-two-columns}) {
+    text-decoration: none;
+  }
+}
+
+// With search, how many results a section has. In the side column its steps are listed instead.
+.help__toc-count {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--content-secondary);
+
+  @container help (min-width: #{$help-two-columns}) {
+    display: none;
+  }
+}
+
+// A section's steps: only in the side column (on top of the page they would push the guide down).
+.help__toc-steps {
+  display: none;
+
+  @container help (min-width: #{$help-two-columns}) {
+    display: flex;
+    flex-direction: column;
+    padding: 0 0 0 32px;
+    margin: 0;
+    list-style: none;
+  }
+}
+
+.help__toc-step {
+  display: flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 3px 0;
+  font-size: 14px;
+  line-height: 1.35;
+  color: var(--content-secondary);
+}
+
+// A search match in the text: tinted and underlined, so it shows without relying on color.
+.help__hit {
+  color: var(--content-primary);
+  background: var(--surface-brand-subtle);
+  border-bottom: 2px solid var(--action-primary);
+  border-radius: 2px;
+}
+
+// --- Back to the index -----------------------------------------------------------------
+// Small floating pill in the corner, above the phone tab bar; only once the index is out of view.
+
+.help__back {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: calc(#{$shell-tabbar-height} + env(safe-area-inset-bottom) + 16px);
+  z-index: $z-shell;
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  min-height: $touch-target;
+  padding: 0 16px 0 12px;
+  font-weight: 700;
+  color: var(--content-primary);
+  background: var(--surface-raised);
+  border: 1px solid var(--border-default);
+  border-radius: $radius-pill;
+  box-shadow: var(--shadow-raised);
+  animation: help-back-in 160ms ease-out;
+
+  &:focus-visible {
+    box-shadow:
+      0 0 0 var(--focus-ring-gap) var(--focus-ring-inner),
+      var(--shadow-raised);
+  }
+
+  @include from($bp-tablet) {
+    bottom: max(24px, env(safe-area-inset-bottom));
+  }
+
+  @include reduced-motion {
+    animation: none;
+  }
+
+  // The index is always on screen in the side column.
+  @container help (min-width: #{$help-two-columns}) {
+    display: none;
+  }
+}
+
+@keyframes help-back-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (hover: hover) {
+  .help__back:hover {
+    background: var(--surface-subtle);
+  }
+
+  .help__toc-link:hover .help__toc-title,
+  .help__toc-step:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+  }
+
+  .help__toc-step:hover {
+    color: var(--content-primary);
+  }
+}
+
+// --- Sections and steps ----------------------------------------------------------------
+
+.help__section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-top: 16px;
+  scroll-margin-top: calc(var(--shell-sticky-top) + 16px);
+  border-top: 1px solid var(--border-default);
+}
+
+.help__section-header {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.help__section-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+}
+
+.help__section-title {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+
+  @include from($bp-tablet) {
+    font-size: 24px;
+  }
+}
+
+.help__section-intro {
+  max-width: 68ch;
+  line-height: 1.5;
+  color: var(--content-secondary);
+}
+
+.help__steps {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.help__step-item {
+  scroll-margin-top: calc(var(--shell-sticky-top) + 16px);
+}
+
+.help__step {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.help__step-header {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.help__step-number {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  font-weight: 700;
+  color: var(--content-on-action);
+  background: var(--action-primary);
+  border-radius: $radius-pill;
+}
+
+.help__step-title {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.help__text {
+  max-width: 72ch;
+  line-height: 1.6;
+  color: var(--content-primary);
+}
+
+// --- Screenshot and its legend ---------------------------------------------------------
+
+.help__figure {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 4px 0 0;
+}
+
+.help__shot {
+  display: block;
+  overflow: hidden;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-default);
+  border-radius: $radius-md;
+}
+
+.help__shot--phone {
+  align-self: center;
+  width: 100%;
+  max-width: 320px;
+}
+
+.help__image {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.help__legend {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.help__legend-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--content-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.help__marks {
+  display: grid;
+  gap: 8px 24px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  counter-reset: mark;
+
+  @include from($bp-tablet) {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.help__mark {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--content-primary);
+  counter-increment: mark;
+
+  // Same numbers as the rings drawn on the screenshot.
+  &::before {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    font-size: 13px;
+    font-weight: 700;
+    content: counter(mark);
+    background: var(--surface-subtle);
+    border: 1.5px solid var(--border-input);
+    border-radius: $radius-pill;
+  }
+}
+
+.help__notes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}

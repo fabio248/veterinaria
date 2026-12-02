@@ -13,15 +13,14 @@
  * - Shared with the browser if forms reuse it: no Node-only APIs.
  */
 import { z } from "zod";
-import { ConsultationStatus } from "@/generated/prisma/enums";
+import { ConsultationStatus, DehydrationLevel, MucousMembraneColor, VisitReason } from "@/generated/prisma/enums";
+import { closingFieldErrors, type ClosingSnapshot } from "../closing";
 import {
-  CLOSING_REQUIRED_FIELDS,
   CONSULTATION_LIMITS,
   CONSULTATION_PAGE_SIZE,
   PHYSICAL_EXAM_STATUS,
-  type ClosingRequiredField,
 } from "../constants";
-import { ConsultationValidationError, type ConsultationFieldErrors } from "../errors";
+import { ConsultationValidationError } from "../errors";
 
 // ---------------------------------------------------------------------------
 // Building blocks
@@ -113,6 +112,20 @@ const attendedAtSchema = z
     error: INVALID_ATTENDED_AT,
   })
   .transform((value) => (value instanceof Date ? value : new Date(value)));
+
+const INVALID_FOLLOW_UP = "La fecha de seguimiento debe ser una fecha válida (AAAA-MM-DD).";
+
+/** A calendar date (clinic-local), stored as DATE: "2027-01-15" or a Date. */
+const nullableDateSchema = z
+  .union([z.date({ error: INVALID_FOLLOW_UP }), z.iso.date({ error: INVALID_FOLLOW_UP })], { error: INVALID_FOLLOW_UP })
+  .transform((value) => (value instanceof Date ? value : new Date(`${value}T00:00:00.000Z`)))
+  .nullable();
+
+/** Motivos: known values only, each at most once (stored in the given order). */
+const reasonsSchema = z
+  .array(z.enum(VisitReason, { error: "Un motivo de la consulta no es válido." }), { error: "Los motivos deben ser una lista." })
+  .max(Object.keys(VisitReason).length, "Hay demasiados motivos.")
+  .transform((reasons) => [...new Set(reasons)]);
 
 const expectedVersionSchema = z
   .number({ error: "Indica la versión de la consulta que estás editando." })
@@ -226,11 +239,17 @@ const clinicalFieldsShape = {
   objective: nullableText("La sección objetiva", CONSULTATION_LIMITS.longText).optional(),
   diagnosis: nullableText("El diagnóstico", CONSULTATION_LIMITS.longText).optional(),
   plan: nullableText("El plan", CONSULTATION_LIMITS.longText).optional(),
+  reasons: reasonsSchema.optional(),
+  vaccines: nullableText("Las vacunas aplicadas", CONSULTATION_LIMITS.shortText).optional(),
+  antiparasitic: nullableText("El antiparasitario aplicado", CONSULTATION_LIMITS.shortText).optional(),
+  followUpDate: nullableDateSchema.optional(),
   weightKg: nullableMeasurement("El peso").optional(),
   temperatureC: nullableMeasurement("La temperatura").optional(),
   heartRateBpm: nullableCount("La frecuencia cardiaca").optional(),
   respiratoryRateRpm: nullableCount("La frecuencia respiratoria").optional(),
   capillaryRefillSec: nullableMeasurement("El tiempo de llenado capilar").optional(),
+  mucousMembranes: z.enum(MucousMembraneColor, { error: "La coloración de mucosas no es válida." }).nullable().optional(),
+  dehydration: z.enum(DehydrationLevel, { error: "El porcentaje de deshidratación no es válido." }).nullable().optional(),
   physicalExam: physicalExamSchema.nullable().optional(),
   extraData: extraDataSchema.nullable().optional(),
   /** Required column: can be changed, never cleared. */
@@ -290,27 +309,7 @@ export function pickConsultationChanges(input: ConsultationChanges): Consultatio
 // Closing rule
 // ---------------------------------------------------------------------------
 
-const CLOSING_MESSAGES: Record<ClosingRequiredField, string> = {
-  chiefComplaint: "Escribe el motivo de consulta para cerrarla.",
-  diagnosis: "Escribe el diagnóstico para cerrar la consulta (puede ser provisional).",
-  plan: "Escribe el plan para cerrar la consulta (puede ser provisional).",
-};
-
-export type ClosingSnapshot = Record<ClosingRequiredField, string | null>;
-
-/**
- * Field errors for closing, on the merged state: a field sent in `changes`
- * (including null) replaces the stored one; an absent field keeps it.
- * Vital signs are never required. Returns null when the consultation can close.
- */
-export function closingFieldErrors(stored: ClosingSnapshot, changes: ConsultationChanges): ConsultationFieldErrors | null {
-  const errors: ConsultationFieldErrors = {};
-  for (const field of CLOSING_REQUIRED_FIELDS) {
-    const value = changes[field] !== undefined ? changes[field] : stored[field];
-    if (!value || value.trim() === "") errors[field] = [CLOSING_MESSAGES[field]];
-  }
-  return Object.keys(errors).length > 0 ? errors : null;
-}
+export { closingFieldErrors, type ClosingSnapshot } from "../closing";
 
 /** Throws ConsultationValidationError unless the merged state can close. */
 export function assertClosable(stored: ClosingSnapshot, changes: ConsultationChanges): void {
