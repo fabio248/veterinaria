@@ -16,11 +16,10 @@ import { focusOnMount } from '@/lib/dom/focus-on-mount'
 import { api } from '@/lib/http/api-client'
 import { API_ROUTES, ROUTES } from '@/lib/routes'
 import { MOVE_DIRECTION, QUEUE_ACTION, type MoveDirection, type QueueAction } from '@/modules/queue/constants'
+import { queueKeys } from '@/modules/queue/query/queue.query'
 import type { QueueActionResult, QueueEntryView } from '@/modules/queue/schema/queue.schema'
 
 import styles from './entry-detail.module.scss'
-
-export const QUEUE_QUERY_KEY = ['queue', 'today'] as const
 
 /** The signed-in user, as far as the queue's hand-off rules care. */
 export type QueueViewer = { id: string; canSupervise: boolean }
@@ -101,7 +100,7 @@ export function EntryDetail({
       }
       if (cmd.kind === 'action') onDone(copy.done[cmd.action](entry.turnNumber))
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: QUEUE_QUERY_KEY }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queueKeys.all }),
   })
 
   const run = (cmd: Command) => command.mutate(cmd)

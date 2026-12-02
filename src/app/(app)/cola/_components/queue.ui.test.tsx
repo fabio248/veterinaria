@@ -1,12 +1,12 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { PatientSex, PatientSpecies, QueueStatus, VisitReason } from '@/generated/prisma/enums'
+import { queueKeys } from '@/modules/queue/query/queue.query'
 import type { QueueEntryView, QueueSnapshot } from '@/modules/queue/schema/queue.schema'
+import { createTestQueryClient, renderWithQueryClient } from '@/test/query-client'
 
-import { QUEUE_QUERY_KEY } from './EntryDetail'
 import { QueueBoard } from './QueueBoard'
 import { QueueRow } from './QueueRow'
 import { nextToCall } from './queue-views'
@@ -80,14 +80,15 @@ function snapshot(overrides: Partial<QueueSnapshot> = {}): QueueSnapshot {
   }
 }
 
-function renderBoard(initial: QueueSnapshot = snapshot()) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  const view = render(
-    <QueryClientProvider client={client}>
-      <QueueBoard initialSnapshot={initial} viewer={VIEWER} />
-    </QueryClientProvider>,
-  )
-  return { ...view, client }
+/** The board as the page hands it over: the server's snapshot already in the query cache. */
+function seededClient(initial: QueueSnapshot) {
+  const client = createTestQueryClient()
+  client.setQueryData(queueKeys.today(), initial, { updatedAt: Date.parse(initial.serverNow) })
+  return client
+}
+
+function renderBoard(initial: QueueSnapshot = snapshot(), viewer = VIEWER) {
+  return renderWithQueryClient(<QueueBoard viewer={viewer} />, { client: seededClient(initial) })
 }
 
 beforeEach(() => {
@@ -276,7 +277,7 @@ describe('QueueBoard detail focus', () => {
     // Another phone deleted the patient: the next snapshot no longer has the entry.
     const current = snapshot()
     act(() => {
-      client.setQueryData(QUEUE_QUERY_KEY, {
+      client.setQueryData(queueKeys.today(), {
         ...current,
         waiting: current.waiting.filter((item) => item.patient.name !== 'Canela'),
       })
@@ -306,23 +307,18 @@ describe('QueueBoard consultation hand-off', () => {
 
   function renderInConsultation(attending: { id: string; displayName: string }, viewer = VIEWER) {
     navigation.search = 'ver=en-atencion'
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    render(
-      <QueryClientProvider client={client}>
-        <QueueBoard
-          initialSnapshot={snapshot({
-            inConsultation: [
-              entry(8, 'Michi', {
-                status: QueueStatus.IN_CONSULTATION,
-                startedAt: '2026-12-01T16:30:00.000Z',
-                visitId: 'v8',
-                attendingBy: attending,
-              }),
-            ],
-          })}
-          viewer={viewer}
-        />
-      </QueryClientProvider>,
+    renderBoard(
+      snapshot({
+        inConsultation: [
+          entry(8, 'Michi', {
+            status: QueueStatus.IN_CONSULTATION,
+            startedAt: '2026-12-01T16:30:00.000Z',
+            visitId: 'v8',
+            attendingBy: attending,
+          }),
+        ],
+      }),
+      viewer,
     )
   }
 

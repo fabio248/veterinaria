@@ -23,6 +23,15 @@ export function prefetchFromServer<TData>(queryKey: QueryKey, load: () => Promis
   return getRequestQueryClient().prefetchQuery({ queryKey, queryFn: load })
 }
 
+/**
+ * Like `prefetchFromServer`, but returns the data and **throws** when the load fails, as awaiting
+ * the service did: the route's error boundary handles it, and the client never starts without data
+ * (so it can read it with `useSuspenseQuery` and no pending state).
+ */
+export function fetchFromServer<TData>(queryKey: QueryKey, load: () => Promise<TData>): Promise<TData> {
+  return getRequestQueryClient().fetchQuery({ queryKey, queryFn: load })
+}
+
 /** Hands this request's prefetched queries to the client components inside it. */
 export function HydrateClient({ children }: { children: ReactNode }) {
   return <HydrationBoundary state={dehydrate(getRequestQueryClient())}>{children}</HydrationBoundary>
