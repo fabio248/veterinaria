@@ -1,17 +1,17 @@
 "use client";
 
-import { useActionState } from "react";
+import { useMutation } from "@tanstack/react-query";
 import { Button, Field, LiveAlert, PasswordInput } from "@/components/ui";
 import { authCopy } from "@/i18n/es/auth";
-import { changeOwnPassword } from "@/lib/auth/password-actions";
-import type { ChangePasswordFormState } from "@/lib/users/types";
+import { formResult } from "@/lib/query/form-result";
+import { userMutations } from "@/lib/users/query/users.query";
 import styles from "./change-password.module.scss";
 
-const initialState: ChangePasswordFormState = {};
 const copy = authCopy.accountPassword;
 
 export function ChangePasswordForm({ email }: { email: string }) {
-  const [state, formAction, pending] = useActionState(changeOwnPassword, initialState);
+  const change = useMutation(userMutations.changeOwnPassword());
+  const state = formResult(change);
   const errors = state.fieldErrors ?? {};
   const alert = state.error
     ? ({ tone: "error", message: state.error } as const)
@@ -19,9 +19,16 @@ export function ChangePasswordForm({ email }: { email: string }) {
       ? ({ tone: "success", message: state.success } as const)
       : null;
 
+  function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (change.isPending) return;
+    const form = event.currentTarget;
+    // The fields clear only after a successful change; on an error they keep what was typed.
+    change.mutate(new FormData(form), { onSuccess: (result) => result.success && form.reset() });
+  }
+
   return (
-    // Keyed on the result so the fields clear after a successful change.
-    <form key={state.success} action={formAction} className={styles.form} noValidate>
+    <form onSubmit={submit} className={styles.form} noValidate>
       <input type="email" name="username" value={email} autoComplete="username" readOnly hidden />
       <Field id="currentPassword" label={copy.currentPassword} error={errors.currentPassword} required>
         <PasswordInput name="currentPassword" autoComplete="current-password" />
@@ -34,8 +41,8 @@ export function ChangePasswordForm({ email }: { email: string }) {
       </Field>
       <LiveAlert alert={alert} />
       <div className={styles.actions}>
-        <Button type="submit" loading={pending}>
-          {pending ? copy.submitting : copy.submit}
+        <Button type="submit" loading={change.isPending}>
+          {change.isPending ? copy.submitting : copy.submit}
         </Button>
       </div>
     </form>

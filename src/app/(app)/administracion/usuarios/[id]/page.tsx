@@ -4,7 +4,6 @@ import { Alert, Avatar, Card, CardHeader, PageContainer, PageHeader } from "@/co
 import { requirePagePermission } from "@/lib/auth/authorize";
 import { ROUTES } from "@/lib/routes";
 import { PASSWORD_LINK_TTL_HOURS } from "@/lib/auth/password-links";
-import { sendUserPasswordLink, setUserActive, updateUser } from "@/lib/users/actions";
 import { getUserDetail, listRoleOptions } from "@/lib/users/queries";
 import { UserStatusBadge } from "../UserStatusBadge";
 import { ActiveToggleForm } from "./ActiveToggleForm";
@@ -56,14 +55,14 @@ export default async function EditUserPage({ params, searchParams }: PageProps<"
       <div className={styles["edit-layout"]}>
         <Card as="section" aria-labelledby="edit-title">
           <CardHeader titleId="edit-title" title="Datos del usuario" />
-          <EditUserForm user={user} roles={roles} action={updateUser.bind(null, user.id)} />
+          <EditUserForm user={user} roles={roles} />
         </Card>
 
         <div className={styles["edit-layout__side"]}>
           <Card as="section" aria-labelledby="password-title">
             <CardHeader titleId="password-title" title="Contraseña" description={passwordDescription(user)} />
             <PasswordLinkForm
-              action={sendUserPasswordLink.bind(null, user.id)}
+              userId={user.id}
               hasPassword={user.hasPassword}
               disabled={!user.active}
             />
@@ -81,9 +80,9 @@ export default async function EditUserPage({ params, searchParams }: PageProps<"
             />
             <ActiveToggleForm
               key={String(user.active)}
+              userId={user.id}
               userName={user.name}
               active={user.active}
-              action={setUserActive.bind(null, user.id, !user.active)}
             />
           </Card>
         </div>
