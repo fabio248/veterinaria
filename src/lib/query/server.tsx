@@ -17,19 +17,16 @@ export const getRequestQueryClient: () => QueryClient = cache(makeQueryClient)
  * server component already has the user and the service. The client's `queryOptions` (same key)
  * refetch through the API later.
  *
- *   await prefetchFromServer(queueKeys.today(), () => queueService.snapshot())
+ * Don't await it: the query is dehydrated while pending and streams to the client, so the page
+ * renders right away and a client that already holds the key (a return visit) shows it with no
+ * pending state. The reading component sits in a `<Suspense>` whose fallback is its skeleton, and
+ * the page has no route `loading.tsx` (that would show the skeleton on every navigation). A failed
+ * load rejects the client's query, which throws to the error boundary.
+ *
+ *   void prefetchFromServer(queueKeys.today(), () => queueService.snapshot())
  */
 export function prefetchFromServer<TData>(queryKey: QueryKey, load: () => Promise<TData>): Promise<void> {
   return getRequestQueryClient().prefetchQuery({ queryKey, queryFn: load })
-}
-
-/**
- * Like `prefetchFromServer`, but returns the data and **throws** when the load fails, as awaiting
- * the service did: the route's error boundary handles it, and the client never starts without data
- * (so it can read it with `useSuspenseQuery` and no pending state).
- */
-export function fetchFromServer<TData>(queryKey: QueryKey, load: () => Promise<TData>): Promise<TData> {
-  return getRequestQueryClient().fetchQuery({ queryKey, queryFn: load })
 }
 
 /** Hands this request's prefetched queries to the client components inside it. */

@@ -7,7 +7,7 @@ Sources: [TanStack Query v5 docs](https://tanstack.com/query/latest/docs/framewo
 | Data | Owner |
 |---|---|
 | Read-only page data that no client component reads (bitácora, user list, consultation detail) | The server component calls the service directly. Its loading UI is the route's `loading.tsx` skeleton. |
-| Data a client component reads, refetches or polls (queue, arrival search, owner lookup) | `useQuery` with the module's `queryOptions`. If the page has it on the server, prefetch + `HydrateClient` (below), never `initialData` props. |
+| Data a client component reads, refetches or polls (queue, arrival search, owner lookup) | `useQuery` with the module's `queryOptions`. If the page has it on the server, a streamed prefetch + `HydrateClient` (below), never `initialData` props, and no route `loading.tsx`. |
 | Every write from a client component (API route **or** server action) | `useMutation`. Its success invalidates the keys it touches. |
 | The public auth forms (login, set password) | Server action + `useActionState`: they must work before JS loads. |
 
@@ -58,22 +58,28 @@ export const queueQueries = {
 ### Server prefetch + hydration
 
 ```tsx
-// page.tsx (server component)
+// page.tsx (server component). No route loading.tsx next to it.
 import { HydrateClient, prefetchFromServer } from '@/lib/query/server'
 
 export default async function QueuePage() {
   await requirePagePermission('queue:manage')
-  await prefetchFromServer(queueKeys.today(), () => queueService.snapshot())
+  void prefetchFromServer(queueKeys.today(), () => queueService.snapshot()) // streamed, not awaited
   return (
     <HydrateClient>
-      <QueueBoard />
+      <Suspense fallback={<QueueBoardSkeleton />}>
+        <QueueBoard />
+      </Suspense>
     </HydrateClient>
   )
 }
 
 // QueueBoard.tsx (client): reads the hydrated cache, then polls through the API
-const queue = useQuery(queueQueries.today())
+const queue = useSuspenseQuery(queueQueries.today())
 ```
+
+- **Don't await the prefetch.** The pending query streams to the client. A return visit renders at once from the data the browser already holds; awaiting would make every navigation wait for the database.
+- **No route `loading.tsx` for such a page.** Next shows a route's `loading.tsx` on every navigation, even when the cache has the data. The skeleton is the reading component's Suspense fallback, so only a first visit (empty cache) sees it.
+- **Add an `error.tsx`** (`cola/error.tsx`): a failed load rejects the query in the browser. Its «Reintentar» calls `useQueryErrorResetBoundary().reset()` and then `retry()`.
 
 ### Mutation (API route or server action)
 
