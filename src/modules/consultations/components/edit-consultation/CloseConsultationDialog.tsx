@@ -4,21 +4,18 @@ import { useRef } from "react";
 import { Alert, Button } from "@/components/ui";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { closingFieldErrors } from "../../closing";
-import { CLOSING_REQUIRED_FIELDS, type ClosingRequiredField } from "../../constants";
-import { SOAP_FIELDS } from "../../ui/clinical-catalog";
+import { RULE_FIELD_LABELS } from "../../ui/clinical-catalog";
+import { closingSnapshotFromValues, type ConsultationFormValues } from "../../ui/form-model";
 import dialogStyles from "./close-dialog.module.scss";
 
 export type MissingClosingField = { field: string; label: string; message: string };
 
-const FIELD_LABELS: ReadonlyMap<string, string> = new Map(SOAP_FIELDS.map((field) => [field.key, field.label]));
-
-/** Required fields still blank in the form, checked with the schema's own closing rule (the server re-checks). */
-export function missingClosingFields(text: Record<ClosingRequiredField, string>): MissingClosingField[] {
-  const current = Object.fromEntries(CLOSING_REQUIRED_FIELDS.map((field) => [field, text[field]])) as Record<ClosingRequiredField, string>;
-  const errors = closingFieldErrors(current, {}) ?? {};
+/** Required fields still blank for the form's motivos, with the server's own closing rule (it re-checks). */
+export function missingClosingFields(values: ConsultationFormValues): MissingClosingField[] {
+  const errors = closingFieldErrors(closingSnapshotFromValues(values), {}) ?? {};
   return Object.entries(errors).map(([field, messages]) => ({
     field,
-    label: FIELD_LABELS.get(field) ?? field,
+    label: RULE_FIELD_LABELS[field] ?? field,
     message: messages?.join(" ") ?? "",
   }));
 }

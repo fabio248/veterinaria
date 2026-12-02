@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
+import type { VisitReason } from "@/generated/prisma/enums";
 import type { ConsultationActionResult, ConsultationWriteReceipt } from "../../actions/action-result";
 import type { ConsultationTextField, ConsultationVitalField, PhysicalExamStatus } from "../../constants";
 import type { ConsultationFieldErrors } from "../../errors";
@@ -21,7 +22,8 @@ import {
 import { SAVING_STATUS, statusFromResult, type SaveKind } from "../../ui/form-status";
 
 export type UseConsultationFormOptions =
-  | { mode: "create"; patientId: string }
+  /** `initialReasons`: the arrival's motivos, prefilled (not a pending change). */
+  | { mode: "create"; patientId: string; initialReasons?: readonly VisitReason[] }
   | { mode: "edit"; detail: ConsultationDetail };
 
 /** What a save submitted: the payload and the values it was built from. */
@@ -45,7 +47,7 @@ export type PreparedSave = { kind: SaveKind; input: Record<string, unknown>; sna
 export function useConsultationForm(options: UseConsultationFormOptions) {
   // Lazy: the baseline is built once, on mount. `baseline` is still the initial one on that render.
   const [baseline, setBaseline] = useState<ConsultationFormBaseline>(() =>
-    options.mode === "edit" ? baselineFromDetail(options.detail) : emptyBaseline(),
+    options.mode === "edit" ? baselineFromDetail(options.detail) : emptyBaseline(options.initialReasons),
   );
   const [values, setValues] = useState<ConsultationFormValues>(() => baseline.values);
   const [version, setVersion] = useState(options.mode === "edit" ? options.detail.version : 0);
@@ -70,6 +72,20 @@ export function useConsultationForm(options: UseConsultationFormOptions) {
   const setVital = useCallback(
     (field: ConsultationVitalField, value: string) => {
       if (!readOnly) setValues((current) => ({ ...current, vitals: { ...current.vitals, [field]: value } }));
+    },
+    [readOnly],
+  );
+
+  const setReasons = useCallback(
+    (reasons: VisitReason[]) => {
+      if (!readOnly) setValues((current) => ({ ...current, reasons }));
+    },
+    [readOnly],
+  );
+
+  const setFollowUpDate = useCallback(
+    (followUpDate: string) => {
+      if (!readOnly) setValues((current) => ({ ...current, followUpDate }));
     },
     [readOnly],
   );
@@ -166,6 +182,8 @@ export function useConsultationForm(options: UseConsultationFormOptions) {
     conflictVersion,
     setText,
     setVital,
+    setReasons,
+    setFollowUpDate,
     setExamStatus,
     setExamNotes,
     prepare,

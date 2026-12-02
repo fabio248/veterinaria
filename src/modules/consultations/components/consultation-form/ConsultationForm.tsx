@@ -1,7 +1,15 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { CONSULTATION_VITAL_FIELDS } from "../../constants";
+import type { ConsultationFieldErrors } from "../../errors";
+import { openSections, requiredFields, type FormSection } from "../../reason-rules";
+import { SOAP_FIELDS } from "../../ui/clinical-catalog";
+import type { ConsultationFormBaseline } from "../../ui/form-model";
 import { FormStatus } from "../form/FormStatus";
+import { FollowUpSection } from "./FollowUpSection";
+import { PreventiveSection } from "./PreventiveSection";
+import { ReasonsSection } from "./ReasonsSection";
 import styles from "./consultation-form.module.scss";
 import { PhysicalExamSection } from "./PhysicalExamSection";
 import { SoapSection } from "./SoapSection";
@@ -32,8 +40,49 @@ export type ConsultationFormProps = {
   statusDetails?: ReactNode;
 };
 
+/** Fields of each section, to open a collapsed one that holds a server error. */
+const SECTION_FIELDS: Record<FormSection, readonly string[]> = {
+  vaccines: ["vaccines"],
+  antiparasitic: ["antiparasitic"],
+  soap: SOAP_FIELDS.map((field) => field.key),
+  followUp: ["followUpDate"],
+  vitals: CONSULTATION_VITAL_FIELDS,
+  physicalExam: ["physicalExam"],
+};
+
 /**
- * The reusable consultation form: SOAP, vital signs and physical exam, plus
+ * Whether a section held data when the form was loaded or last saved. Read from the baseline,
+ * not the live values, so a collapsed section never turns into a card while the user types in it.
+ */
+function storedData(section: FormSection, baseline: ConsultationFormBaseline): boolean {
+  const { text, vitals, followUpDate } = baseline.values;
+  switch (section) {
+    case "vaccines":
+    case "antiparasitic":
+      return text[section] !== "";
+    case "soap":
+      return SOAP_FIELDS.some(({ key }) => text[key] !== "");
+    case "followUp":
+      return followUpDate !== "";
+    case "vitals":
+      return CONSULTATION_VITAL_FIELDS.some((key) => vitals[key] !== "");
+    case "physicalExam":
+      return baseline.storedExam !== null;
+  }
+}
+
+function hasErrors(section: FormSection, errors: ConsultationFieldErrors): boolean {
+  return SECTION_FIELDS[section].some((field) => (errors[field as keyof ConsultationFieldErrors]?.length ?? 0) > 0);
+}
+
+/** Open sections first, collapsed ones after, each group in FORM_SECTIONS order. */
+function ordered(sections: readonly FormSection[], isOpen: (section: FormSection) => boolean): FormSection[] {
+  return [...sections.filter(isOpen), ...sections.filter((section) => !isOpen(section))];
+}
+
+/**
+ * The reusable consultation form: motivos, then SOAP, preventive applications,
+ * follow-up, vital signs and physical exam, plus
  * one form-level status region and a pending-changes indicator. It renders
  * the state of useConsultationForm and calls no server code.
  *
@@ -55,6 +104,58 @@ export function ConsultationForm({
   statusDetails,
 }: ConsultationFormProps) {
   const disabled = form.readOnly || busy || disabledByScreen;
+  const required = requiredFields(form.values.reasons);
+  const usual = openSections(form.values.reasons);
+  const isOpen = (section: FormSection) => usual.has(section) || hasErrors(section, form.fieldErrors);
+  const frame = (section: FormSection) => ({
+    collapsed: !isOpen(section),
+    hasData: storedData(section, form.baseline),
+  });
+
+  function renderSection(section: FormSection) {
+    switch (section) {
+      case "vaccines":
+      case "antiparasitic":
+        return (
+          <PreventiveSection
+            key={section}
+            idPrefix={idPrefix}
+            field={section}
+            value={form.values.text[section]}
+            required={required.has(section)}
+            errors={form.fieldErrors}
+            onChange={(value) => form.setText(section, value)}
+            {...frame(section)}
+          />
+        );
+      case "soap":
+        return (
+          <SoapSection key={section} idPrefix={idPrefix} values={form.values.text} errors={form.fieldErrors} onChange={form.setText} required={required} {...frame(section)} />
+        );
+      case "followUp":
+        return (
+          <FollowUpSection key={section} idPrefix={idPrefix} value={form.values.followUpDate} errors={form.fieldErrors} onChange={form.setFollowUpDate} {...frame(section)} />
+        );
+      case "vitals":
+        return (
+          <VitalSignsSection key={section} idPrefix={idPrefix} values={form.values.vitals} errors={form.fieldErrors} onChange={form.setVital} required={required} {...frame(section)} />
+        );
+      case "physicalExam":
+        return (
+          <PhysicalExamSection
+            key={section}
+            idPrefix={idPrefix}
+            values={form.values.exam}
+            storedExam={form.baseline.storedExam}
+            errors={form.fieldErrors}
+            onStatusChange={form.setExamStatus}
+            onNotesChange={form.setExamNotes}
+            {...frame(section)}
+          />
+        );
+    }
+  }
+
   return (
     <form
       className={styles.form}
@@ -74,19 +175,12 @@ export function ConsultationForm({
       )}
       {/* Unnamed on purpose: it only disables every control at once; each section is its own labelled region. */}
       <fieldset className={styles.fields} disabled={disabled}>
-        <SoapSection idPrefix={idPrefix} values={form.values.text} errors={form.fieldErrors} onChange={form.setText} />
-        {/* Second column on a wide desktop (SOAP on the left); stacked under SOAP otherwise. */}
-        <div className={styles.side}>
-          <VitalSignsSection idPrefix={idPrefix} values={form.values.vitals} errors={form.fieldErrors} onChange={form.setVital} />
-          <PhysicalExamSection
-            idPrefix={idPrefix}
-            values={form.values.exam}
-            storedExam={form.baseline.storedExam}
-            errors={form.fieldErrors}
-            onStatusChange={form.setExamStatus}
-            onNotesChange={form.setExamNotes}
-          />
+        <div className={styles.reasons}>
+          <ReasonsSection idPrefix={idPrefix} value={form.values.reasons} errors={form.fieldErrors} onChange={form.setReasons} />
         </div>
+        {/* Two columns on a wide desktop: what the vet writes | measurements; stacked otherwise. */}
+        <div className={styles.side}>{ordered(["vaccines", "antiparasitic", "soap", "followUp"], isOpen).map(renderSection)}</div>
+        <div className={styles.side}>{ordered(["vitals", "physicalExam"], isOpen).map(renderSection)}</div>
       </fieldset>
       <div className={styles.footer}>
         {/* The only live region of the form: one announcement per save. */}

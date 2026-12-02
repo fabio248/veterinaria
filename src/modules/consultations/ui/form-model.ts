@@ -23,6 +23,9 @@ import {
   type ConsultationVitalField,
   type PhysicalExamStatus,
 } from "../constants";
+import type { VisitReason } from "@/generated/prisma/enums";
+import type { ClosingSnapshot } from "../closing";
+import { RULE_FIELDS } from "../reason-rules";
 import type { ConsultationDetail } from "../types";
 import { PHYSICAL_EXAM_SYSTEMS, statusAdmitsNotes, type PhysicalExamSystemKey } from "./clinical-catalog";
 
@@ -37,6 +40,10 @@ export type ConsultationFormValues = {
   text: Record<ConsultationTextField, string>;
   vitals: Record<ConsultationVitalField, string>;
   exam: Record<PhysicalExamSystemKey, ExamEntryValue>;
+  /** Motivos, in the order they were picked. */
+  reasons: VisitReason[];
+  /** "YYYY-MM-DD" from the date input, or "". */
+  followUpDate: string;
 };
 
 /** What the form compares against: the loaded or last saved state. */
@@ -50,6 +57,8 @@ export type ConsultationFormBaseline = {
 export type ConsultationFormChanges = Partial<Record<ConsultationTextField, string | null>> &
   Partial<Record<ConsultationVitalField, string | null>> & {
     physicalExam?: Record<string, unknown> | null;
+    reasons?: VisitReason[];
+    followUpDate?: string | null;
   };
 
 const CATALOG_KEYS: ReadonlySet<string> = new Set(PHYSICAL_EXAM_SYSTEMS.map((system) => system.key));
@@ -59,8 +68,10 @@ function mapKeys<K extends string, V>(keys: readonly K[], value: (key: K) => V):
   return Object.fromEntries(keys.map((key) => [key, value(key)])) as Record<K, V>;
 }
 
-export function emptyFormValues(): ConsultationFormValues {
+export function emptyFormValues(reasons: readonly VisitReason[] = []): ConsultationFormValues {
   return {
+    reasons: [...reasons],
+    followUpDate: "",
     text: mapKeys(CONSULTATION_TEXT_FIELDS, () => ""),
     vitals: mapKeys(CONSULTATION_VITAL_FIELDS, () => ""),
     exam: mapKeys(
@@ -70,8 +81,13 @@ export function emptyFormValues(): ConsultationFormValues {
   };
 }
 
-export function emptyBaseline(): ConsultationFormBaseline {
-  return { values: emptyFormValues(), storedExam: null };
+/**
+ * A new consultation's baseline. `reasons` are the arrival's motivos, prefilled: they are the
+ * starting point, not a pending change (leaving asks nothing), but a create sends them
+ * (buildCreateInput compares with an empty baseline).
+ */
+export function emptyBaseline(reasons: readonly VisitReason[] = []): ConsultationFormBaseline {
+  return { values: emptyFormValues(reasons), storedExam: null };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -95,6 +111,8 @@ function numberToText(value: number | null): string {
 export function baselineFromDetail(detail: ConsultationDetail): ConsultationFormBaseline {
   const storedExam = isRecord(detail.physicalExam) ? (detail.physicalExam as Record<string, unknown>) : null;
   const values: ConsultationFormValues = {
+    reasons: [...detail.reasons],
+    followUpDate: detail.followUpDate ? detail.followUpDate.toISOString().slice(0, 10) : "",
     text: mapKeys(CONSULTATION_TEXT_FIELDS, (field) => detail[field] ?? ""),
     vitals: mapKeys(CONSULTATION_VITAL_FIELDS, (field) => numberToText(detail[field])),
     exam: mapKeys(
@@ -165,6 +183,8 @@ export function formChanges(values: ConsultationFormValues, baseline: Consultati
   }
   const exam = buildPhysicalExam(values, baseline);
   if (stableStringify(exam) !== stableStringify(baseline.storedExam)) changes.physicalExam = exam;
+  if (values.reasons.join() !== baseline.values.reasons.join()) changes.reasons = values.reasons;
+  if (values.followUpDate !== baseline.values.followUpDate) changes.followUpDate = values.followUpDate || null;
   return changes;
 }
 
@@ -190,4 +210,13 @@ export function buildCloseInput(id: string, expectedVersion: number, values: Con
 /** The baseline after a successful save of `values` (what the server now holds, as the user typed it). */
 export function baselineAfterSave(values: ConsultationFormValues, previous: ConsultationFormBaseline): ConsultationFormBaseline {
   return { values, storedExam: buildPhysicalExam(values, previous) };
+}
+
+/** What the closing rule reads, from the form as it is now (blank text counts as missing). */
+export function closingSnapshotFromValues(values: ConsultationFormValues): ClosingSnapshot {
+  const all: Record<string, string> = { ...values.text, ...values.vitals };
+  return {
+    reasons: values.reasons,
+    ...(Object.fromEntries(RULE_FIELDS.map((field) => [field, all[field] ?? null])) as Record<(typeof RULE_FIELDS)[number], string | null>),
+  };
 }

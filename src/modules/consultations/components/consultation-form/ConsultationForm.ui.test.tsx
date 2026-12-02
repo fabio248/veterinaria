@@ -51,7 +51,9 @@ describe("structure and accessibility", () => {
     const names = Array.from(form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input, textarea"), (control) => control.name);
     const systems = ["piel_y_anexos", "ojos", "oidos", "cavidad_oral_y_dientes", "linfonodos", "cardiovascular", "respiratorio", "digestivo_abdomen", "urogenital", "musculoesqueletico", "nervioso"];
     expect(names).toEqual([
-      ...["chiefComplaint", "subjective", "objective", "diagnosis", "plan"].map((key) => `t-${key}`),
+      ...Array(7).fill("t-reasons"),
+      // Without motivos the consultation rule applies: SOAP and follow-up open, preventive sections collapsed after them.
+      ...["chiefComplaint", "subjective", "objective", "diagnosis", "plan", "followUpDate", "vaccines", "antiparasitic"].map((key) => `t-${key}`),
       ...["weightKg", "temperatureC", "heartRateBpm", "respiratoryRateRpm", "capillaryRefillSec"].map((key) => `t-${key}`),
       ...systems.flatMap((key) => Array(3).fill(`t-exam-${key}`)),
     ]);
@@ -127,10 +129,10 @@ describe("structure and accessibility", () => {
     expect(screen.getAllByRole("status")).toHaveLength(1);
   });
 
-  it("starts keyboard navigation at the chief complaint", async () => {
+  it("starts keyboard navigation at the motivos", async () => {
     render(<Harness options={editOptions()} />);
     await userEvent.tab();
-    expect(textbox("Motivo de consulta")).toHaveFocus();
+    expect(screen.getByRole("checkbox", { name: "Consulta" })).toHaveFocus();
   });
 });
 
@@ -428,5 +430,43 @@ describe("AUD-02: persisted vs locally retained exam observations", () => {
     const ears = group("Oídos");
     expect(within(ears).queryByText(SAVED_LABEL)).not.toBeInTheDocument();
     expect(within(ears).getByText(RETAINED)).toBeInTheDocument();
+  });
+});
+
+describe("sections by motivo", () => {
+  const collapsed = (title: string) => screen.getByText(title, { selector: "h2" }).closest("details");
+
+  it("a vaccine visit opens «Vacunas aplicadas» and marks it and the weight as required; SOAP and the exam stay collapsed", () => {
+    render(<Harness options={editOptions({ reasons: ["VACCINATION"], chiefComplaint: null, subjective: null })} />);
+    expect(screen.getByRole("region", { name: "Vacunas aplicadas" })).toBeInTheDocument();
+    expect(textbox(/Vacunas aplicadas/)).toHaveAccessibleDescription(/Obligatorio para cerrar/);
+    expect(textbox(/^Peso/)).toHaveAccessibleDescription(/Obligatorio para cerrar/);
+    expect(collapsed("Motivo y notas SOAP")).not.toHaveAttribute("open");
+    expect(collapsed("Examen físico por sistemas")).not.toHaveAttribute("open");
+  });
+
+  it("a collapsed section that already has data starts open, and can be expanded to record an unusual case", async () => {
+    render(<Harness options={editOptions({ reasons: ["VACCINATION"] })} />);
+    // The fixture has a chief complaint: SOAP holds data, so it starts open.
+    expect(collapsed("Motivo y notas SOAP")).toHaveAttribute("open");
+    const antiparasitic = collapsed("Antiparasitario aplicado")!;
+    expect(antiparasitic).not.toHaveAttribute("open");
+    await userEvent.click(within(antiparasitic).getByText("Antiparasitario aplicado", { selector: "h2" }));
+    expect(antiparasitic).toHaveAttribute("open");
+  });
+
+  it("toggling a motivo changes what is required, and is a pending change", async () => {
+    render(<Harness options={editOptions()} />);
+    expect(screen.queryByRole("region", { name: "Antiparasitario aplicado" })).toBeNull();
+    await userEvent.click(screen.getByRole("checkbox", { name: "Antiparasitario" }));
+    expect(screen.getByRole("region", { name: "Antiparasitario aplicado" })).toBeInTheDocument();
+    expect(harness.form.dirty).toBe(true);
+    expect(harness.form.changes).toEqual({ reasons: ["DEWORMING"] });
+  });
+
+  it("new consultation: the arrival's motivos are prefilled and nothing is pending", () => {
+    render(<Harness options={{ mode: "create", patientId: FIXTURE_PATIENT, initialReasons: ["DEWORMING"] }} />);
+    expect(screen.getByRole("checkbox", { name: "Antiparasitario" })).toBeChecked();
+    expect(harness.form.dirty).toBe(false);
   });
 });

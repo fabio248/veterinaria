@@ -442,12 +442,14 @@ export const helpSections: HelpSection[] = [
       {
         title: 'Llena el formulario',
         body: [
-          'Tiene tres partes: «Motivo y notas SOAP», «Signos vitales» y «Examen físico por sistemas». Puedes guardar el borrador incompleto y terminarlo después.',
+          'Arriba están los motivos de la visita, ya marcados con los que se eligieron en la llegada. Puedes cambiarlos: deciden qué secciones se muestran abiertas y qué campos se piden para cerrar.',
+          'Con «Vacunas» se piden «Vacunas aplicadas» y el peso; con «Antiparasitario», «Antiparasitario aplicado» y el peso; con «Consulta», «Control», «Cirugía» o «Emergencia», el motivo, el diagnóstico y el plan; con «Prequirúrgica», además, peso, temperatura y frecuencias. Si eliges varios, se piden todos.',
+          'Las secciones poco usuales para el motivo aparecen cerradas al final, con «Opcional». Ábrelas si necesitas anotar algo en ellas. Puedes guardar el borrador incompleto y terminarlo después.',
           'En el examen físico ningún sistema viene marcado: elige «Normal», «Anormal» o «No evaluado» solo en los que revisaste. «Anormal» abre un cuadro para los hallazgos.',
         ],
         image: { name: '13-consulta-formulario', alt: 'Formulario de consulta con el motivo, las notas SOAP, los signos vitales y el examen físico' },
         marks: [
-          '«Motivo de consulta». Junto con «A — Diagnóstico» y «P — Plan», es obligatorio para cerrar.',
+          'Los campos que se piden para cerrar dicen «Obligatorio para cerrar».',
           '«Signos vitales»: todos opcionales. Acepta coma o punto decimal (38,5 o 38.5).',
         ],
         notes: [
@@ -491,7 +493,7 @@ export const helpSections: HelpSection[] = [
       {
         title: 'Cierra la consulta',
         body: [
-          'En el formulario de la consulta (nueva o en edición), presiona «Cerrar consulta» y confirma con «Sí, cerrar consulta». Si falta el motivo, el diagnóstico o el plan, la app te dice cuál y te devuelve al formulario.',
+          'En el formulario de la consulta (nueva o en edición), presiona «Cerrar consulta» y confirma con «Sí, cerrar consulta». Si falta algún campo que pide el motivo de la visita, la app te dice cuál y te devuelve al formulario.',
           'Después vuelve al expediente y presiona «Marcar como atendido» para sacar al paciente de la cola. Si lo marcaste antes de tiempo, «Reabrir atención» lo devuelve a «En atención» el mismo día.',
         ],
         image: { name: '16-cerrar-consulta', alt: 'Diálogo de confirmación para cerrar la consulta' },

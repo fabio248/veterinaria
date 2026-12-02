@@ -6,6 +6,7 @@ import { BackLink, Button, ButtonLink } from "@/components/ui";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
+import type { VisitReason } from "@/generated/prisma/enums";
 import { ROUTES } from "@/lib/routes";
 import type { ConsultationActionErrorCode } from "../../actions/action-result";
 import type { createConsultationDraftAction } from "../../actions/consultation.actions";
@@ -61,6 +62,8 @@ export const LEAVE_PROMPTS = {
 export type NewConsultationFormProps = {
   /** From the server-side patient header, not from the URL. The action re-validates it. */
   patientId: string;
+  /** The motivos of the attendance in progress, prefilled (editable). */
+  initialReasons?: readonly VisitReason[];
   /** Heading and patient card, rendered by the server between the back link and the form. */
   intro?: ReactNode;
 };
@@ -84,9 +87,9 @@ type Intent = "draft" | "close";
  * reload / close are covered by beforeunload (useUnsavedChangesWarning). The
  * browser's Back button is not intercepted.
  */
-export function NewConsultationForm({ patientId, intro }: NewConsultationFormProps) {
+export function NewConsultationForm({ patientId, initialReasons, intro }: NewConsultationFormProps) {
   const router = useRouter();
-  const form = useConsultationForm({ mode: "create", patientId });
+  const form = useConsultationForm({ mode: "create", patientId, initialReasons });
   const [phase, setPhase] = useState<Phase>("idle");
   const [intent, setIntent] = useState<Intent>("draft");
   const [confirmingClose, setConfirmingClose] = useState(false);
@@ -227,7 +230,7 @@ export function NewConsultationForm({ patientId, intro }: NewConsultationFormPro
       {confirmingClose && (
         <CloseConsultationDialog
           creating
-          missing={missingClosingFields(form.values.text)}
+          missing={missingClosingFields(form.values)}
           hasPendingChanges={form.dirty}
           onConfirm={confirmClose}
           onCancel={cancelClose}
