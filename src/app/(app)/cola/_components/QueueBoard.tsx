@@ -8,6 +8,7 @@ import { Button, ButtonLink, Icon, SegmentedControl } from '@/components/ui'
 import { QueueStatus } from '@/generated/prisma/enums'
 import { useEscapeKey } from '@/hooks/useEscapeKey'
 import { useFocusRequest } from '@/hooks/useFocusRequest'
+import { useFocusTrap } from '@/hooks/useFocusTrap'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useNow } from '@/hooks/useNow'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
@@ -126,8 +127,15 @@ export function QueueBoard({ initialSnapshot }: { initialSnapshot: QueueSnapshot
   // The modal sheet covers the whole app: the shell chrome goes inert along with the list.
   const modalOpen = Boolean(selected) && detailIsModal
   useShellChromeInert(modalOpen)
-
-  useEscapeKey(Boolean(selectedId), () => closeDetail(selectedId))
+  // EntryDetail focuses its heading when it mounts; as a modal sheet, Tab then wraps inside it and
+  // Escape closes it. closeDetail decides where focus goes back.
+  const closeSelected = () => {
+    if (selectedId) closeDetail(selectedId)
+  }
+  const detailFocusTrap = useFocusTrap({ enabled: modalOpen, restoreFocus: false, onEscape: closeSelected })
+  // Beside the list (desktop), or with focus on <body>: Escape anywhere closes the detail, unless a
+  // popup is open on top (it closes first).
+  useEscapeKey(Boolean(selectedId), closeSelected)
 
   const restorePatient = useMutation({
     mutationFn: (patientId: string) => api.post(API_ROUTES.patientRestore(patientId), {}),
@@ -369,6 +377,7 @@ export function QueueBoard({ initialSnapshot }: { initialSnapshot: QueueSnapshot
         <>
           <div className={styles['queue-board__backdrop']} onClick={() => closeDetail(selected.id)} aria-hidden="true" />
           <aside
+            {...detailFocusTrap}
             className={styles['queue-board__detail']}
             role={detailIsModal ? 'dialog' : undefined}
             aria-modal={detailIsModal ? true : undefined}

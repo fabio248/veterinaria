@@ -1,26 +1,11 @@
 "use client";
 
+import { useRef } from "react";
 import { Alert, Button } from "@/components/ui";
+import { useFocusTrap } from "@/hooks/useFocusTrap";
 import dialogStyles from "./close-dialog.module.scss";
 
 export type MissingClosingField = { field: string; label: string; message: string };
-
-/**
- * Ref callback: opens the dialog as a modal when it mounts and closes it when it unmounts
- * (`open` as a fallback where showModal doesn't exist, e.g. jsdom). Focus goes to the safe choice.
- */
-function showModalOnMount(dialog: HTMLDialogElement | null) {
-  if (!dialog) return;
-  if (typeof dialog.showModal === "function") {
-    if (!dialog.open) dialog.showModal();
-  } else {
-    dialog.setAttribute("open", "");
-  }
-  dialog.querySelector<HTMLElement>("[data-initial-focus]")?.focus();
-  return () => {
-    if (typeof dialog.close === "function" && dialog.open) dialog.close();
-  };
-}
 
 export type CloseConsultationDialogProps = {
   /** Required fields still blank in the form (from the schema's own closing rule). */
@@ -32,23 +17,26 @@ export type CloseConsultationDialogProps = {
 };
 
 /**
- * Explicit confirmation of an irreversible close. A modal native <dialog>
- * (showModal when available; `open` as a fallback, e.g. in jsdom). Focus
- * starts on "Cancelar", so Enter or a stray click can't close the
- * consultation; Escape cancels. With missing required fields it explains
- * what's missing and offers no confirmation (the server validates anyway).
+ * Explicit confirmation of an irreversible close: a modal native <dialog>, rendered only while
+ * confirming. Focus starts on "Cancelar", so Enter or a stray click can't close the consultation;
+ * Escape cancels; Tab wraps inside it (useFocusTrap, which also opens and closes the <dialog>).
+ * With missing required fields it explains what's missing and offers no confirmation (the server
+ * validates anyway).
  */
 export function CloseConsultationDialog({ missing, hasPendingChanges, onConfirm, onCancel }: CloseConsultationDialogProps) {
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  // EditConsultationForm returns focus to «Cerrar consulta» itself, only after cancelling.
+  const focusTrap = useFocusTrap<HTMLDialogElement>({ initialFocusRef: cancelRef, restoreFocus: false, onEscape: onCancel });
   const canConfirm = missing.length === 0;
 
   return (
     <dialog
-      ref={showModalOnMount}
+      {...focusTrap}
       className={dialogStyles.dialog}
       aria-labelledby="cerrar-consulta-titulo"
       aria-describedby="cerrar-consulta-descripcion"
       onCancel={(event) => {
-        event.preventDefault(); // Escape: let React state close it
+        event.preventDefault(); // other close requests (Android back): let React state close it
         onCancel();
       }}
     >
@@ -71,7 +59,7 @@ export function CloseConsultationDialog({ missing, hasPendingChanges, onConfirm,
         )}
       </div>
       <div className={dialogStyles.actions}>
-        <Button data-initial-focus variant="ghost" onClick={onCancel}>
+        <Button ref={cancelRef} variant="ghost" onClick={onCancel}>
           {canConfirm ? "Cancelar" : "Volver al formulario"}
         </Button>
         {canConfirm && (

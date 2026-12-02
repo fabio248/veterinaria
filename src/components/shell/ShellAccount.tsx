@@ -1,9 +1,10 @@
 'use client'
 
-import type { MouseEvent, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 
 import { cx } from '@/components/ui/cx'
 import { shellCopy } from '@/i18n/es/shell'
+import { focusFirst } from '@/lib/dom/focus-trap'
 
 import { initials } from './nav'
 import styles from './shell-account.module.scss'
@@ -34,19 +35,40 @@ export function ShellAccountButton({ name, className }: ShellAccountButtonProps)
 
 /**
  * Account menu: a native popover (light dismiss, Escape and focus return come from the browser).
+ * Opening it moves focus to its first control. It is non-modal, so it doesn't trap focus: tabbing
+ * out of it closes it, like a menu, and so does following a link in it («Cambiar contraseña»).
  * Under the phone header's avatar; next to the sidebar's avatar from the tablet breakpoint.
  * Rendered outside the header and sidebar so it isn't made inert with them.
  */
 export function ShellAccountPanel({ children }: { children: ReactNode }) {
-  // A link in the menu («Cambiar contraseña») navigates without a click outside: close it on the click.
-  const closeOnLinkClick = (event: MouseEvent<HTMLDivElement>) => {
-    const panel = event.currentTarget
-    if ((event.target as Element).closest('a[href]') && panel.matches(':popover-open')) panel.hidePopover()
-  }
-
   return (
-    // The panel isn't interactive itself: it only sees the clicks of the links inside it.
-    <div id={ACCOUNT_MENU_ID} popover="auto" onClick={closeOnLinkClick} className={styles['shell-account__panel']}>
+    <div
+      id={ACCOUNT_MENU_ID}
+      popover="auto"
+      tabIndex={-1}
+      className={styles['shell-account__panel']}
+      onToggle={(event) => {
+        // The browser leaves focus on the avatar button: move it into the menu.
+        if (event.newState === 'open') focusFirst(event.currentTarget)
+      }}
+      onBlur={(event) => {
+        // Tab (or a click on another control) moved focus out: close it. Left to the browser: a null
+        // relatedTarget (window blur, click on a non-focusable spot: light dismiss) and the avatar
+        // buttons, whose own click toggles the menu.
+        const panel = event.currentTarget
+        const next = event.relatedTarget
+        if (!(next instanceof Element) || panel.contains(next)) return
+        if (next.closest(`[popovertarget="${ACCOUNT_MENU_ID}"]`)) return
+        if (panel.matches(':popover-open')) panel.hidePopover()
+      }}
+      onClick={(event) => {
+        // A link navigates client-side, with no click outside to light-dismiss the menu.
+        const panel = event.currentTarget
+        if (event.target instanceof Element && event.target.closest('a[href]') && panel.matches(':popover-open')) {
+          panel.hidePopover()
+        }
+      }}
+    >
       {children}
     </div>
   )
