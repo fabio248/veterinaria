@@ -6,9 +6,6 @@
   gap: 8px;
   max-width: 100%;
   overflow-x: auto;
-  // `overflow` clips the focus ring (2px ring + 2px gap) at the edges: pad it back in, net zero.
-  padding: 4px;
-  margin: -4px;
 }
 
 .tabs__item {
@@ -81,7 +78,6 @@
   grid-auto-flow: column;
   gap: 4px;
   padding: 4px;
-  margin: 0;
   overflow: visible;
   background: var(--surface-subtle);
   border: 1px solid var(--border-subtle);
