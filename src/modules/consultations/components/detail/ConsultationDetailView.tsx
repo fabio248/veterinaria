@@ -3,7 +3,7 @@ import { ROUTES } from "@/lib/routes";
 import { PHYSICAL_EXAM_STATUS } from "../../constants";
 import type { DetailLoadResult } from "../../loaders/detail.loader";
 import type { ConsultationDetail } from "../../types";
-import { VISIT_REASON_LABEL } from "@/i18n/es/enums";
+import { DEHYDRATION_LABEL, MUCOUS_MEMBRANE_LABEL, VISIT_REASON_LABEL } from "@/i18n/es/enums";
 import { FOLLOW_UP_LABEL, PHYSICAL_EXAM_SYSTEMS, PREVENTIVE_FIELDS, SOAP_FIELDS, VITAL_SIGN_FIELDS } from "../../ui/clinical-catalog";
 import { formatDateTime, formatMeasurement } from "../../ui/format";
 import { physicalExamView, unrecordedCatalogSystems, type PhysicalExamViewEntry } from "../../ui/physical-exam-view";
@@ -173,19 +173,31 @@ function VitalsBlock({ consultation }: { consultation: ConsultationDetail }) {
       <DescriptionList
         layout="tiles"
         empty={notRecorded}
-        items={VITAL_SIGN_FIELDS.map(({ key, label, unit, unitName }) => {
-          const value = consultation[key];
-          return {
-            key,
-            term: label,
-            detail:
-              value === null ? null : (
-                <>
-                  {formatMeasurement(value)} <abbr title={unitName}>{unit}</abbr>
-                </>
-              ),
-          };
-        })}
+        items={[
+          ...VITAL_SIGN_FIELDS.map(({ key, label, unit, unitName }) => {
+            const value = consultation[key];
+            return {
+              key,
+              term: label,
+              detail:
+                value === null ? null : (
+                  <>
+                    {formatMeasurement(value)} <abbr title={unitName}>{unit}</abbr>
+                  </>
+                ),
+            };
+          }),
+          {
+            key: "mucousMembranes",
+            term: "Mucosas",
+            detail: consultation.mucousMembranes ? MUCOUS_MEMBRANE_LABEL[consultation.mucousMembranes] : null,
+          },
+          {
+            key: "dehydration",
+            term: "Deshidratación",
+            detail: consultation.dehydration ? DEHYDRATION_LABEL[consultation.dehydration] : null,
+          },
+        ]}
       />
     </PageSection>
   );

@@ -281,6 +281,25 @@ model ClinicDay {
 }
 
 /// EMERGENCY is set with QueueEntry.isEmergency (the «Emergencia» switch), never as a chip.
+/// Coloración de mucosas (consultation). Labels in src/i18n/es/enums.ts.
+enum MucousMembraneColor {
+  PINK
+  PALE_PINK
+  PALE
+  ICTERIC
+  CYANOTIC
+  CONGESTED
+}
+
+/// % de deshidratación, in the bands the clinic uses: < 5, 5-6, 7-8, 9-11, 12 or more.
+enum DehydrationLevel {
+  UNDER_5
+  FROM_5_TO_6
+  FROM_7_TO_8
+  FROM_9_TO_11
+  FROM_12
+}
+
 enum VisitReason {
   EMERGENCY
   CONSULTATION
@@ -494,6 +513,10 @@ model Consultation {
   followUpDate  DateTime?     @db.Date
 
   // Vital signs: all optional, no clinical ranges enforced yet.
+  /// Coloración de mucosas.
+  mucousMembranes    MucousMembraneColor?
+  /// Estimated dehydration, in the clinic's percentage bands.
+  dehydration        DehydrationLevel?
   weightKg           Float?
   temperatureC       Float?
   heartRateBpm       Int?

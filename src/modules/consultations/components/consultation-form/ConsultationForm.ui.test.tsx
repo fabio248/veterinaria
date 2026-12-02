@@ -55,6 +55,8 @@ describe("structure and accessibility", () => {
       // Without motivos the consultation rule applies: SOAP and follow-up open, preventive sections collapsed after them.
       ...["chiefComplaint", "subjective", "objective", "diagnosis", "plan", "followUpDate", "vaccines", "antiparasitic"].map((key) => `t-${key}`),
       ...["weightKg", "temperatureC", "heartRateBpm", "respiratoryRateRpm", "capillaryRefillSec"].map((key) => `t-${key}`),
+      ...Array(6).fill("t-mucousMembranes"),
+      ...Array(5).fill("t-dehydration"),
       ...systems.flatMap((key) => Array(3).fill(`t-exam-${key}`)),
     ]);
     // Vital signs and the exam share the second column; SOAP stays first in reading order.
@@ -468,5 +470,24 @@ describe("sections by motivo", () => {
     render(<Harness options={{ mode: "create", patientId: FIXTURE_PATIENT, initialReasons: ["DEWORMING"] }} />);
     expect(screen.getByRole("checkbox", { name: "Antiparasitario" })).toBeChecked();
     expect(harness.form.dirty).toBe(false);
+  });
+});
+
+describe("mucosas and dehydration", () => {
+  it("picks one value per group as chips, and «Quitar selección» clears it", async () => {
+    render(<Harness options={editOptions()} />);
+    const mucosas = screen.getByRole("group", { name: /Coloración de mucosas/ });
+    await userEvent.click(within(mucosas).getByRole("radio", { name: "Rosadas pálidas" }));
+    expect(harness.form.changes).toEqual({ mucousMembranes: "PALE_PINK" });
+    await userEvent.click(within(mucosas).getByRole("radio", { name: "Ictéricas" }));
+    expect(within(mucosas).getByRole("radio", { name: "Rosadas pálidas" })).not.toBeChecked();
+    await userEvent.click(screen.getByRole("button", { name: "Quitar selección" }));
+    expect(harness.form.changes).toEqual({});
+    expect(within(mucosas).getByRole("radio", { name: "Rosadas" })).toHaveFocus();
+  });
+
+  it("dehydration is its own group", async () => {
+    render(<Harness options={editOptions({ dehydration: "FROM_7_TO_8" })} />);
+    expect(within(screen.getByRole("group", { name: /% de deshidratación/ })).getByRole("radio", { name: "7 – 8 %" })).toBeChecked();
   });
 });

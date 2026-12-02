@@ -156,7 +156,8 @@ describe("draft and partial data", () => {
       }),
     );
     expect(within(screen.getByRole("region", { name: "Motivo y notas SOAP" })).getAllByText("Sin registrar")).toHaveLength(5);
-    expect(within(screen.getByRole("region", { name: "Signos vitales" })).getAllByText("Sin registrar")).toHaveLength(5);
+    // Five measurements plus mucosas and dehydration.
+    expect(within(screen.getByRole("region", { name: "Signos vitales" })).getAllByText("Sin registrar")).toHaveLength(7);
     expect(screen.getByText("No se registró examen físico por sistemas.")).toBeInTheDocument();
   });
 
@@ -176,5 +177,15 @@ describe("error states", () => {
     renderView(result);
     expect(screen.getByRole("alert")).toHaveTextContent(title);
     expect(screen.queryByRole("region", { name: "Motivo y notas SOAP" })).not.toBeInTheDocument();
+  });
+});
+
+describe("mucosas, dehydration and motivos", () => {
+  it("shows mucosas and dehydration with the vital signs, and the motivos with the consultation data", () => {
+    render(<ConsultationDetailView result={ok({ mucousMembranes: "ICTERIC", dehydration: "FROM_9_TO_11", reasons: ["VACCINATION", "DEWORMING"] })} />);
+    const vitals = screen.getByRole("region", { name: "Signos vitales" });
+    expect(within(vitals).getByText("Ictéricas")).toBeInTheDocument();
+    expect(within(vitals).getByText("9 – 11 %")).toBeInTheDocument();
+    expect(screen.getByText("Vacunas, Antiparasitario")).toBeInTheDocument();
   });
 });

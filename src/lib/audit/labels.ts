@@ -79,6 +79,8 @@ const FIELD_LABELS: Record<string, string> = {
   heartRateBpm: "Frecuencia cardiaca (lpm)",
   respiratoryRateRpm: "Frecuencia respiratoria (rpm)",
   capillaryRefillSec: "Tiempo de llenado capilar (s)",
+  mucousMembranes: "Coloración de mucosas",
+  dehydration: "Deshidratación (%)",
   clinicalDataVersion: "Versión de datos clínicos",
   physicalExam: "Examen físico",
   extraData: "Datos clínicos adicionales",

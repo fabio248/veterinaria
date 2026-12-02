@@ -23,7 +23,7 @@ import {
   type ConsultationVitalField,
   type PhysicalExamStatus,
 } from "../constants";
-import type { VisitReason } from "@/generated/prisma/enums";
+import type { DehydrationLevel, MucousMembraneColor, VisitReason } from "@/generated/prisma/enums";
 import type { ClosingSnapshot } from "../closing";
 import { RULE_FIELDS } from "../reason-rules";
 import type { ConsultationDetail } from "../types";
@@ -44,6 +44,9 @@ export type ConsultationFormValues = {
   reasons: VisitReason[];
   /** "YYYY-MM-DD" from the date input, or "". */
   followUpDate: string;
+  /** Single choices; null = not recorded. */
+  mucousMembranes: MucousMembraneColor | null;
+  dehydration: DehydrationLevel | null;
 };
 
 /** What the form compares against: the loaded or last saved state. */
@@ -59,6 +62,8 @@ export type ConsultationFormChanges = Partial<Record<ConsultationTextField, stri
     physicalExam?: Record<string, unknown> | null;
     reasons?: VisitReason[];
     followUpDate?: string | null;
+    mucousMembranes?: MucousMembraneColor | null;
+    dehydration?: DehydrationLevel | null;
   };
 
 const CATALOG_KEYS: ReadonlySet<string> = new Set(PHYSICAL_EXAM_SYSTEMS.map((system) => system.key));
@@ -72,6 +77,8 @@ export function emptyFormValues(reasons: readonly VisitReason[] = []): Consultat
   return {
     reasons: [...reasons],
     followUpDate: "",
+    mucousMembranes: null,
+    dehydration: null,
     text: mapKeys(CONSULTATION_TEXT_FIELDS, () => ""),
     vitals: mapKeys(CONSULTATION_VITAL_FIELDS, () => ""),
     exam: mapKeys(
@@ -113,6 +120,8 @@ export function baselineFromDetail(detail: ConsultationDetail): ConsultationForm
   const values: ConsultationFormValues = {
     reasons: [...detail.reasons],
     followUpDate: detail.followUpDate ? detail.followUpDate.toISOString().slice(0, 10) : "",
+    mucousMembranes: detail.mucousMembranes,
+    dehydration: detail.dehydration,
     text: mapKeys(CONSULTATION_TEXT_FIELDS, (field) => detail[field] ?? ""),
     vitals: mapKeys(CONSULTATION_VITAL_FIELDS, (field) => numberToText(detail[field])),
     exam: mapKeys(
@@ -185,6 +194,8 @@ export function formChanges(values: ConsultationFormValues, baseline: Consultati
   if (stableStringify(exam) !== stableStringify(baseline.storedExam)) changes.physicalExam = exam;
   if (values.reasons.join() !== baseline.values.reasons.join()) changes.reasons = values.reasons;
   if (values.followUpDate !== baseline.values.followUpDate) changes.followUpDate = values.followUpDate || null;
+  if (values.mucousMembranes !== baseline.values.mucousMembranes) changes.mucousMembranes = values.mucousMembranes;
+  if (values.dehydration !== baseline.values.dehydration) changes.dehydration = values.dehydration;
   return changes;
 }
 

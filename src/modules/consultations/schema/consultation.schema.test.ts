@@ -565,3 +565,14 @@ describe("validation errors never echo clinical values", () => {
     expect(serialized).not.toMatch(/neoplasia|confidencial/);
   });
 });
+
+describe("mucosas and dehydration input", () => {
+  it("accepts a known value or null, and rejects anything else", () => {
+    expect(createConsultationDraftSchema.parse({ patientId: PATIENT, mucousMembranes: "PALE_PINK", dehydration: null })).toMatchObject({
+      mucousMembranes: "PALE_PINK",
+      dehydration: null,
+    });
+    expect(createConsultationDraftSchema.safeParse({ patientId: PATIENT, mucousMembranes: "Rosadas" }).success).toBe(false);
+    expect(createConsultationDraftSchema.safeParse({ patientId: PATIENT, dehydration: "6" }).success).toBe(false);
+  });
+});

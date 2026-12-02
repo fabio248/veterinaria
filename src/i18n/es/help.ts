@@ -450,7 +450,7 @@ export const helpSections: HelpSection[] = [
         image: { name: '13-consulta-formulario', alt: 'Formulario de consulta con el motivo, las notas SOAP, los signos vitales y el examen físico' },
         marks: [
           'Los campos que se piden para cerrar dicen «Obligatorio para cerrar».',
-          '«Signos vitales»: todos opcionales. Acepta coma o punto decimal (38,5 o 38.5).',
+          '«Signos vitales»: acepta coma o punto decimal (38,5 o 38.5). Abajo marcas la «Coloración de mucosas» y el «% de deshidratación»; «Quitar selección» los deja sin registrar.',
         ],
         notes: [
           {

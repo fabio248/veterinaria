@@ -35,6 +35,8 @@ export const consultationDetailSelect = {
   heartRateBpm: true,
   respiratoryRateRpm: true,
   capillaryRefillSec: true,
+  mucousMembranes: true,
+  dehydration: true,
   clinicalDataVersion: true,
   physicalExam: true,
   extraData: true,
@@ -89,6 +91,8 @@ export const consultationEditableSelect = {
   heartRateBpm: true,
   respiratoryRateRpm: true,
   capillaryRefillSec: true,
+  mucousMembranes: true,
+  dehydration: true,
   physicalExam: true,
   extraData: true,
 } satisfies Prisma.ConsultationSelect;
