@@ -47,6 +47,18 @@ export const helpCopy = {
   metaTitle: 'Ayuda · Veterinaria',
   description: 'Guía paso a paso de los flujos principales: de la llegada del paciente al cierre de la consulta.',
   tocLabel: 'En esta guía',
+  search: {
+    label: 'Buscar en la guía',
+    placeholder: 'Contraseña, borrador, emergencia…',
+    results: (count: number, sections: number) =>
+      `${count} ${count === 1 ? 'resultado' : 'resultados'} en ${sections} ${sections === 1 ? 'sección' : 'secciones'}`,
+    sectionCount: (count: number) => `${count} ${count === 1 ? 'resultado' : 'resultados'}`,
+    noResultsTitle: (query: string) => `Nada coincide con «${query}»`,
+    noResultsText: 'Prueba con otra palabra o con el nombre de un botón, como «Llamar siguiente» o «Guardar borrador».',
+    clear: 'Borrar búsqueda',
+  },
+  backToIndex: 'Índice',
+  backToIndexLabel: 'Volver al índice y la búsqueda',
   legendLabel: 'En la imagen',
   openImage: 'Abrir la imagen en tamaño completo',
   stepLabel: (n: number) => `Paso ${n}`,
