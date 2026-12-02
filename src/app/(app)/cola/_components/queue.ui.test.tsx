@@ -112,16 +112,40 @@ describe('nextToCall', () => {
 })
 
 describe('QueueBoard count tabs', () => {
-  it('shows three tabs with the counts already loaded, the current view pressed', () => {
+  it('shows three tabs with the counts already loaded, none pressed by default', () => {
     renderBoard()
     const tabs = screen.getByRole('group', { name: 'Estado de la cola' })
     expect(within(tabs).getAllByRole('button')).toHaveLength(3)
-    expect(within(tabs).getByRole('button', { name: 'En espera 3' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(tabs).getByRole('button', { name: 'En espera 3' })).toHaveAttribute('aria-pressed', 'false')
     expect(within(tabs).getByRole('button', { name: 'En atención 1' })).toHaveAttribute('aria-pressed', 'false')
     expect(within(tabs).getByRole('button', { name: 'Atendidos 2' })).toHaveAttribute('aria-pressed', 'false')
     // The less frequent views stay reachable, with their counts.
     expect(screen.getByRole('button', { name: 'No se presentaron (0)' })).toHaveAttribute('aria-pressed', 'false')
     expect(screen.getByRole('button', { name: 'Cancelados (1)' })).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('lists the whole day by default: waiting, then in consultation, then done', () => {
+    renderBoard()
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
+    expect(headings).toEqual(['Emergencias (1)', 'En espera (2)', 'En atención (1)', 'Atendidos (2)'])
+    const rows = screen.getAllByRole('button', { name: /^Turno \d+, / }).map((row) => row.getAttribute('aria-label') ?? row.textContent)
+    expect(rows.map((row) => row?.match(/Turno (\d+)/)?.[1])).toEqual(['9', '7', '11', '8', '6', '5'])
+    // Cancelled and no-show turns stay behind their own links.
+    expect(screen.queryByRole('button', { name: 'Turno 4, Coco' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Llamar siguiente/ })).toBeInTheDocument()
+  })
+
+  it('turns a filter off when its tab is pressed again', async () => {
+    const replaceState = vi.spyOn(window.history, 'replaceState')
+    navigation.search = 'ver=en-atencion'
+    renderBoard()
+    await userEvent.click(screen.getByRole('button', { name: /^En atención/ }))
+    expect(replaceState).toHaveBeenCalledWith(null, '', '/cola')
+    navigation.search = 'ver=cancelados'
+    renderBoard()
+    await userEvent.click(screen.getAllByRole('button', { name: /^Cancelados/ }).at(-1)!)
+    expect(replaceState).toHaveBeenLastCalledWith(null, '', '/cola')
+    replaceState.mockRestore()
   })
 
   it('switches the view through the URL', async () => {

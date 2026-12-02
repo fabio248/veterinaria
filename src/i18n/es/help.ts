@@ -314,18 +314,24 @@ export const helpSections: HelpSection[] = [
       {
         title: 'Revisa la cola de hoy',
         body: [
-          'Las emergencias van primero; después, el orden de llegada. La lista se actualiza sola cada pocos segundos, así que varias personas pueden trabajar en ella a la vez.',
+          'Al abrir la cola ves todo el día: primero los pacientes en espera (las emergencias arriba, después el orden de llegada), luego los que están en atención y al final los atendidos. La lista se actualiza sola cada pocos segundos, así que varias personas pueden trabajar en ella a la vez.',
+          'Para ver solo un grupo, toca «En espera», «En atención» o «Atendidos». Tócalo otra vez para volver a ver todos.',
         ],
         image: { name: '09-cola', alt: 'Cola de hoy con una emergencia al inicio y cinco pacientes en espera' },
         marks: [
           '«Llamar siguiente» llama al primero de la lista y te dice quién es.',
-          'Las vistas: «En espera», «En atención» y «Atendidos». Debajo, «No se presentaron» y «Cancelados».',
+          'Los filtros: «En espera», «En atención» y «Atendidos». Debajo, «No se presentaron» y «Cancelados», que no aparecen en la lista completa.',
           'Toca un paciente para ver su detalle y sus acciones.',
         ],
         notes: [
           {
             tone: 'info',
             text: 'Cada fila muestra el turno, el motivo, la nota de recepción y cuánto lleva esperando. «2.ª vez hoy» indica un segundo turno el mismo día.',
+          },
+          {
+            tone: 'info',
+            title: '¿Saliste del expediente de un paciente en atención?',
+            text: 'Vuelve a la cola: lo encuentras en el grupo «En atención». Tócalo y presiona «Ver expediente» para continuar.',
           },
         ],
       },
