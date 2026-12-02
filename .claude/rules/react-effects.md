@@ -21,7 +21,7 @@ Source: [You Might Not Need an Effect](https://react.dev/learn/you-might-not-nee
 | Focus / scroll / open something when it appears | A module-level ref callback (it may return a cleanup) | `focusOnMount` (`src/lib/dom/focus-on-mount.ts`), `useFocusTrap` (`src/hooks/useFocusTrap.ts`) |
 | A popup's focus: move in when it opens, trap Tab, Escape closes the innermost one, return focus | `useFocusTrap`: spread its `{ ref, onKeyDown }` on the popup and render it only while open | `Dialog`, `CloseConsultationDialog`, the queue's detail sheet |
 | Tell the parent that state changed | Call the parent's callback in the same handler, or lift the state | `onDone` / `onPatientDeleted` in `EntryDetail.tsx` |
-| Fetch data | A server component, or `useQuery` / `useMutation` | `QueueBoard.tsx` |
+| Fetch data | A server component, or `useQuery` / `useMutation` (`.claude/rules/data-fetching.md`) | `QueueBoard.tsx` |
 | Read a browser store (media query, online status, storage event) | `useSyncExternalStore` | `useMediaQuery`, `useOnlineStatus` |
 | Run once per app load | Module scope, or a guard at module level | |
 | Submit a form / show its pending state | Server action + `useActionState`, or `useMutation` | `LoginForm.tsx` |
