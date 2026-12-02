@@ -12,7 +12,7 @@ type ShellAccountDetailsProps = {
 }
 
 /**
- * Who is signed in, the theme, «Cambiar contraseña» and «Cerrar sesión». One element, shown both in the account menu
+ * Who is signed in, the theme, «Ayuda», «Cambiar contraseña» and «Cerrar sesión». One element, shown both in the account menu
  * and in the phone «Más» sheet, so the logic lives in one place.
  */
 export function ShellAccountDetails({ user }: ShellAccountDetailsProps) {
@@ -28,6 +28,9 @@ export function ShellAccountDetails({ user }: ShellAccountDetailsProps) {
       </div>
 
       <div className={cx(styles['shell-account__section'], styles['shell-account__actions'])}>
+        <ButtonLink href={ROUTES.help} variant="ghost" fullWidth>
+          {shellCopy.help}
+        </ButtonLink>
         <ButtonLink href={ROUTES.accountPassword} variant="ghost" fullWidth>
           {shellCopy.changePassword}
         </ButtonLink>
