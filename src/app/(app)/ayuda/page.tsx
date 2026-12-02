@@ -5,9 +5,11 @@ import type { ReactNode } from 'react'
 import { Alert, Badge, Card, PageContainer, PageHeader } from '@/components/ui'
 import { helpCopy, helpSections, type HelpNote, type HelpStep } from '@/i18n/es/help'
 import { can, requireUser } from '@/lib/auth/authorize'
+import type { PermissionKey } from '@/lib/auth/types'
 
 import styles from './help.module.scss'
 import { HELP_MEDIA, HELP_MEDIA_BASE } from './media'
+import { helpForReader, isForReader } from './visible'
 
 export const metadata: Metadata = { title: helpCopy.metaTitle }
 
@@ -76,31 +78,35 @@ function Screenshot({ image, marks }: Pick<HelpStep, 'image' | 'marks'>) {
   )
 }
 
-/** User guide: the main flows step by step. Any signed-in user; sections follow their permissions. */
+/**
+ * User guide: the main flows step by step. Any signed-in user; sections, steps and tips follow
+ * their permissions (see visible.ts), so each role only reads about what it can do.
+ */
 export default async function HelpPage() {
   const user = await requireUser()
-  // Hiding a section is a convenience, not access control: the guide holds no clinical data.
-  const sections = helpSections.filter(
-    (section) => !section.anyPermission || section.anyPermission.some((permission) => can(user, permission)),
-  )
+  const has = (permission: PermissionKey) => can(user, permission)
+  const sections = helpForReader(helpSections, has)
+  const journey = helpCopy.summary.items.filter((item) => isForReader(item, has))
 
   return (
     <PageContainer>
       <PageHeader title={helpCopy.title} description={helpCopy.description} />
 
-      <Card as="section" aria-labelledby="help-summary">
-        <h2 id="help-summary" className={styles['help__summary-title']}>
-          {helpCopy.summary.title}
-        </h2>
-        <ol className={styles['help__journey']}>
-          {helpCopy.summary.items.map((item) => (
-            <li key={item.label} className={styles['help__journey-item']}>
-              <span className={styles['help__journey-label']}>{item.label}</span>
-              <span className={styles['help__journey-text']}>{item.text}</span>
-            </li>
-          ))}
-        </ol>
-      </Card>
+      {journey.length > 0 ? (
+        <Card as="section" aria-labelledby="help-summary">
+          <h2 id="help-summary" className={styles['help__summary-title']}>
+            {helpCopy.summary.title}
+          </h2>
+          <ol className={styles['help__journey']}>
+            {journey.map((item) => (
+              <li key={item.label} className={styles['help__journey-item']}>
+                <span className={styles['help__journey-label']}>{item.label}</span>
+                <span className={styles['help__journey-text']}>{item.text}</span>
+              </li>
+            ))}
+          </ol>
+        </Card>
+      ) : null}
 
       <nav aria-label={helpCopy.tocLabel} className={styles['help__toc']}>
         <p className={styles['help__toc-label']}>{helpCopy.tocLabel}</p>
