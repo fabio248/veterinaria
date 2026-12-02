@@ -134,6 +134,8 @@ export const recordCopy = {
   owner: 'Propietario',
   finish: 'Marcar como atendido',
   finishing: 'Guardando…',
+  newConsultation: 'Nueva consulta',
+  continueDraft: 'Continuar borrador',
   release: 'Devolver a la cola',
   releasing: 'Devolviendo…',
   backToQueue: 'Volver a la cola',
