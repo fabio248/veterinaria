@@ -22,6 +22,7 @@ export const shellCopy = {
     users: 'Usuarios',
     auditLog: 'Bitácora',
   },
+  help: 'Ayuda',
   changePassword: 'Cambiar contraseña',
   logout: 'Cerrar sesión',
 } as const
