@@ -12,6 +12,12 @@ No `useEffect` in components: derive during render, use event handlers, `key`, r
 
 @.claude/rules/react-effects.md
 
+## User guide (/ayuda)
+
+Every change a staff member would notice (a renamed or new control, a changed rule, a new feature) updates the in-app guide in the same PR. See `.claude/rules/help-guide.md`; the `update-help` skill has the steps.
+
+@.claude/rules/help-guide.md
+
 ## Auth and permissions
 
 Every page, server action and route handler must follow `docs/auth.md`: check **permissions** (never role names) on the server with `requirePermission` / `requirePagePermission` / `withPermission`, and use `ROUTES` for paths.
