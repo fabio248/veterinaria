@@ -1,11 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { PatientSex, PatientSpecies, QueueStatus, VisitReason } from '@/generated/prisma/enums'
 import type { QueueEntryView, QueueSnapshot } from '@/modules/queue/schema/queue.schema'
 
+import { QUEUE_QUERY_KEY } from './EntryDetail'
 import { QueueBoard } from './QueueBoard'
 import { QueueRow } from './QueueRow'
 import { nextToCall } from './queue-views'
@@ -79,11 +80,12 @@ function snapshot(overrides: Partial<QueueSnapshot> = {}): QueueSnapshot {
 
 function renderBoard(initial: QueueSnapshot = snapshot()) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(
+  const view = render(
     <QueryClientProvider client={client}>
       <QueueBoard initialSnapshot={initial} />
     </QueryClientProvider>,
   )
+  return { ...view, client }
 }
 
 beforeEach(() => {
@@ -212,5 +214,59 @@ describe('QueueRow', () => {
     expect(button).toHaveAttribute('data-entry-id', 'e11')
     await userEvent.click(button)
     expect(onSelect).toHaveBeenCalledOnce()
+  })
+})
+
+describe('QueueBoard detail focus', () => {
+  it('focuses the patient name when a turn opens, and each time another one opens', async () => {
+    renderBoard()
+    await userEvent.click(screen.getByRole('button', { name: /^Turno 11, Canela/ }))
+    expect(screen.getByRole('heading', { name: 'Canela' })).toHaveFocus()
+    await userEvent.click(screen.getByRole('button', { name: /^Turno 9, Rocky/ }))
+    expect(screen.getByRole('heading', { name: 'Rocky' })).toHaveFocus()
+  })
+
+  it('closes on Escape even with focus on the body, and returns focus to the row', async () => {
+    renderBoard()
+    const row = screen.getByRole('button', { name: /^Turno 11, Canela/ })
+    await userEvent.click(row)
+    act(() => (document.activeElement as HTMLElement).blur())
+    expect(document.body).toHaveFocus()
+
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('heading', { name: 'Canela' })).not.toBeInTheDocument()
+    await vi.waitFor(() => expect(row).toHaveFocus())
+  })
+
+  it('moves focus to the list heading when a refresh removes the open turn', async () => {
+    const { client } = renderBoard()
+    await userEvent.click(screen.getByRole('button', { name: /^Turno 11, Canela/ }))
+    expect(screen.getByRole('heading', { name: 'Canela' })).toHaveFocus()
+
+    // Another phone deleted the patient: the next snapshot no longer has the entry.
+    const current = snapshot()
+    act(() => {
+      client.setQueryData(QUEUE_QUERY_KEY, {
+        ...current,
+        waiting: current.waiting.filter((item) => item.patient.name !== 'Canela'),
+      })
+    })
+
+    // React Query notifies its observers on a later tick.
+    await vi.waitFor(() => expect(screen.queryByRole('heading', { name: 'Canela' })).not.toBeInTheDocument())
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus()
+  })
+
+  it('focuses «Eliminar» when the delete confirmation opens', async () => {
+    // jsdom has no layout, so no scrollIntoView.
+    Element.prototype.scrollIntoView = vi.fn()
+    const deletable = entry(12, 'Luna', { patient: { ...entry(12, 'Luna').patient, canDelete: true } })
+    renderBoard(snapshot({ waiting: [deletable] }))
+    await userEvent.click(screen.getByRole('button', { name: /^Turno 12, Luna/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Eliminar paciente (registro por error)' }))
+
+    const confirmation = screen.getByRole('group', { name: /^¿Eliminar a Luna/ })
+    expect(confirmation.scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' })
+    expect(within(confirmation).getByRole('button', { name: 'Eliminar' })).toHaveFocus()
   })
 })
