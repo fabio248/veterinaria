@@ -11,7 +11,8 @@ import { errorMessage } from '@/i18n/es/errors'
 import { formatList, formatTime, formatWeekdayDate } from '@/i18n/es/format'
 import { api } from '@/lib/http/api-client'
 import { API_ROUTES, ROUTES } from '@/lib/routes'
-import { QUEUE_ACTION, type QueueEntryView } from '@/modules/queue/schema/queue.schema'
+import { QUEUE_ACTION } from '@/modules/queue/constants'
+import type { QueueEntryView } from '@/modules/queue/schema/queue.schema'
 
 import styles from './ticket.module.scss'
 

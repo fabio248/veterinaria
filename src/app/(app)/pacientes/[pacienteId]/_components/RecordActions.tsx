@@ -9,7 +9,8 @@ import { errorMessage } from '@/i18n/es/errors'
 import { recordCopy as copy } from '@/i18n/es/queue'
 import { api } from '@/lib/http/api-client'
 import { API_ROUTES, ROUTES } from '@/lib/routes'
-import { QUEUE_ACTION, type QueueAction, type QueueActionResult } from '@/modules/queue/schema/queue.schema'
+import { QUEUE_ACTION, type QueueAction } from '@/modules/queue/constants'
+import type { QueueActionResult } from '@/modules/queue/schema/queue.schema'
 
 import styles from './record-actions.module.scss'
 

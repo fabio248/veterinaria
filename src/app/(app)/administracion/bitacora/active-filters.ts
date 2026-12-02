@@ -1,5 +1,5 @@
 import { entityLabel } from "@/lib/audit/labels";
-import { auditLogHref, type AuditSort } from "@/lib/audit/sort";
+import { auditLogHref, type AuditSort } from "@/lib/audit/sort-url";
 import type { AuditActorOption, AuditLogFilters } from "@/lib/audit/types";
 
 /** One applied filter, shown as a removable chip on phones. */
