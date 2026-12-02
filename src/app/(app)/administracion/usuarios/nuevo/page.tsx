@@ -16,7 +16,7 @@ export default async function NewUserPage() {
       <PageHeader
         back={{ href: ROUTES.admin.users, label: "Usuarios" }}
         title="Nuevo usuario"
-        description="Entrégale la contraseña temporal en persona."
+        description="Recibirá un correo para crear su propia contraseña."
       />
       <Card as="section" aria-label="Datos del usuario">
         <CreateUserForm roles={roles} />

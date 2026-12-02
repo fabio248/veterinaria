@@ -1,4 +1,7 @@
-import type { ReactNode } from 'react'
+'use client'
+
+import { usePathname } from 'next/navigation'
+import { useEffect, useRef, type ReactNode } from 'react'
 
 import { cx } from '@/components/ui/cx'
 import { shellCopy } from '@/i18n/es/shell'
@@ -36,8 +39,16 @@ export function ShellAccountButton({ name, className }: ShellAccountButtonProps)
  * Rendered outside the header and sidebar so it isn't made inert with them.
  */
 export function ShellAccountPanel({ children }: { children: ReactNode }) {
+  const pathname = usePathname()
+  const panelRef = useRef<HTMLDivElement>(null)
+  // A link in the menu («Cambiar contraseña») navigates without a click outside: close it then.
+  useEffect(() => {
+    const panel = panelRef.current
+    if (panel?.matches(':popover-open')) panel.hidePopover()
+  }, [pathname])
+
   return (
-    <div id={ACCOUNT_MENU_ID} popover="auto" className={styles['shell-account__panel']}>
+    <div ref={panelRef} id={ACCOUNT_MENU_ID} popover="auto" className={styles['shell-account__panel']}>
       {children}
     </div>
   )
