@@ -22,6 +22,8 @@ import { ERROR_CODE } from '@/lib/errors'
 import { api, ApiRequestError } from '@/lib/http/api-client'
 import { API_ROUTES, ROUTES } from '@/lib/routes'
 import { CLINIC_TIME_ZONE } from '@/lib/time/clinic-date'
+import { arrivalKeys } from '@/modules/arrival/query/arrival.query'
+import { patientKeys } from '@/modules/patients/query/patient.query'
 import { queueKeys, queueQueries } from '@/modules/queue/query/queue.query'
 import type { QueueActionResult, QueueEntryView } from '@/modules/queue/schema/queue.schema'
 
@@ -165,7 +167,11 @@ export function QueueBoard({ viewer }: QueueBoardProps) {
       setAnnouncement(deleteCopy.restored(deletedPatient?.id === patientId ? deletedPatient.name : ''))
       setDeletedPatient(null)
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: queueKeys.all }),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: queueKeys.all })
+      void queryClient.invalidateQueries({ queryKey: arrivalKeys.searches() })
+      void queryClient.invalidateQueries({ queryKey: patientKeys.all })
+    },
   })
   const head = nextToCall(snapshot.waiting)
   const totalToday = allEntries(snapshot).length - snapshot.openFromPreviousDays.length

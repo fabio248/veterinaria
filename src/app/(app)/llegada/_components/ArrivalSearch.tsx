@@ -10,11 +10,11 @@ import { useElapsedFlag } from '@/hooks/useElapsedFlag'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 import { arrivalSearchCopy as copy } from '@/i18n/es/arrival'
 import { keepFocus } from '@/lib/dom/keep-focus'
-import { api } from '@/lib/http/api-client'
-import { API_ROUTES, ROUTES } from '@/lib/routes'
+import { ROUTES } from '@/lib/routes'
 import { normalizeText } from '@/lib/text/normalize'
 import { clinicToday } from '@/lib/time/clinic-date'
 import { isSearchable } from '@/modules/arrival/classify-query'
+import { arrivalQueries } from '@/modules/arrival/query/arrival.query'
 import type { SearchResult } from '@/modules/arrival/schema/search.schema'
 
 import styles from './arrival-search.module.scss'
@@ -25,7 +25,6 @@ import { RegisterNewPatientLink } from './RegisterNewPatientLink'
 const DEBOUNCE_MS = 250
 const SKELETON_AFTER_MS = 300
 const SLOW_AFTER_MS = 4_000
-const SEARCH_STALE_MS = 30_000
 /** Same-name hint threshold: «Hay 5 “Canela”…». */
 const SAME_NAME_HINT_MIN = 3
 
@@ -64,11 +63,10 @@ export function ArrivalSearch({ subtitle, dashboard }: ArrivalSearchProps = {}) 
   const searchable = isSearchable(debounced)
 
   const search = useQuery({
-    queryKey: ['arrival-search', debounced],
-    queryFn: ({ signal }) => api.post<SearchResult>(API_ROUTES.arrivalSearch, { q: debounced }, { signal }),
+    ...arrivalQueries.search(debounced),
     enabled: searchable && online,
+    // While a refined search loads, keep the previous results on screen (dimmed), not a blank list.
     placeholderData: keepPreviousData,
-    staleTime: SEARCH_STALE_MS,
   })
 
   const typing = query.trim() !== debounced
