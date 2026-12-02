@@ -117,6 +117,7 @@ export const helpSections: HelpSection[] = [
         body: [
           'En computadora, el menú está a la izquierda y muestra solo las secciones que tu rol permite. El botón junto al logo contrae o expande el menú.',
           'En el teléfono, las mismas secciones están en la barra de abajo. «Más» abre el resto: tema, contraseña, esta ayuda y cerrar sesión.',
+          '«Expedientes» (si tu rol puede ver pacientes) busca un paciente y abre su expediente directamente, sin pasar por la llegada.',
         ],
         image: { name: '22-telefono-cola', alt: 'La cola en un teléfono, con la barra de navegación en la parte inferior', phone: true },
         marks: ['Barra de navegación: «Llegada», «Cola» y «Más».', 'El botón principal de la pantalla queda fijo sobre la barra.'],
@@ -300,6 +301,29 @@ export const helpSections: HelpSection[] = [
             tone: 'info',
             title: '¿Lo registraste por error?',
             text: 'En la pantalla del turno, «Deshacer» te deja elegir «Quitar y eliminar el paciente (registro por error)». Solo se puede mientras el paciente no tenga atenciones.',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'expedientes',
+    title: 'Consultar el expediente de un paciente',
+    intro: 'Para ver los datos y el historial de un paciente sin agregarlo a la cola.',
+    audience: 'Todo el personal',
+    anyPermission: ['patients:read'],
+    steps: [
+      {
+        title: 'Abre «Expedientes» y busca',
+        body: [
+          'Es el mismo buscador de «Llegada»: escribe el nombre de la mascota, el del propietario, el teléfono o el nº de expediente. El cursor ya está en la caja.',
+          'Toca la mascota y se abre su expediente: sus datos, la última consulta y el historial clínico. No se agrega a la cola.',
+        ],
+        notes: [
+          {
+            tone: 'info',
+            title: '¿Es un paciente nuevo?',
+            text: 'Aquí solo se consultan expedientes. Los pacientes nuevos se registran en «Llegada» con «Registrar nuevo paciente».',
           },
         ],
       },

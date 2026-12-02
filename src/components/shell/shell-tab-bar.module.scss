@@ -23,7 +23,9 @@
 // The tabs give it back in height, so the bar stays $shell-tabbar-height tall.
 .tab-bar__list {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  // One equal column per tab (the main destinations this user may open, plus «Más»).
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
   padding: $focus-ring-extent;
   list-style: none;
 }

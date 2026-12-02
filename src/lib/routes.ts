@@ -22,6 +22,8 @@ export const ROUTES = {
   arrivalPatient: (patientId: string) => `/llegada/paciente/${encodeURIComponent(patientId)}`,
   arrivalTicket: (entryId: string) => `/llegada/turno/${encodeURIComponent(entryId)}`,
   queue: '/cola',
+  /** «Expedientes»: find a patient and open its expediente. */
+  records: '/expedientes',
   /** Shared UI component catalog (development only; see src/components/ui/README.md). */
   componentCatalog: '/componentes',
   /** Expediente; `visitId` = the consultation just started from the queue. */

@@ -17,6 +17,7 @@ export type ShellNavItem = {
 const ITEMS: ReadonlyArray<ShellNavItem & { permission?: PermissionKey }> = [
   { href: ROUTES.arrival, label: shellCopy.nav.arrival, icon: 'arrival', group: 'main' },
   { href: ROUTES.queue, label: shellCopy.nav.queue, icon: 'queue', group: 'main' },
+  { href: ROUTES.records, label: shellCopy.nav.records, icon: 'folder', group: 'main', permission: 'patients:read' },
   { href: ROUTES.admin.users, label: shellCopy.admin.users, icon: 'user', group: 'admin', permission: 'users:read' },
   { href: ROUTES.admin.auditLog, label: shellCopy.admin.auditLog, icon: 'clock', group: 'admin', permission: 'audit:read' },
   { href: ROUTES.admin.forms, label: shellCopy.admin.forms, icon: 'edit', group: 'admin', permission: 'forms:manage' },

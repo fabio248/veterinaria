@@ -32,13 +32,15 @@ type SearchResultRowProps = {
   hit: PatientHit
   /** Clinic-local `YYYY-MM-DD`, for the age. */
   today: string
+  /** Where the row leads: the arrival screen by default; «Expedientes» opens the expediente. */
+  href?: string
 }
 
 /**
  * One patient. Line 1: who (name, sex, file number); line 2: whose (owner, masked phone);
  * then how to tell it apart (species, breed, age, last visit), today's turn and why it matched.
  */
-export function SearchResultRow({ hit, today }: SearchResultRowProps) {
+export function SearchResultRow({ hit, today, href = ROUTES.arrivalPatient(hit.id) }: SearchResultRowProps) {
   const details = [
     hit.speciesOther ?? SPECIES_LABEL[hit.species],
     hit.breed,
@@ -48,7 +50,7 @@ export function SearchResultRow({ hit, today }: SearchResultRowProps) {
 
   return (
     <li className={styles['search-result-row']}>
-      <Link href={ROUTES.arrivalPatient(hit.id)} className={styles['search-result-row__link']}>
+      <Link href={href} className={styles['search-result-row__link']}>
         {/* The species is written in the details line; the icon only illustrates it. */}
         <span className={styles['search-result-row__icon']} aria-hidden="true">
           <SpeciesIcon species={hit.species} label={hit.speciesOther ?? undefined} />
