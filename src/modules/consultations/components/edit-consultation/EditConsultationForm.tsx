@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { BackLink, Button, ButtonLink } from "@/components/ui";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { ROUTES } from "@/lib/routes";
 import type { ConsultationActionErrorCode } from "../../actions/action-result";
 import { closeConsultationAction, getConsultationForEditAction, updateConsultationDraftAction } from "../../actions/consultation.actions";
 import { CLOSING_REQUIRED_FIELDS } from "../../constants";
-import { CONSULTATION_ERROR_MESSAGES } from "../../errors";
-import { closingFieldErrors } from "../../schema/consultation.schema";
+import { closingFieldErrors } from "../../closing";
+import { CONSULTATION_ERROR_MESSAGES } from "../../error-codes";
 import type { ConsultationDetail } from "../../types";
 import { SOAP_FIELDS } from "../../ui/clinical-catalog";
 import { ConsultationForm } from "../consultation-form/ConsultationForm";
@@ -150,22 +151,16 @@ export function EditConsultationForm({ detail, intro }: EditConsultationFormProp
   const inFlight = useRef(false);
   const lastClose = useRef<PreparedSave | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
-  const restoreFocusAfterCancel = useRef(false);
   /** A save's result was uncertain and no later save, close or reload settled it: conflicts stay neutral. */
   const saveUncertain = useRef(false);
 
-  // After the dialog is cancelled (Cancelar or Escape) and unmounted, return focus to «Cerrar consulta»
-  // if it still exists and is enabled. Not after confirming.
-  useEffect(() => {
-    if (confirmingClose || !restoreFocusAfterCancel.current) return;
-    restoreFocusAfterCancel.current = false;
+  // Cancelling the dialog (Cancelar or Escape) returns focus to «Cerrar consulta», if it still exists
+  // and is enabled. Not after confirming. flushSync unmounts the dialog first: while it is open as a
+  // modal, the page behind it is inert and can't take focus.
+  function cancelClose() {
+    flushSync(() => setConfirmingClose(false));
     const trigger = closeButtonRef.current;
     if (trigger && trigger.isConnected && !trigger.disabled) trigger.focus();
-  }, [confirmingClose]);
-
-  function cancelClose() {
-    restoreFocusAfterCancel.current = true;
-    setConfirmingClose(false);
   }
   const conflict = form.conflictVersion !== null;
 

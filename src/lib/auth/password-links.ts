@@ -75,10 +75,13 @@ export async function findPasswordLinkUser(token: string): Promise<(LinkUser & {
   });
   if (!link) return null;
 
-  const user = await prisma.user.findFirst({
-    where: { id: link.value, active: true },
-    select: { id: true, name: true, email: true },
-  });
+  const [user, userHasPassword] = await Promise.all([
+    prisma.user.findFirst({
+      where: { id: link.value, active: true },
+      select: { id: true, name: true, email: true },
+    }),
+    hasPassword(link.value),
+  ]);
   if (!user) return null;
-  return { ...user, kind: (await hasPassword(user.id)) ? "reset" : "invite" };
+  return { ...user, kind: userHasPassword ? "reset" : "invite" };
 }

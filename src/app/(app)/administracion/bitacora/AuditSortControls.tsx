@@ -3,11 +3,11 @@
 import { useRouter } from "next/navigation";
 import { SortableHeader, SortSheet, type SortField } from "@/components/ui";
 import { uiCopy } from "@/i18n/es/ui";
-import { AUDIT_SORT_DEFAULT_DIRECTION, AUDIT_SORT_KEYS, auditLogHref, type AuditSort, type AuditSortKey } from "@/lib/audit/sort";
+import { AUDIT_SORT_DEFAULT_DIRECTION, AUDIT_SORT_KEYS, auditLogHref, type AuditSort, type AuditSortKey } from "@/lib/audit/sort-url";
 import type { AuditLogFilters } from "@/lib/audit/types";
 
 /**
- * The sortable columns (the allowlist in `@/lib/audit/sort`). Actions and record types are sorted
+ * The sortable columns (the allowlist in `@/lib/audit/sort-url`). Actions and record types are sorted
  * by their stored value, not by their Spanish label, so their directions say what comes first
  * instead of claiming «A–Z».
  */

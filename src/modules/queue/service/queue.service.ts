@@ -299,10 +299,11 @@ export const queueService = {
   /** Everything the queue screen shows, grouped by status, in display order. */
   async snapshot(now: Date = new Date()): Promise<QueueSnapshot> {
     const clinicDate = clinicToday(now)
-    const day = await queueRepository.findClinicDay(prisma, dateOnly(clinicDate))
+    const today = dateOnly(clinicDate)
+    // Polled every few seconds: both reads start together, with no lookup of the clinic day first.
     const [entries, openFromPreviousDays] = await Promise.all([
-      day ? queueRepository.findDayEntries(prisma, day.id) : Promise.resolve([]),
-      queueRepository.findOpenFromPreviousDays(prisma, dateOnly(clinicDate)),
+      queueRepository.findDayEntriesByDate(prisma, today),
+      queueRepository.findOpenFromPreviousDays(prisma, today),
     ])
 
     // «2.ª vez hoy»: rank each entry among the pet's entries today, by turn.

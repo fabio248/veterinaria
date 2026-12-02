@@ -1,4 +1,4 @@
-import { QUEUE_ACTION, type QueueAction } from '@/modules/queue/schema/queue.schema'
+import { QUEUE_ACTION, type QueueAction } from '@/modules/queue/constants'
 
 export const QUEUE_VIEW = {
   WAITING: 'en-espera',

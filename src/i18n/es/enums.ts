@@ -1,5 +1,5 @@
 import { PatientSex, PatientSpecies, QueueStatus, VisitReason } from '@/generated/prisma/enums'
-import { MATCH_FIELD, type MatchField } from '@/modules/arrival/schema/search.schema'
+import { MATCH_FIELD, type MatchField } from '@/modules/arrival/constants'
 
 export const SPECIES_LABEL = {
   [PatientSpecies.DOG]: 'Canino',
