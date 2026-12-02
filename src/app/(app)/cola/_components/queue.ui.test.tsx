@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { PatientSex, PatientSpecies, QueueStatus, VisitReason } from '@/generated/prisma/enums'
 import type { QueueEntryView, QueueSnapshot } from '@/modules/queue/schema/queue.schema'
@@ -272,5 +272,40 @@ describe('QueueBoard detail focus', () => {
     const confirmation = screen.getByRole('group', { name: /^¿Eliminar a Luna/ })
     expect(confirmation.scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' })
     expect(within(confirmation).getByRole('button', { name: 'Eliminar' })).toHaveFocus()
+  })
+})
+
+describe('QueueBoard clocks', () => {
+  // The poll never answers in these tests (see the api mock), so the data only gets older.
+  beforeEach(() => {
+    vi.useFakeTimers({ now: new Date(NOW) })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+  const advance = (ms: number) => act(() => vi.advanceTimersByTime(ms))
+
+  it('counts the seconds since the last update, then warns that the list is stale', () => {
+    renderBoard()
+    expect(screen.getByText('Actualizado ahora')).toBeInTheDocument()
+
+    advance(10_000)
+    expect(screen.getByText('Actualizado hace 10 s')).toBeInTheDocument()
+
+    advance(21_000)
+    expect(screen.getByText(/^Sin actualizar desde las /)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Actualizar' })).toBeInTheDocument()
+  })
+
+  it('keeps the wait minutes moving without a poll', () => {
+    renderBoard()
+    const canela = screen.getByRole('button', { name: /^Turno 11, Canela/ })
+    // Arrived 16:40, server clock 16:58.
+    expect(canela).toHaveTextContent('18 min')
+
+    advance(60_000)
+    expect(canela).toHaveTextContent('19 min')
+    advance(60_000)
+    expect(canela).toHaveTextContent('20 min')
   })
 })
