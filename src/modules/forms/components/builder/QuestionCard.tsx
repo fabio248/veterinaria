@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, type KeyboardEvent } from "react";
-import { CHOICE_TYPES, FIELD_TYPE, FIELD_TYPE_ICON, FIELD_TYPE_LABEL, FIELD_TYPES, type FieldType } from "../../constants";
+import { Badge, Button, Card, Choice, Field, Icon, IconButton, Input, Select, Switch } from "@/components/ui";
+import { CHOICE_TYPES, FIELD_TYPE, FIELD_TYPE_LABEL, FIELD_TYPES, type FieldType } from "../../constants";
 import type { FieldDefinition } from "../../definition/schema";
 import styles from "./builder.module.scss";
 
@@ -18,6 +19,9 @@ export type QuestionActions = {
   setExclusive: (key: string, optionKey: string | null) => void;
 };
 
+/** Asks the builder to confirm an action in its Dialog (never window.confirm). */
+export type AskConfirm = (request: { title: string; description: string; confirmLabel: string; onConfirm: () => void }) => void;
+
 export type QuestionCardProps = {
   field: FieldDefinition;
   selected: boolean;
@@ -29,6 +33,7 @@ export type QuestionCardProps = {
   requiredLabel: string;
   issues: string[];
   actions: QuestionActions;
+  askConfirm: AskConfirm;
   canMoveUp: boolean;
   canMoveDown: boolean;
   onDragStart: () => void;
@@ -49,6 +54,7 @@ export function QuestionCard({
   requiredLabel,
   issues,
   actions,
+  askConfirm,
   canMoveUp,
   canMoveDown,
   onDragStart,
@@ -70,7 +76,9 @@ export function QuestionCard({
   }
 
   return (
-    <article
+    <Card
+      as="article"
+      padding="sm"
       className={styles.card}
       data-selected={selected || undefined}
       data-invalid={issues.length > 0 || undefined}
@@ -99,9 +107,9 @@ export function QuestionCard({
         {!selected ? (
           <button type="button" className={styles.cardSummary} onClick={onSelect} aria-expanded={false} aria-controls={id}>
             <span className={styles.cardLabel}>{field.label}</span>
-            <span className={styles.cardType}>
-              <span aria-hidden="true">{FIELD_TYPE_ICON[field.type]}</span> {FIELD_TYPE_LABEL[field.type]}
-              {field.required ? ` · ${requiredLabel}` : ""}
+            <span className={styles.cardMeta}>
+              <Badge>{FIELD_TYPE_LABEL[field.type]}</Badge>
+              {field.required ? <Badge tone="info">{requiredLabel}</Badge> : null}
             </span>
             <span className={styles.srOnly}>, editar</span>
           </button>
@@ -111,68 +119,54 @@ export function QuestionCard({
       </div>
 
       {issues.length > 0 && (
-        <p className={styles.error}>
-          <span aria-hidden="true">⚠</span> {issues.join(" ")}
+        <p className={styles.issue}>
+          <Icon name="error" /> {issues.join(" ")}
         </p>
       )}
 
       {selected && (
         <div id={id} className={styles.cardBody}>
           <div className={styles.row}>
-            <label className={styles.inputLabel}>
-              Pregunta
-              <input
-                className={styles.titleInput}
-                value={field.label}
-                // Google Forms behavior: a new or selected question is typed into at once.
-                autoFocus
-                onChange={(event) => actions.update(field.key, { label: event.target.value })}
-              />
-            </label>
-            <label className={styles.inputLabel}>
-              Tipo de respuesta
-              <select
-                className={styles.input}
+            <Field label="Pregunta" className={styles.grow}>
+              {/* Google Forms behavior: a new or selected question is typed into at once. */}
+              <Input value={field.label} autoFocus onChange={(event) => actions.update(field.key, { label: event.target.value })} />
+            </Field>
+            <Field label="Tipo de respuesta" className={styles.grow}>
+              <Select
                 value={field.type}
                 onChange={(event) => {
                   const type = event.target.value as FieldType;
-                  if (
-                    published &&
-                    !window.confirm(
-                      "Esta pregunta ya se publicó. Cambiar el tipo la reemplaza por una nueva: las respuestas anteriores se conservan con la pregunta original. ¿Continuar?",
-                    )
-                  ) {
-                    return;
-                  }
-                  actions.changeType(field.key, type);
+                  if (!published) return actions.changeType(field.key, type);
+                  askConfirm({
+                    title: "¿Reemplazar la pregunta?",
+                    description:
+                      "Esta pregunta ya se publicó. Cambiar el tipo la reemplaza por una nueva; las respuestas anteriores se conservan con la pregunta original.",
+                    confirmLabel: "Reemplazar pregunta",
+                    onConfirm: () => actions.changeType(field.key, type),
+                  });
                 }}
               >
                 {FIELD_TYPES.map((type) => (
                   <option key={type} value={type}>
-                    {FIELD_TYPE_ICON[type]} {FIELD_TYPE_LABEL[type]}
+                    {FIELD_TYPE_LABEL[type]}
                   </option>
                 ))}
-              </select>
-            </label>
+              </Select>
+            </Field>
           </div>
 
-          <label className={styles.inputLabel}>
-            Ayuda (opcional)
-            <input className={styles.input} value={field.help ?? ""} onChange={(event) => actions.update(field.key, { help: event.target.value })} />
-          </label>
+          <Field label="Ayuda" optional>
+            <Input value={field.help ?? ""} onChange={(event) => actions.update(field.key, { help: event.target.value })} />
+          </Field>
 
           {field.type === FIELD_TYPE.NUMBER && (
             <div className={styles.row}>
-              <label className={styles.inputLabel}>
-                Unidad (opcional)
-                <input className={styles.input} value={field.unit ?? ""} placeholder="kg, °C, lpm…" onChange={(event) => actions.update(field.key, { unit: event.target.value })} />
-              </label>
-              <label className={styles.inputLabel}>
-                Accesos rápidos (opcional)
-                <input
-                  className={styles.input}
+              <Field label="Unidad" optional hint="kg, °C, lpm…" className={styles.grow}>
+                <Input value={field.unit ?? ""} onChange={(event) => actions.update(field.key, { unit: event.target.value })} />
+              </Field>
+              <Field label="Accesos rápidos" optional hint="Separados por coma: 1, 2, 3" className={styles.grow}>
+                <Input
                   defaultValue={(field.quickPicks ?? []).join(", ")}
-                  placeholder="1, 2, 3"
                   onBlur={(event) => {
                     const picks = event.target.value
                       .split(/[,;\s]+/)
@@ -181,93 +175,93 @@ export function QuestionCard({
                     actions.update(field.key, { quickPicks: picks.length > 0 ? picks.slice(0, 8) : undefined });
                   }}
                 />
-              </label>
-              <label className={styles.check}>
-                <input type="checkbox" checked={Boolean(field.integer)} onChange={(event) => actions.update(field.key, { integer: event.target.checked || undefined })} />
-                Solo números enteros
-              </label>
+              </Field>
+              <Choice
+                type="checkbox"
+                appearance="plain"
+                label="Solo números enteros"
+                checked={Boolean(field.integer)}
+                onChange={(event) => actions.update(field.key, { integer: event.target.checked || undefined })}
+              />
             </div>
           )}
 
           {field.type === FIELD_TYPE.BOOLEAN && (
-            <label className={styles.check}>
-              <input
-                type="checkbox"
-                checked={Boolean(field.detailWhenYes)}
-                onChange={(event) => actions.update(field.key, { detailWhenYes: event.target.checked ? { label: "Especifique" } : undefined })}
-              />
-              Pedir detalle si la respuesta es Sí
-            </label>
+            <Choice
+              type="checkbox"
+              appearance="plain"
+              label="Pedir detalle si la respuesta es Sí"
+              checked={Boolean(field.detailWhenYes)}
+              onChange={(event) => actions.update(field.key, { detailWhenYes: event.target.checked ? { label: "Especifique" } : undefined })}
+            />
           )}
 
           {isChoice && (
             <fieldset className={styles.options}>
-              <legend className={styles.inputLabelText}>Opciones</legend>
+              <legend className={styles.legend}>Opciones</legend>
               <ol className={styles.optionList}>
                 {(field.options ?? []).map((option, index, options) => (
                   <li key={option.key} className={styles.optionRow}>
                     <span aria-hidden="true" className={styles.optionMark}>
                       {field.type === FIELD_TYPE.SELECT ? "◯" : "☐"}
                     </span>
-                    <input
-                      className={styles.input}
-                      aria-label={`Opción ${index + 1}`}
-                      value={option.label}
-                      onChange={(event) => actions.renameOption(field.key, option.key, event.target.value)}
-                      onKeyDown={(event) => {
-                        if (event.key === "Enter") {
-                          event.preventDefault();
-                          actions.addOptions(field.key, [`Opción ${options.length + 1}`]);
-                        }
-                      }}
-                      onPaste={(event) => {
-                        const text = event.clipboardData.getData("text");
-                        const lines = text.split(/\r?\n/).filter((line) => line.trim());
-                        if (lines.length > 1) {
-                          event.preventDefault();
-                          actions.renameOption(field.key, option.key, lines[0].trim());
-                          actions.addOptions(field.key, lines.slice(1));
-                          setPasteHint(true);
-                        }
-                      }}
-                    />
+                    <Field label={`Opción ${index + 1}`} hideLabel className={styles.grow}>
+                      <Input
+                        value={option.label}
+                        onChange={(event) => actions.renameOption(field.key, option.key, event.target.value)}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") {
+                            event.preventDefault();
+                            actions.addOptions(field.key, [`Opción ${options.length + 1}`]);
+                          }
+                        }}
+                        onPaste={(event) => {
+                          const lines = event.clipboardData
+                            .getData("text")
+                            .split(/\r?\n/)
+                            .filter((line) => line.trim());
+                          if (lines.length > 1) {
+                            event.preventDefault();
+                            actions.renameOption(field.key, option.key, lines[0].trim());
+                            actions.addOptions(field.key, lines.slice(1));
+                            setPasteHint(true);
+                          }
+                        }}
+                      />
+                    </Field>
                     {field.type === FIELD_TYPE.MULTISELECT && (
-                      <label className={styles.check}>
-                        <input
-                          type="checkbox"
-                          checked={Boolean(option.exclusive)}
-                          onChange={(event) => actions.setExclusive(field.key, event.target.checked ? option.key : null)}
-                        />
-                        Excluye las demás
-                      </label>
+                      <Choice
+                        type="checkbox"
+                        appearance="plain"
+                        label="Excluye las demás"
+                        checked={Boolean(option.exclusive)}
+                        onChange={(event) => actions.setExclusive(field.key, event.target.checked ? option.key : null)}
+                      />
                     )}
-                    <button type="button" className={styles.iconButton} onClick={() => actions.moveOption(field.key, option.key, -1)} disabled={index === 0} aria-label={`Subir ${option.label}`}>
-                      ↑
-                    </button>
-                    <button
-                      type="button"
-                      className={styles.iconButton}
-                      onClick={() => actions.moveOption(field.key, option.key, 1)}
+                    <IconButton icon="arrow-up" label={`Subir ${option.label}`} size="sm" disabled={index === 0} onClick={() => actions.moveOption(field.key, option.key, -1)} />
+                    <IconButton
+                      icon="arrow-down"
+                      label={`Bajar ${option.label}`}
+                      size="sm"
                       disabled={index === options.length - 1}
-                      aria-label={`Bajar ${option.label}`}
-                    >
-                      ↓
-                    </button>
-                    <button type="button" className={styles.iconButton} onClick={() => actions.removeOption(field.key, option.key)} aria-label={`Quitar opción ${option.label}`}>
-                      ✕
-                    </button>
+                      onClick={() => actions.moveOption(field.key, option.key, 1)}
+                    />
+                    <IconButton icon="close" label={`Quitar opción ${option.label}`} size="sm" onClick={() => actions.removeOption(field.key, option.key)} />
                     {fixedOptionKeys.includes(option.key) && <span className={styles.srOnly}>(publicada: quitarla conserva las respuestas anteriores)</span>}
                   </li>
                 ))}
               </ol>
               <div className={styles.row}>
-                <button type="button" className={styles.ghost} onClick={() => actions.addOptions(field.key, [`Opción ${(field.options?.length ?? 0) + 1}`])}>
+                <Button type="button" variant="ghost" size="sm" iconStart="plus" onClick={() => actions.addOptions(field.key, [`Opción ${(field.options?.length ?? 0) + 1}`])}>
                   Agregar opción
-                </button>
-                <label className={styles.check}>
-                  <input type="checkbox" checked={Boolean(field.allowOther)} onChange={(event) => actions.update(field.key, { allowOther: event.target.checked || undefined })} />
-                  Agregar «Otro»
-                </label>
+                </Button>
+                <Choice
+                  type="checkbox"
+                  appearance="plain"
+                  label="Agregar «Otro»"
+                  checked={Boolean(field.allowOther)}
+                  onChange={(event) => actions.update(field.key, { allowOther: event.target.checked || undefined })}
+                />
               </div>
               <p className={styles.meta}>
                 {pasteHint ? "Se agregó una opción por línea. " : ""}Consejo: pega una lista (una opción por línea) para agregarlas todas.
@@ -276,36 +270,39 @@ export function QuestionCard({
           )}
 
           <div className={styles.cardFooter}>
-            <label className={styles.switch}>
-              <input type="checkbox" role="switch" checked={field.required} onChange={(event) => actions.update(field.key, { required: event.target.checked })} />
-              {requiredLabel}
-            </label>
+            <Switch appearance="plain" label={requiredLabel} checked={field.required} onChange={(checked) => actions.update(field.key, { required: checked })} />
             <div className={styles.footerActions}>
-              <button type="button" className={styles.ghost} onClick={() => actions.move(field.key, -1)} disabled={!canMoveUp}>
+              <Button type="button" variant="ghost" size="sm" iconStart="arrow-up" onClick={() => actions.move(field.key, -1)} disabled={!canMoveUp}>
                 Subir
-              </button>
-              <button type="button" className={styles.ghost} onClick={() => actions.move(field.key, 1)} disabled={!canMoveDown}>
+              </Button>
+              <Button type="button" variant="ghost" size="sm" iconStart="arrow-down" onClick={() => actions.move(field.key, 1)} disabled={!canMoveDown}>
                 Bajar
-              </button>
-              <button type="button" className={styles.ghost} onClick={() => actions.duplicate(field.key)}>
+              </Button>
+              <Button type="button" variant="ghost" size="sm" onClick={() => actions.duplicate(field.key)}>
                 Duplicar
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
-                className={styles.ghost}
-                onClick={() => {
-                  const message = published
-                    ? `¿Retirar «${field.label}»? Deja de aparecer en las consultas nuevas al publicar; las respuestas anteriores se conservan.`
-                    : `¿Quitar «${field.label}»? Aún no se ha publicado.`;
-                  if (window.confirm(message)) actions.retire(field.key);
-                }}
+                variant="ghost"
+                size="sm"
+                iconStart="trash"
+                onClick={() =>
+                  askConfirm({
+                    title: `¿Retirar «${field.label}»?`,
+                    description: published
+                      ? "Deja de aparecer en las consultas nuevas al publicar. Las respuestas anteriores se conservan."
+                      : "Aún no se ha publicado: se quita del borrador.",
+                    confirmLabel: "Retirar pregunta",
+                    onConfirm: () => actions.retire(field.key),
+                  })
+                }
               >
-                <span aria-hidden="true">🗑</span> Retirar
-              </button>
+                Retirar
+              </Button>
             </div>
           </div>
         </div>
       )}
-    </article>
+    </Card>
   );
 }

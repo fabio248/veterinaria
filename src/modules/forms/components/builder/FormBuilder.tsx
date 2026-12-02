@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Alert, Button, Card, CardHeader, Dialog, Field, Icon, InlineMessage, Input, SegmentedControl } from "@/components/ui";
 import { ROUTES } from "@/lib/routes";
 import { discardDraftAction, publishDraftAction, saveDraftAction, startDraftAction, type FormActionFailure } from "../../actions/form.actions";
 import {
@@ -40,7 +40,7 @@ import { DynamicFields } from "../DynamicFields";
 import { FORM_SLUG } from "../../routes";
 import styles from "./builder.module.scss";
 import { PublishDialog } from "./PublishDialog";
-import { QuestionCard, type QuestionActions } from "./QuestionCard";
+import { QuestionCard, type AskConfirm, type QuestionActions } from "./QuestionCard";
 
 type SaveStatus = { tone: "idle" | "pending" | "saving" | "saved" | "error" | "invalid"; message: string };
 
@@ -99,6 +99,9 @@ export function FormBuilder({ state, coreFields, justPublished = null }: FormBui
   const [previewValues, setPreviewValues] = useState<UiValues>({});
   const [publishing, setPublishing] = useState(false);
   const [announce, setAnnounce] = useState("");
+  const [confirmRequest, setConfirmRequest] = useState<Parameters<AskConfirm>[0] | null>(null);
+  const confirmCancel = useRef<HTMLButtonElement>(null);
+  const askConfirm: AskConfirm = useCallback((request) => setConfirmRequest(request), []);
   const saving = useRef(false);
   const dragKey = useRef<string | null>(null);
 
@@ -304,42 +307,55 @@ export function FormBuilder({ state, coreFields, justPublished = null }: FormBui
     router.replace(`${ROUTES.admin.form(FORM_SLUG[state.scope])}?publicada=${result.data.published.number}`);
   }
 
-  async function discard() {
+  function discard() {
     if (!draft) {
       setDefinition(published);
       setUndo([]);
       return;
     }
-    if (!window.confirm("¿Descartar todos los cambios sin publicar? El formulario publicado no cambia.")) return;
-    const result = await discardDraftAction({ versionId: draft.id, expectedVersion: draft.version }).catch(() => null);
-    if (result && !result.ok) {
-      setStatus({ tone: "error", message: result.message });
-      return;
-    }
-    router.refresh();
+    const current = draft;
+    askConfirm({
+      title: "¿Descartar los cambios sin publicar?",
+      description: "Se pierde el borrador. El formulario publicado no cambia.",
+      confirmLabel: "Descartar cambios",
+      onConfirm: async () => {
+        const result = await discardDraftAction({ versionId: current.id, expectedVersion: current.version }).catch(() => null);
+        if (result && !result.ok) {
+          setStatus({ tone: "error", message: result.message });
+          return;
+        }
+        router.refresh();
+      },
+    });
   }
 
   const retiredHere = state.retired.filter((item) => !findField(definition, item.field.key));
   const removedSincePublished = allFields(published).filter((field) => !findField(definition, field.key));
+  const retiredList = [
+    ...removedSincePublished,
+    ...retiredHere.map((item) => item.field).filter((field) => !removedSincePublished.some((removed) => removed.key === field.key)),
+  ];
+  const statusTone = shown.tone === "error" || shown.tone === "invalid" ? "warning" : shown.tone === "saved" ? "success" : "neutral";
 
   return (
     <div className={styles.builder}>
       <div className={styles.toolbar} role="toolbar" aria-label="Acciones del formulario">
-        <p className={styles.status} data-tone={shown.tone} role="status">
-          <span aria-hidden="true">{shown.tone === "error" || shown.tone === "invalid" ? "⚠" : shown.tone === "saved" ? "✓" : "…"}</span>{" "}
-          {shown.message}
-        </p>
+        <div role="status" className={styles.status}>
+          <InlineMessage tone={statusTone} icon={statusTone === "neutral" ? false : undefined}>
+            {shown.message}
+          </InlineMessage>
+        </div>
         <div className={styles.toolbarActions}>
-          <button type="button" className={styles.ghost} onClick={undoLast} disabled={undo.length === 0}>
+          <Button type="button" variant="ghost" size="sm" onClick={undoLast} disabled={undo.length === 0}>
             Deshacer
-          </button>
-          <button type="button" className={styles.ghost} aria-pressed={preview !== null} onClick={() => setPreview(preview ? null : "tablet")}>
+          </Button>
+          <Button type="button" variant="secondary" size="sm" iconStart="eye" aria-pressed={preview !== null} onClick={() => setPreview(preview ? null : "tablet")}>
             {preview ? "Editar" : "Vista previa"}
-          </button>
+          </Button>
           {(draft || pending) && (
-            <button type="button" className={styles.ghost} onClick={discard}>
+            <Button type="button" variant="ghost" size="sm" onClick={discard}>
               Descartar cambios
-            </button>
+            </Button>
           )}
           <PublishDialog
             disabled={!draft || pending || !valid || changes.length === 0 || conflict !== null}
@@ -354,14 +370,17 @@ export function FormBuilder({ state, coreFields, justPublished = null }: FormBui
       </div>
 
       {conflict && (
-        <div className={styles.conflict} role="alert">
-          <p>
-            <span aria-hidden="true">⚠</span> {conflict.message}
-          </p>
-          <button type="button" className={styles.primary} onClick={() => router.refresh()}>
-            Recargar
-          </button>
-        </div>
+        <Alert
+          tone="warning"
+          role="alert"
+          actions={
+            <Button type="button" variant="secondary" size="sm" onClick={() => router.refresh()}>
+              Recargar
+            </Button>
+          }
+        >
+          {conflict.message}
+        </Alert>
       )}
 
       <p className={styles.meta}>
@@ -372,39 +391,41 @@ export function FormBuilder({ state, coreFields, justPublished = null }: FormBui
       </p>
 
       {requiredCount > REQUIRED_FIELDS_NUDGE && (
-        <p className={styles.nudge}>
-          <span aria-hidden="true">ⓘ</span> {requiredCount} preguntas son obligatorias. Muchas preguntas obligatorias suelen llenarse con datos de relleno;
-          deja obligatorias solo las esenciales.
-        </p>
+        <Alert tone="info">
+          {requiredCount} preguntas son obligatorias. Muchas preguntas obligatorias suelen llenarse con datos de relleno; deja obligatorias solo las esenciales.
+        </Alert>
       )}
 
       {preview ? (
         <section aria-label="Vista previa" className={styles.previewWrap}>
-          <div className={styles.previewSizes} role="group" aria-label="Ancho de la vista previa">
-            {(["phone", "tablet", "desktop"] as const).map((size) => (
-              <button key={size} type="button" className={styles.ghost} aria-pressed={preview === size} onClick={() => setPreview(size)}>
-                {size === "phone" ? "Teléfono" : size === "tablet" ? "Tableta" : "Computadora"}
-              </button>
-            ))}
-          </div>
+          <SegmentedControl
+            label="Ancho de la vista previa"
+            value={preview}
+            onChange={setPreview}
+            options={[
+              { value: "phone", label: "Teléfono" },
+              { value: "tablet", label: "Tableta" },
+              { value: "desktop", label: "Computadora" },
+            ]}
+          />
           <div className={styles.preview} data-size={preview}>
             <DynamicFields
               definition={definition}
               values={previewValues}
               onChange={(key, value) => setPreviewValues((current) => ({ ...current, [key]: value }))}
               idPrefix="vista-previa"
-              requiredLabel={state.scope === "CONSULTATION" ? "Necesario para cerrar" : "Obligatorio"}
+              requiredLabel={state.scope === "CONSULTATION" ? "Obligatorio para cerrar" : "Obligatorio"}
             />
           </div>
         </section>
       ) : (
         <div className={styles.column}>
-          <section className={styles.locked} aria-label="Campos del sistema">
-            <h2 className={styles.lockedTitle}>
-              <span aria-hidden="true">🔒</span> Campos del sistema
-            </h2>
-            <p className={styles.lockedText}>Siempre están en el formulario y no se editan aquí: {coreFields.join(", ")}.</p>
-          </section>
+          <Card as="section" variant="recessed" padding="sm" aria-labelledby="campos-sistema">
+            <CardHeader size="sm" titleId="campos-sistema" title="Campos del sistema" />
+            <p className={styles.meta}>
+              <Icon name="lock" /> Siempre están en el formulario y no se editan aquí: {coreFields.join(", ")}.
+            </p>
+          </Card>
 
           {definition.sections.map((section, sectionIndex) => (
             <section
@@ -415,68 +436,64 @@ export function FormBuilder({ state, coreFields, justPublished = null }: FormBui
               onDragOver={(event) => event.preventDefault()}
               onDrop={() => onDrop(section.key, section.fields.length)}
             >
-              <div className={styles.sectionHeader} onFocus={() => setSelected(section.key)}>
-                <label className={styles.inputLabel}>
-                  Título de la sección
-                  <input
-                    className={styles.titleInput}
-                    value={section.title}
-                    onChange={(event) => apply(updateSection(definition, section.key, { title: event.target.value }))}
-                    aria-invalid={Boolean(issues[`sections.${sectionIndex}.title`]) || undefined}
-                  />
-                </label>
-                <label className={styles.inputLabel}>
-                  Descripción (opcional)
-                  <input
-                    className={styles.input}
+              <Card padding="sm" className={styles.sectionHeader} onFocus={() => setSelected(section.key)}>
+                <Field label="Título de la sección" error={issues[`sections.${sectionIndex}.title`]}>
+                  <Input value={section.title} onChange={(event) => apply(updateSection(definition, section.key, { title: event.target.value }))} />
+                </Field>
+                <Field label="Descripción" optional>
+                  <Input
                     value={section.description ?? ""}
                     onChange={(event) => apply(updateSection(definition, section.key, { description: event.target.value }))}
                   />
-                </label>
+                </Field>
                 <div className={styles.sectionActions}>
-                  <button type="button" className={styles.ghost} onClick={() => apply(moveSection(definition, section.key, -1))} disabled={sectionIndex === 0}>
+                  <Button type="button" variant="ghost" size="sm" iconStart="arrow-up" onClick={() => apply(moveSection(definition, section.key, -1))} disabled={sectionIndex === 0}>
                     Subir sección
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
-                    className={styles.ghost}
+                    variant="ghost"
+                    size="sm"
+                    iconStart="arrow-down"
                     onClick={() => apply(moveSection(definition, section.key, 1))}
                     disabled={sectionIndex === definition.sections.length - 1}
                   >
                     Bajar sección
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
-                    className={styles.ghost}
+                    variant="ghost"
+                    size="sm"
                     onClick={() => {
                       const result = duplicateSection(definition, ctx, section.key);
                       apply(result.definition, "Sección duplicada.");
                     }}
                   >
                     Duplicar sección
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
-                    className={styles.ghost}
-                    onClick={() => {
-                      const message =
-                        section.fields.length > 0
-                          ? `¿Retirar la sección «${section.title}» y sus ${section.fields.length} preguntas? Las respuestas anteriores se conservan.`
-                          : `¿Retirar la sección «${section.title}»?`;
-                      if (window.confirm(message)) apply(retireSection(definition, section.key), "Sección retirada.");
-                    }}
+                    variant="ghost"
+                    size="sm"
+                    iconStart="trash"
+                    onClick={() =>
+                      askConfirm({
+                        title: `¿Retirar la sección «${section.title}»?`,
+                        description:
+                          section.fields.length > 0
+                            ? `Sus ${section.fields.length} preguntas dejan de aparecer al publicar. Las respuestas anteriores se conservan.`
+                            : "La sección no tiene preguntas.",
+                        confirmLabel: "Retirar sección",
+                        onConfirm: () => apply(retireSection(definition, section.key), "Sección retirada."),
+                      })
+                    }
                   >
-                    <span aria-hidden="true">🗑</span> Retirar sección
-                  </button>
+                    Retirar sección
+                  </Button>
                 </div>
-                {issues[`sections.${sectionIndex}.title`] && (
-                  <p className={styles.error}>
-                    <span aria-hidden="true">⚠</span> {issues[`sections.${sectionIndex}.title`].join(" ")}
-                  </p>
-                )}
-              </div>
+              </Card>
 
-              {section.fields.length === 0 && <p className={styles.emptySection}>Sin preguntas. Usa «Agregar pregunta».</p>}
+              {section.fields.length === 0 && <p className={styles.meta}>Sin preguntas. Usa «Agregar pregunta».</p>}
 
               {section.fields.map((field, fieldIndex) => (
                 <QuestionCard
@@ -489,6 +506,7 @@ export function FormBuilder({ state, coreFields, justPublished = null }: FormBui
                   requiredLabel={requiredLabel}
                   issues={fieldIssues(issues, sectionIndex, fieldIndex)}
                   actions={questionActions}
+                  askConfirm={askConfirm}
                   canMoveUp={sectionIndex > 0 || fieldIndex > 0}
                   canMoveDown={sectionIndex < definition.sections.length - 1 || fieldIndex < section.fields.length - 1}
                   onDragStart={() => (dragKey.current = field.key)}
@@ -499,31 +517,31 @@ export function FormBuilder({ state, coreFields, justPublished = null }: FormBui
           ))}
 
           <div className={styles.addBar} role="group" aria-label="Agregar">
-            <button type="button" className={styles.primary} onClick={() => addQuestion()}>
-              + Agregar pregunta
-            </button>
-            <button type="button" className={styles.secondary} onClick={addNewSection}>
-              + Agregar sección
-            </button>
+            <Button type="button" variant="primary" iconStart="plus" onClick={() => addQuestion()}>
+              Agregar pregunta
+            </Button>
+            <Button type="button" variant="secondary" iconStart="plus" onClick={addNewSection}>
+              Agregar sección
+            </Button>
           </div>
 
-          {(retiredHere.length > 0 || removedSincePublished.length > 0) && (
-            <details className={styles.retired}>
-              <summary>Preguntas retiradas ({new Set([...retiredHere.map((item) => item.field.key), ...removedSincePublished.map((field) => field.key)]).size})</summary>
-              <p className={styles.meta}>Ya no aparecen en las consultas nuevas. Las respuestas anteriores se conservan y se siguen mostrando.</p>
-              <ul className={styles.retiredList}>
-                {[...removedSincePublished, ...retiredHere.map((item) => item.field).filter((field) => !removedSincePublished.some((removed) => removed.key === field.key))].map(
-                  (field) => (
+          {retiredList.length > 0 && (
+            <Card variant="recessed" padding="sm">
+              <details className={styles.retired}>
+                <summary>Preguntas retiradas ({retiredList.length})</summary>
+                <p className={styles.meta}>Ya no aparecen en las consultas nuevas. Las respuestas anteriores se conservan y se siguen mostrando.</p>
+                <ul className={styles.retiredList}>
+                  {retiredList.map((field) => (
                     <li key={field.key}>
                       <span>{field.label}</span>
-                      <button type="button" className={styles.ghost} onClick={() => restore(field)}>
+                      <Button type="button" variant="ghost" size="sm" onClick={() => restore(field)}>
                         Restaurar «{field.label}»
-                      </button>
+                      </Button>
                     </li>
-                  ),
-                )}
-              </ul>
-            </details>
+                  ))}
+                </ul>
+              </details>
+            </Card>
           )}
         </div>
       )}
@@ -532,9 +550,31 @@ export function FormBuilder({ state, coreFields, justPublished = null }: FormBui
         {announce}
       </p>
 
-      <Link href={ROUTES.admin.forms} className={styles.back}>
-        ← Formularios
-      </Link>
+      <Dialog
+        open={confirmRequest !== null}
+        onClose={() => setConfirmRequest(null)}
+        title={confirmRequest?.title ?? ""}
+        description={confirmRequest?.description}
+        initialFocusRef={confirmCancel}
+        actions={
+          <>
+            <Button ref={confirmCancel} type="button" variant="secondary" onClick={() => setConfirmRequest(null)}>
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              onClick={() => {
+                const request = confirmRequest;
+                setConfirmRequest(null);
+                request?.onConfirm();
+              }}
+            >
+              {confirmRequest?.confirmLabel ?? "Confirmar"}
+            </Button>
+          </>
+        }
+      />
     </div>
   );
 }

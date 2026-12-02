@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
+import { Button, Card, Choice, ChoiceGroup, Field, Input, Textarea } from "@/components/ui";
 import { FIELD_TYPE } from "../constants";
 import type { FieldDefinition, FormDefinitionV1 } from "../definition/schema";
 import { isEmptyUi, type UiValue, type UiValues } from "../definition/ui-values";
@@ -18,16 +19,15 @@ export type DynamicFieldsProps = {
   errors?: Partial<Record<string, readonly string[]>>;
   /** Prefix of control ids; unique on the page. */
   idPrefix: string;
-  /** Text next to required fields: «Necesario para cerrar» (consultation) or «Obligatorio». */
+  /** Note next to required fields: «Obligatorio para cerrar» (consultation) or «Obligatorio». */
   requiredLabel: string;
   disabled?: boolean;
 };
 
 /**
- * The configurable sections of a form, rendered from its definition. Each
- * section is a native <details> (keyboard and screen readers work as usual)
- * with an «x de y registradas» count. Controls are controlled by the parent's
- * state; nothing here talks to the server.
+ * The configurable sections of a form, rendered from its definition with the
+ * shared UI components (one Card per section, «x de y registradas»).
+ * Controls are controlled by the parent; nothing here talks to the server.
  */
 export function DynamicFields({ definition, values, onChange, errors = {}, idPrefix, requiredLabel, disabled = false }: DynamicFieldsProps) {
   if (definition.sections.length === 0) return null;
@@ -36,17 +36,20 @@ export function DynamicFields({ definition, values, onChange, errors = {}, idPre
       {definition.sections.map((section) => {
         const answered = section.fields.filter((field) => !isEmptyUi(values[field.key])).length;
         const sectionErrors = section.fields.some((field) => (errors[fieldErrorKey(field.key)]?.length ?? 0) > 0);
+        const titleId = `${idPrefix}-${section.key}-title`;
         return (
-          <details key={section.key} className={styles.section} open>
-            <summary className={styles.summary}>
-              <h2 className={styles.sectionTitle}>{section.title}</h2>
-              <span className={styles.count}>
+          <Card key={section.key} as="section" aria-labelledby={titleId}>
+            <div className={styles.sectionHeader}>
+              <h2 id={titleId} className={styles.sectionTitle}>
+                {section.title}
+              </h2>
+              <p className={styles.count}>
                 {answered} de {section.fields.length} registradas
                 {sectionErrors ? " · revisar" : ""}
-              </span>
-            </summary>
-            <div className={styles.sectionBody}>
+              </p>
               {section.description && <p className={styles.description}>{section.description}</p>}
+            </div>
+            <div className={styles.sectionBody}>
               {section.fields.map((field) => (
                 <DynamicField
                   key={field.key}
@@ -60,7 +63,7 @@ export function DynamicFields({ definition, values, onChange, errors = {}, idPre
                 />
               ))}
             </div>
-          </details>
+          </Card>
         );
       })}
     </div>
@@ -77,223 +80,153 @@ type FieldProps = {
   disabled: boolean;
 };
 
-function describedBy(...ids: (string | false | undefined)[]) {
-  const present = ids.filter(Boolean);
-  return present.length > 0 ? present.join(" ") : undefined;
+/** Help text plus the required note, for groups (ChoiceGroup has no requirement slot). */
+function groupHint(field: FieldDefinition, requiredLabel: string) {
+  const parts = [field.required ? requiredLabel : null, field.help ?? null].filter(Boolean);
+  return parts.length > 0 ? parts.join(" · ") : undefined;
 }
 
-function ErrorText({ id, errors }: { id: string; errors?: readonly string[] }) {
-  if (!errors || errors.length === 0) return null;
+function ClearButton({ onClick, disabled }: { onClick: () => void; disabled: boolean }) {
   return (
-    <p id={id} className={styles.error}>
-      <span aria-hidden="true">⚠</span>
-      <span>{errors.join(" ")}</span>
-    </p>
+    <Button type="button" variant="text" size="sm" disabled={disabled} onClick={onClick} className={styles.clear}>
+      Borrar respuesta
+    </Button>
   );
 }
 
-/** Label row + help + error, around a control that is labelled by `id`. */
 function TextLike({ field, id, value, onChange, errors, requiredLabel, disabled }: FieldProps) {
-  const invalid = Boolean(errors?.length);
   const text = typeof value === "string" ? value : "";
-  const helpId = `${id}-help`;
-  const errorId = `${id}-error`;
-  const requirementId = `${id}-req`;
-  const common = {
-    id,
-    name: id,
-    className: styles.control,
-    value: text,
-    disabled,
-    "aria-invalid": invalid || undefined,
-    "aria-describedby": describedBy(field.required && requirementId, field.help && helpId, invalid && errorId),
-  };
+  const common = { label: field.label, hint: field.help, error: errors, requirement: field.required ? requiredLabel : undefined, id };
 
-  let control;
   if (field.type === FIELD_TYPE.LONG_TEXT) {
-    control = <textarea {...common} rows={3} onChange={(event) => onChange(event.target.value)} />;
-  } else if (field.type === FIELD_TYPE.NUMBER) {
-    control = (
-      <div className={styles.inline}>
-        <div className={styles.withUnit}>
-          <input {...common} type="text" inputMode="decimal" autoComplete="off" onChange={(event) => onChange(event.target.value)} />
-          {field.unit && (
-            <span className={styles.unit} aria-hidden="true">
-              {field.unit}
-            </span>
-          )}
-        </div>
-        {field.quickPicks?.map((pick) => (
-          <button
-            key={pick}
-            type="button"
-            className={styles.quick}
-            aria-pressed={text.trim().replace(",", ".") === String(pick)}
-            disabled={disabled}
-            onClick={() => onChange(String(pick))}
-          >
-            {pick}
-            {field.unit ? ` ${field.unit}` : ""}
-          </button>
-        ))}
-      </div>
+    return (
+      <Field {...common}>
+        <Textarea value={text} rows={3} disabled={disabled} onChange={(event) => onChange(event.target.value)} />
+      </Field>
     );
-  } else if (field.type === FIELD_TYPE.DATE) {
-    control = (
-      <div className={styles.inline}>
-        <input {...common} type="date" className={`${styles.control} ${styles.dateControl}`} onChange={(event) => onChange(event.target.value)} />
-        <button type="button" className={styles.quick} disabled={disabled} onClick={() => onChange(new Date().toLocaleDateString("en-CA"))}>
-          Hoy
-        </button>
-      </div>
-    );
-  } else {
-    control = <input {...common} type="text" autoComplete="off" onChange={(event) => onChange(event.target.value)} />;
   }
-
-  return (
-    <div className={styles.field}>
-      <div className={styles.labelRow}>
-        <label htmlFor={id} className={styles.label}>
-          {field.label}
-          {field.type === FIELD_TYPE.NUMBER && field.unit ? <span className={styles.srOnly}> ({field.unit})</span> : null}
-        </label>
-        {field.required && (
-          <span id={requirementId} className={styles.requirement}>
-            {requiredLabel}
-          </span>
+  if (field.type === FIELD_TYPE.NUMBER) {
+    return (
+      <div className={styles.stack}>
+        <Field {...common}>
+          <Input
+            value={text}
+            inputMode="decimal"
+            autoComplete="off"
+            disabled={disabled}
+            suffix={field.unit}
+            suffixLabel={field.unit ? `en ${field.unit}` : undefined}
+            onChange={(event) => onChange(event.target.value)}
+          />
+        </Field>
+        {field.quickPicks && field.quickPicks.length > 0 && (
+          <div className={styles.quickPicks} role="group" aria-label={`Valores rápidos para ${field.label}`}>
+            {field.quickPicks.map((pick) => (
+              <Button
+                key={pick}
+                type="button"
+                variant="secondary"
+                size="sm"
+                aria-pressed={text.trim().replace(",", ".") === String(pick)}
+                disabled={disabled}
+                onClick={() => onChange(String(pick))}
+              >
+                {pick}
+                {field.unit ? ` ${field.unit}` : ""}
+              </Button>
+            ))}
+          </div>
         )}
       </div>
-      {field.help && (
-        <p id={helpId} className={styles.help}>
-          {field.help}
-        </p>
-      )}
-      {control}
-      <ErrorText id={errorId} errors={errors} />
-    </div>
-  );
-}
-
-function ChoiceShell({
-  field,
-  id,
-  errors,
-  requiredLabel,
-  children,
-}: Pick<FieldProps, "field" | "id" | "errors" | "requiredLabel"> & { children: React.ReactNode }) {
-  const invalid = Boolean(errors?.length);
+    );
+  }
+  if (field.type === FIELD_TYPE.DATE) {
+    return (
+      <div className={styles.inline}>
+        <Field {...common} className={styles.dateField}>
+          <Input type="date" value={text} disabled={disabled} onChange={(event) => onChange(event.target.value)} />
+        </Field>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          disabled={disabled}
+          className={styles.today}
+          onClick={() => onChange(new Date().toLocaleDateString("en-CA"))}
+        >
+          Hoy
+        </Button>
+      </div>
+    );
+  }
   return (
-    <fieldset
-      className={styles.field}
-      aria-invalid={invalid || undefined}
-      aria-describedby={describedBy(field.help && `${id}-help`, invalid && `${id}-error`)}
-    >
-      <legend className={styles.labelRow}>
-        <span className={styles.label}>{field.label}</span>
-        {field.required && <span className={styles.requirement}>{requiredLabel}</span>}
-      </legend>
-      {field.help && (
-        <p id={`${id}-help`} className={styles.help}>
-          {field.help}
-        </p>
-      )}
-      {children}
-      <ErrorText id={`${id}-error`} errors={errors} />
-    </fieldset>
+    <Field {...common}>
+      <Input value={text} autoComplete="off" disabled={disabled} onChange={(event) => onChange(event.target.value)} />
+    </Field>
   );
 }
 
 function OtherInput({ id, value, onChange, disabled }: { id: string; value: string; onChange: (text: string) => void; disabled: boolean }) {
   return (
-    <div className={styles.field}>
-      <label htmlFor={id} className={styles.help}>
-        Especifique «Otro»
-      </label>
-      <input id={id} className={styles.control} type="text" value={value} disabled={disabled} autoComplete="off" onChange={(event) => onChange(event.target.value)} />
-    </div>
+    <Field label="Especifique «Otro»" id={id}>
+      <Input value={value} disabled={disabled} autoComplete="off" onChange={(event) => onChange(event.target.value)} />
+    </Field>
   );
 }
 
-function BooleanField(props: FieldProps) {
-  const { field, id, value, onChange, disabled } = props;
+function BooleanField({ field, id, value, onChange, errors, requiredLabel, disabled }: FieldProps) {
   const yes = value === true || (typeof value === "object" && value !== null && "value" in value);
   const no = value === false;
   const detail = typeof value === "object" && value !== null && "detail" in value ? value.detail : "";
   const setYes = () => onChange(field.detailWhenYes ? { value: true, detail } : true);
   return (
-    <ChoiceShell {...props}>
-      <div className={styles.options}>
-        <label className={styles.option}>
-          <input type="radio" name={id} checked={yes} disabled={disabled} onChange={setYes} />
-          Sí
-        </label>
-        <label className={styles.option}>
-          <input type="radio" name={id} checked={no} disabled={disabled} onChange={() => onChange(false)} />
-          No
-        </label>
-      </div>
+    <div className={styles.stack}>
+      <ChoiceGroup legend={field.label} hint={groupHint(field, requiredLabel)} error={errors}>
+        <Choice type="radio" appearance="chip" name={id} label="Sí" checked={yes} disabled={disabled} onChange={setYes} />
+        <Choice type="radio" appearance="chip" name={id} label="No" checked={no} disabled={disabled} onChange={() => onChange(false)} />
+      </ChoiceGroup>
       {yes && field.detailWhenYes && (
-        <div className={styles.field}>
-          <label htmlFor={`${id}-detail`} className={styles.label}>
-            {field.detailWhenYes.label}
-          </label>
-          <input
-            id={`${id}-detail`}
-            className={styles.control}
-            type="text"
-            autoComplete="off"
-            value={detail}
-            disabled={disabled}
-            onChange={(event) => onChange({ value: true, detail: event.target.value })}
-          />
-        </div>
+        <Field label={field.detailWhenYes.label} id={`${id}-detail`}>
+          <Input value={detail} autoComplete="off" disabled={disabled} onChange={(event) => onChange({ value: true, detail: event.target.value })} />
+        </Field>
       )}
-      {(yes || no) && (
-        <button type="button" className={styles.clear} disabled={disabled} onClick={() => onChange(undefined)}>
-          Borrar respuesta
-        </button>
-      )}
-    </ChoiceShell>
+      {(yes || no) && <ClearButton disabled={disabled} onClick={() => onChange(undefined)} />}
+    </div>
   );
 }
 
 const OTHER = "__otro__";
 
-function SelectField(props: FieldProps) {
-  const { field, id, value, onChange, disabled } = props;
+function SelectField({ field, id, value, onChange, errors, requiredLabel, disabled }: FieldProps) {
   const isOther = typeof value === "object" && value !== null && "other" in value && !("selected" in value);
   const otherText = isOther ? (value as { other: string }).other : "";
   const selected = typeof value === "string" ? value : isOther ? OTHER : "";
-  const options = field.options ?? [];
   return (
-    <ChoiceShell {...props}>
-      <div className={styles.options}>
-        {options.map((option) => (
-          <label key={option.key} className={styles.option}>
-            <input type="radio" name={id} checked={selected === option.key} disabled={disabled} onChange={() => onChange(option.key)} />
-            {option.label}
-          </label>
+    <div className={styles.stack}>
+      <ChoiceGroup legend={field.label} hint={groupHint(field, requiredLabel)} error={errors}>
+        {(field.options ?? []).map((option) => (
+          <Choice
+            key={option.key}
+            type="radio"
+            appearance="chip"
+            name={id}
+            label={option.label}
+            checked={selected === option.key}
+            disabled={disabled}
+            onChange={() => onChange(option.key)}
+          />
         ))}
         {field.allowOther && (
-          <label className={styles.option}>
-            <input type="radio" name={id} checked={selected === OTHER} disabled={disabled} onChange={() => onChange({ other: otherText })} />
-            Otro
-          </label>
+          <Choice type="radio" appearance="chip" name={id} label="Otro" checked={selected === OTHER} disabled={disabled} onChange={() => onChange({ other: otherText })} />
         )}
-      </div>
+      </ChoiceGroup>
       {selected === OTHER && <OtherInput id={`${id}-other`} value={otherText} disabled={disabled} onChange={(text) => onChange({ other: text })} />}
-      {selected !== "" && (
-        <button type="button" className={styles.clear} disabled={disabled} onClick={() => onChange(undefined)}>
-          Borrar respuesta
-        </button>
-      )}
-    </ChoiceShell>
+      {selected !== "" && <ClearButton disabled={disabled} onClick={() => onChange(undefined)} />}
+    </div>
   );
 }
 
-function MultiselectField(props: FieldProps) {
-  const { field, id, value, onChange, disabled } = props;
+function MultiselectField({ field, id, value, onChange, errors, requiredLabel, disabled }: FieldProps) {
   const [filter, setFilter] = useState("");
   const filterId = useId();
   const options = field.options ?? [];
@@ -319,37 +252,39 @@ function MultiselectField(props: FieldProps) {
   const visible = query ? options.filter((option) => option.label.toLocaleLowerCase("es").includes(query) || selected.includes(option.key)) : options;
 
   return (
-    <ChoiceShell {...props}>
+    <div className={styles.stack}>
       {options.length > FILTER_OPTIONS_ABOVE && (
-        <div className={`${styles.field} ${styles.filter}`}>
-          <label htmlFor={filterId} className={styles.help}>
-            Filtrar opciones
-          </label>
-          <input id={filterId} className={styles.control} type="search" value={filter} onChange={(event) => setFilter(event.target.value)} autoComplete="off" />
-        </div>
+        <Field label={`Filtrar opciones de «${field.label}»`} id={filterId} className={styles.filter}>
+          <Input type="search" value={filter} autoComplete="off" onChange={(event) => setFilter(event.target.value)} />
+        </Field>
       )}
-      <div className={styles.options}>
+      <ChoiceGroup legend={field.label} hint={groupHint(field, requiredLabel)} error={errors}>
         {visible.map((option) => (
-          <label key={option.key} className={styles.option}>
-            <input type="checkbox" name={`${id}-${option.key}`} checked={selected.includes(option.key)} disabled={disabled} onChange={() => toggle(option.key)} />
-            {option.label}
-          </label>
+          <Choice
+            key={option.key}
+            type="checkbox"
+            appearance="chip"
+            name={`${id}-${option.key}`}
+            label={option.label}
+            checked={selected.includes(option.key)}
+            disabled={disabled}
+            onChange={() => toggle(option.key)}
+          />
         ))}
         {field.allowOther && (
-          <label className={styles.option}>
-            <input
-              type="checkbox"
-              name={`${id}-otro`}
-              checked={otherOn}
-              disabled={disabled}
-              onChange={() => emit(selected.filter((item) => !exclusive.has(item)), !otherOn, otherText)}
-            />
-            Otro
-          </label>
+          <Choice
+            type="checkbox"
+            appearance="chip"
+            name={`${id}-otro`}
+            label="Otro"
+            checked={otherOn}
+            disabled={disabled}
+            onChange={() => emit(selected.filter((item) => !exclusive.has(item)), !otherOn, otherText)}
+          />
         )}
-      </div>
+      </ChoiceGroup>
       {otherOn && <OtherInput id={`${id}-other`} value={otherText} disabled={disabled} onChange={(text) => emit(selected, true, text)} />}
-    </ChoiceShell>
+    </div>
   );
 }
 

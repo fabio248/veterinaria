@@ -1,6 +1,7 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
+import { Button, Dialog } from "@/components/ui";
 import { FORM_CHANGE_KIND, type FormChange } from "../../definition/changes";
 import styles from "./builder.module.scss";
 
@@ -27,15 +28,40 @@ export type PublishDialogProps = {
 
 /** «Publicar»: reviews what changes before the new version reaches every new record. */
 export function PublishDialog({ disabled, busy, changes, summary, nextNumber, openDrafts, onConfirm }: PublishDialogProps) {
-  const dialog = useRef<HTMLDialogElement>(null);
+  const [open, setOpen] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
   return (
     <>
-      <button type="button" className={styles.primary} disabled={disabled || busy} onClick={() => dialog.current?.showModal()}>
+      <Button ref={opener} type="button" variant="primary" disabled={disabled || busy} aria-busy={busy || undefined} onClick={() => setOpen(true)}>
         {busy ? "Publicando…" : "Publicar"}
-      </button>
-      <dialog ref={dialog} className={styles.dialog} aria-labelledby="publicar-titulo">
-        <h2 id="publicar-titulo">Publicar la versión {nextNumber}</h2>
-        <p>{summary}.</p>
+      </Button>
+      <Dialog
+        open={open}
+        onClose={() => setOpen(false)}
+        size="md"
+        title={`Publicar la versión ${nextNumber}`}
+        description={`${summary}.`}
+        initialFocusRef={cancel}
+        returnFocusRef={opener}
+        actions={
+          <>
+            <Button ref={cancel} type="button" variant="secondary" onClick={() => setOpen(false)}>
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              onClick={() => {
+                setOpen(false);
+                onConfirm();
+              }}
+            >
+              Publicar versión {nextNumber}
+            </Button>
+          </>
+        }
+      >
         <ul className={styles.changeList}>
           {changes.map((change) => (
             <li key={`${change.kind}-${change.key}`}>
@@ -50,22 +76,7 @@ export function PublishDialog({ disabled, busy, changes, summary, nextNumber, op
             ? ` Hay ${openDrafts} ${openDrafts === 1 ? "borrador abierto" : "borradores abiertos"}: se actualizarán al guardarlos de nuevo.`
             : ""}
         </p>
-        <div className={styles.dialogActions}>
-          <button type="button" className={styles.ghost} onClick={() => dialog.current?.close()}>
-            Cancelar
-          </button>
-          <button
-            type="button"
-            className={styles.primary}
-            onClick={() => {
-              dialog.current?.close();
-              onConfirm();
-            }}
-          >
-            Publicar versión {nextNumber}
-          </button>
-        </div>
-      </dialog>
+      </Dialog>
     </>
   );
 }

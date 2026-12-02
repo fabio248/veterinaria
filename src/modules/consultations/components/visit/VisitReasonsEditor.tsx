@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { VisitReason } from "@/generated/prisma/enums";
 import { VISIT_REASON_LABEL } from "@/i18n/es/enums";
 import { updateVisitReasonsAction } from "../../actions/consultation.actions";
+import { Badge, Choice, ChoiceGroup, InlineMessage } from "@/components/ui";
 import styles from "./visit.module.scss";
 
 /** Chips, in the arrival screen's order. EMERGENCY follows the queue's emergency switch, not a chip. */
@@ -45,28 +46,30 @@ export function VisitReasonsEditor({ visitId, reasons: initial, isEmergency, rea
   }
 
   return (
-    <fieldset className={styles.reasons} disabled={readOnly}>
-      <legend className={styles.legend}>Motivo de la visita</legend>
+    <div className={styles.reasons}>
       {isEmergency && (
-        <p className={styles.emergency}>
-          <span aria-hidden="true">⚠</span> Emergencia (se cambia desde la cola)
-        </p>
+        <Badge tone="error" icon="warning">
+          Emergencia (se cambia desde la cola)
+        </Badge>
       )}
-      <div className={styles.options}>
+      <ChoiceGroup legend="Motivo de la visita">
         {EDITABLE_REASONS.map((reason) => (
-          <label key={reason} className={styles.option}>
-            <input type="checkbox" checked={reasons.includes(reason)} onChange={() => toggle(reason)} />
-            {VISIT_REASON_LABEL[reason]}
-          </label>
+          <Choice
+            key={reason}
+            type="checkbox"
+            appearance="chip"
+            label={VISIT_REASON_LABEL[reason]}
+            checked={reasons.includes(reason)}
+            disabled={readOnly}
+            onChange={() => toggle(reason)}
+          />
         ))}
-      </div>
-      <p className={styles.status} role="status" data-tone={status?.tone}>
+      </ChoiceGroup>
+      <div role="status" className={styles.status}>
         {status && (
-          <>
-            <span aria-hidden="true">{status.tone === "error" ? "⚠" : status.tone === "saved" ? "✓" : "…"}</span> {status.message}
-          </>
+          <InlineMessage tone={status.tone === "error" ? "error" : status.tone === "saved" ? "success" : "neutral"}>{status.message}</InlineMessage>
         )}
-      </p>
-    </fieldset>
+      </div>
+    </div>
   );
 }

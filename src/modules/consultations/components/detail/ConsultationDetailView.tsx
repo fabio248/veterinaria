@@ -222,11 +222,14 @@ function PhysicalExamBlock({ stored }: { stored: unknown }) {
 function ConfigurableFieldsBlock({ fields }: { fields: RecordFieldsData }) {
   if (!fields.definition && Object.keys(fields.values).length === 0) return null;
   return (
-    <section className={styles.section} aria-labelledby="detalle-formulario">
-      <h2 id="detalle-formulario">Otros datos de la consulta</h2>
-      <DynamicFieldsView definition={fields.definition} values={fields.values} retiredDefinitions={fields.retired} answeredOnly headingLevel={3} />
-      {fields.definition && Object.keys(fields.values).length === 0 && <p className={styles.empty}>{NOT_RECORDED}</p>}
-    </section>
+    <Card as="section" aria-labelledby="detalle-formulario">
+      <CardHeader titleId="detalle-formulario" title="Otros datos de la consulta" />
+      {Object.keys(fields.values).length === 0 ? (
+        notRecorded
+      ) : (
+        <DynamicFieldsView definition={fields.definition} values={fields.values} retiredDefinitions={fields.retired} answeredOnly headingLevel={3} />
+      )}
+    </Card>
   );
 }
 
@@ -234,16 +237,16 @@ function ConfigurableFieldsBlock({ fields }: { fields: RecordFieldsData }) {
 function LegacyExtraDataBlock({ stored }: { stored: unknown }) {
   if (stored === null || typeof stored !== "object" || Array.isArray(stored) || Object.keys(stored).length === 0) return null;
   return (
-    <section className={styles.section} aria-labelledby="detalle-legado">
-      <h2 id="detalle-legado">Datos clínicos adicionales (formato anterior)</h2>
-      <dl className={styles.blocks}>
-        {Object.entries(stored as Record<string, unknown>).map(([key, value]) => (
-          <div key={key}>
-            <dt>{key}</dt>
-            <dd>{typeof value === "string" ? value : JSON.stringify(value)}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
+    <Card as="section" aria-labelledby="detalle-legado">
+      <CardHeader titleId="detalle-legado" title="Datos clínicos adicionales (formato anterior)" />
+      <DescriptionList
+        layout="single"
+        items={Object.entries(stored as Record<string, unknown>).map(([key, value]) => ({
+          key,
+          term: key,
+          detail: typeof value === "string" ? value : JSON.stringify(value),
+        }))}
+      />
+    </Card>
   );
 }

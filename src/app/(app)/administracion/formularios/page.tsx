@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { ButtonLink, Card, CardHeader, PageContainer, PageHeader } from "@/components/ui";
 import { FormScope } from "@/generated/prisma/enums";
 import { requirePagePermission } from "@/lib/auth/authorize";
 import { ROUTES } from "@/lib/routes";
@@ -21,29 +21,34 @@ export default async function FormsPage() {
   const states = await Promise.all([getBuilderState(user, FormScope.CONSULTATION), getBuilderState(user, FormScope.PATIENT)]);
 
   return (
-    <div className={styles.page}>
-      <div className={styles.heading}>
-        <h1>Formularios del expediente</h1>
-        <p className={styles.meta}>Agrega, retira u ordena preguntas. Los cambios llegan a las consultas nuevas al publicar; lo ya registrado se conserva.</p>
-      </div>
+    <PageContainer width="md">
+      <PageHeader
+        title="Formularios del expediente"
+        description="Agrega, retira u ordena preguntas. Los cambios llegan a las consultas nuevas al publicar; lo ya registrado se conserva."
+      />
       <ul className={styles.forms}>
         {states.map((state) => (
-          <li key={state.scope} className={styles.formItem}>
-            <div>
-              <h2>{state.name}</h2>
-              <p className={styles.meta}>{DESCRIPTION[state.scope]}</p>
+          <li key={state.scope}>
+            <Card as="section" aria-labelledby={`formulario-${state.scope}`}>
+              <CardHeader
+                titleId={`formulario-${state.scope}`}
+                title={state.name}
+                description={DESCRIPTION[state.scope]}
+                actions={
+                  <ButtonLink href={ROUTES.admin.form(FORM_SLUG[state.scope])} variant="primary" iconStart="edit">
+                    Editar «{state.name}»
+                  </ButtonLink>
+                }
+              />
               <p className={styles.meta}>
                 Versión {state.published.number} publicada
                 {state.published.publishedAt ? ` el ${new Date(state.published.publishedAt).toLocaleDateString("es-SV")}` : ""}
                 {state.draft ? " · hay cambios sin publicar" : ""}
               </p>
-            </div>
-            <Link href={ROUTES.admin.form(FORM_SLUG[state.scope])} className={styles.primary}>
-              Editar «{state.name}»
-            </Link>
+            </Card>
           </li>
         ))}
       </ul>
-    </div>
+    </PageContainer>
   );
 }

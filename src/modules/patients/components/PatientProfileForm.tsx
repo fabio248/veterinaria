@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
+import { Alert, InlineMessage } from '@/components/ui'
 import { BUILDER_AUTOSAVE_MS } from '@/modules/forms/constants'
 import { DynamicFields } from '@/modules/forms/components/DynamicFields'
 import type { FormDefinitionV1 } from '@/modules/forms/definition/schema'
@@ -87,9 +88,7 @@ export function PatientProfileForm({ patientId, form, initialValues, afterFields
   return (
     <div className={styles.profile}>
       {missing.length > 0 && (
-        <p className={styles.missing}>
-          <span aria-hidden="true">ⓘ</span> Faltan datos obligatorios: {missing.map((field) => field.label).join(', ')}.
-        </p>
+        <Alert tone="info">Faltan datos obligatorios: {missing.map((field) => field.label).join(', ')}.</Alert>
       )}
       <DynamicFields
         definition={form.definition}
@@ -103,15 +102,11 @@ export function PatientProfileForm({ patientId, form, initialValues, afterFields
         requiredLabel="Obligatorio"
       />
       {afterFields}
-      <p className={styles.status} role="status" data-tone={status?.tone}>
-        {status ? (
-          <>
-            <span aria-hidden="true">{status.tone === 'error' ? '⚠' : status.tone === 'saved' ? '✓' : '…'}</span> {status.message}
-          </>
-        ) : (
-          'Los cambios se guardan solos.'
-        )}
-      </p>
+      <div role="status">
+        <InlineMessage tone={status?.tone === 'error' ? 'error' : status?.tone === 'saved' ? 'success' : 'neutral'} icon={status?.tone === 'saved' || status?.tone === 'error' ? undefined : false}>
+          {status ? status.message : 'Los cambios se guardan solos.'}
+        </InlineMessage>
+      </div>
     </div>
   )
 }

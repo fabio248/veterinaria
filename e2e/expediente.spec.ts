@@ -52,15 +52,15 @@ test('admin adds, reorders and retires questions, and publishes', async ({ page 
   await expect(page.getByRole('heading', { name: 'Formulario «Consulta»' })).toBeVisible()
 
   // Add a number question at the end of the last section.
-  await page.getByRole('button', { name: '+ Agregar pregunta' }).click()
+  await page.getByRole('button', { name: 'Agregar pregunta' }).click()
   await page.getByLabel('Pregunta', { exact: true }).fill(NEW_FIELD)
-  await page.getByLabel('Tipo de respuesta').selectOption({ label: '# Número' })
+  await page.getByLabel('Tipo de respuesta').selectOption({ label: 'Número' })
   await page.getByLabel('Unidad (opcional)').fill('lpm')
 
   // A second question, then reorder: it goes above the first one.
-  await page.getByRole('button', { name: '+ Agregar pregunta' }).click()
+  await page.getByRole('button', { name: 'Agregar pregunta' }).click()
   await page.getByLabel('Pregunta', { exact: true }).fill(SECOND_FIELD)
-  await page.getByLabel('Tipo de respuesta').selectOption({ label: '— Respuesta corta' })
+  await page.getByLabel('Tipo de respuesta').selectOption({ label: 'Respuesta corta' })
   await page.getByRole('button', { name: 'Subir', exact: true }).click()
   const section = page.getByRole('region', { name: 'Sección Resultado' })
   const cards = section.getByRole('article')
@@ -72,8 +72,8 @@ test('admin adds, reorders and retires questions, and publishes', async ({ page 
 
   // Retire the second question (published now: its answers would be kept) and publish again.
   await page.getByRole('button', { name: new RegExp(`^${SECOND_FIELD}`) }).click()
-  page.once('dialog', (dialog) => dialog.accept())
   await page.getByRole('button', { name: 'Retirar', exact: true }).click()
+  await page.getByRole('dialog', { name: `¿Retirar «${SECOND_FIELD}»?` }).getByRole('button', { name: 'Retirar pregunta' }).click()
   await expect(page.getByRole('article', { name: `Pregunta ${SECOND_FIELD}` })).toHaveCount(0)
   await waitSaved(page)
   await publish(page)

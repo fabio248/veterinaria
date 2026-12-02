@@ -1,3 +1,4 @@
+import { Card, CardHeader, DescriptionList } from "@/components/ui";
 import type { FieldDefinition, FormDefinitionV1 } from "../definition/schema";
 import { formatFieldValue, hasAnswer, retiredKeys, type FieldValues } from "../definition/values";
 import styles from "./fields.module.scss";
@@ -17,8 +18,9 @@ export type DynamicFieldsViewProps = {
 };
 
 /**
- * Read-only configurable fields: one list per section, with the labels the
- * record was captured with, plus values of retired fields. Server-safe.
+ * Read-only configurable fields: one description list per section, with the
+ * labels the record was captured with, plus values of retired fields.
+ * Server-safe.
  */
 export function DynamicFieldsView({ definition, values, retiredDefinitions, answeredOnly = false, headingLevel = 2 }: DynamicFieldsViewProps) {
   const Heading = headingLevel === 2 ? "h2" : "h3";
@@ -34,40 +36,33 @@ export function DynamicFieldsView({ definition, values, retiredDefinitions, answ
   return (
     <div className={styles.sections}>
       {sections.map((section) => (
-        <section key={section.key} className={styles.section} aria-labelledby={`vista-${section.key}`}>
-          <div className={`${styles.sectionBody} ${styles.viewBody}`}>
-            <Heading id={`vista-${section.key}`} className={styles.sectionTitle}>
-              {section.title}
-            </Heading>
-            <dl className={styles.list}>
-              {section.fields.map((field) => (
-                <div key={field.key} className={styles.row}>
-                  <dt>{field.label}</dt>
-                  <dd>{formatFieldValue(field, values[field.key])}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
+        <section key={section.key} className={styles.viewSection} aria-labelledby={`vista-${section.key}`}>
+          <Heading id={`vista-${section.key}`} className={styles.viewTitle}>
+            {section.title}
+          </Heading>
+          <DescriptionList
+            layout="inline"
+            items={section.fields.map((field) => ({ key: field.key, term: field.label, detail: formatFieldValue(field, values[field.key]) }))}
+          />
         </section>
       ))}
       {retired.length > 0 && (
-        <section className={styles.retired} aria-labelledby="vista-retirados">
-          <Heading id="vista-retirados" className={styles.retiredTitle}>
-            Campos retirados del formulario
-          </Heading>
-          <p className={styles.help}>Se registraron con una versión anterior del formulario. Se conservan como estaban.</p>
-          <dl className={styles.list}>
-            {retired.map((key) => {
+        <Card as="section" variant="recessed" padding="sm" aria-labelledby="vista-retirados">
+          <CardHeader
+            size="sm"
+            level={headingLevel}
+            titleId="vista-retirados"
+            title="Campos retirados del formulario"
+            description="Se registraron con una versión anterior del formulario. Se conservan como estaban."
+          />
+          <DescriptionList
+            layout="inline"
+            items={retired.map((key) => {
               const field = retiredDefinitions?.get(key);
-              return (
-                <div key={key} className={styles.row}>
-                  <dt>{field?.label ?? key}</dt>
-                  <dd>{formatFieldValue(field, values[key])}</dd>
-                </div>
-              );
+              return { key, term: field?.label ?? key, detail: formatFieldValue(field, values[key]) };
             })}
-          </dl>
-        </section>
+          />
+        </Card>
       )}
     </div>
   );
