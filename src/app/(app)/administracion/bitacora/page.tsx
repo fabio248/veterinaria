@@ -104,17 +104,22 @@ export default async function AuditLogPage({ searchParams }: PageProps<"/adminis
   const params = await searchParams;
   const filters = parseAuditLogFilters(params);
   const sort = parseAuditLogSort(params);
-  const [page, actors, entityTypes, roleNames] = await Promise.all([
-    listAuditLog(filters, { sort }),
+  const pagePromise = listAuditLog(filters, { sort });
+  // The labels only wait for the page of entries, not for the slowest of the other reads.
+  const labelsPromise = pagePromise.then((loaded) =>
+    resolveRecordLabels(loaded.entries, {
+      patients: can(user, "patients:read"),
+      consultations: can(user, "consultations:read"),
+    }),
+  );
+  const [page, labels, actors, entityTypes, roleNames] = await Promise.all([
+    pagePromise,
+    labelsPromise,
     listAuditActors(),
     listAuditEntityTypes(),
     roleNamesById(),
   ]);
   const canManageUsers = can(user, "users:manage");
-  const labels = await resolveRecordLabels(page.entries, {
-    patients: can(user, "patients:read"),
-    consultations: can(user, "consultations:read"),
-  });
   const pagination = paginationLabels(sort);
 
   return (

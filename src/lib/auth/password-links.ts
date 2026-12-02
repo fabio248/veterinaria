@@ -44,10 +44,11 @@ async function revokePasswordLinks(userId: string) {
  */
 export async function sendPasswordLink(user: LinkUser): Promise<PasswordLinkKind> {
   if (!appOrigin) throw new Error("BETTER_AUTH_URL is unset: can't build an absolute link.");
-  const kind: PasswordLinkKind = (await hasPassword(user.id)) ? "reset" : "invite";
+  // Independent reads/writes (accounts vs. verification rows), outside any transaction.
+  const [userHasPassword] = await Promise.all([hasPassword(user.id), revokePasswordLinks(user.id)]);
+  const kind: PasswordLinkKind = userHasPassword ? "reset" : "invite";
 
   const token = randomBytes(32).toString("base64url");
-  await revokePasswordLinks(user.id);
   await prisma.verification.create({
     data: {
       identifier: `${TOKEN_PREFIX}${token}`,
@@ -75,10 +76,13 @@ export async function findPasswordLinkUser(token: string): Promise<(LinkUser & {
   });
   if (!link) return null;
 
-  const user = await prisma.user.findFirst({
-    where: { id: link.value, active: true },
-    select: { id: true, name: true, email: true },
-  });
+  const [user, userHasPassword] = await Promise.all([
+    prisma.user.findFirst({
+      where: { id: link.value, active: true },
+      select: { id: true, name: true, email: true },
+    }),
+    hasPassword(link.value),
+  ]);
   if (!user) return null;
-  return { ...user, kind: (await hasPassword(user.id)) ? "reset" : "invite" };
+  return { ...user, kind: userHasPassword ? "reset" : "invite" };
 }
