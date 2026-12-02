@@ -168,3 +168,15 @@ for (const { title, closeWith, reopenWith } of [
     expect(((await reopened.json()) as { error: { code: string } }).error.code).toBe('PATIENT_DELETED')
   })
 }
+
+test('keeps the queue view after visiting another screen', async ({ page }) => {
+  await page.goto('/cola?ver=atendidos')
+  await expect(page.getByRole('button', { name: /^Atendidos/, pressed: true })).toBeVisible()
+
+  await page.getByRole('link', { name: 'Llegada', exact: true }).first().click()
+  await expect(page).toHaveURL(/\/llegada$/)
+  // The navigation links point at the bare /cola; the queue restores the view it was left on.
+  await page.getByRole('link', { name: 'Cola', exact: true }).first().click()
+  await expect(page).toHaveURL(/\/cola\?ver=atendidos$/)
+  await expect(page.getByRole('button', { name: /^Atendidos/, pressed: true })).toBeVisible()
+})
