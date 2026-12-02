@@ -91,7 +91,7 @@ Clinical mapping (alias in Sass partials if useful, always pointing at these tok
 | Triage rojo (emergencia), vital crítico, alergia | `feedback-error` | icon + label |
 
 ### Focus ring
-- Global and automatic: outer ring `focus-ring-outer` (brand crimson) + inner ring `focus-ring-inner` (page color), via `outline` + `outline-offset` + `box-shadow`.
+- Global and automatic: outer ring `focus-ring-outer` (teal, never crimson or red: a red ring on an input reads as an error) + inner ring `focus-ring-inner` (page color), via `outline` + `outline-offset` + `box-shadow`.
 - Inside any `surface-brand` container add `data-surface="brand"`; the ring inverts automatically.
 - A component that needs its own `box-shadow` must re-add the inner ring in its `:focus-visible` state, because box-shadows don't stack:
   `box-shadow: 0 0 0 var(--focus-ring-gap) var(--focus-ring-inner), <its own shadow>;`
