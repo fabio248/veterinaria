@@ -4,7 +4,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
 import { useId, useRef, useState, type ReactNode } from 'react'
 
-import { Alert, Button, ButtonLink, Icon } from '@/components/ui'
+import { Alert, Button, ButtonLink, Icon, ListSkeleton } from '@/components/ui'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useElapsedFlag } from '@/hooks/useElapsedFlag'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
@@ -199,11 +199,7 @@ export function ArrivalSearch({ subtitle, dashboard }: ArrivalSearchProps = {}) 
         aria-busy={fetching}
       >
         {showSkeleton && !idle ? (
-          <ul className={styles['arrival-search__list']} aria-hidden="true">
-            {[0, 1, 2].map((index) => (
-              <li key={index} className={styles['arrival-search__skeleton']} />
-            ))}
-          </ul>
+          <ListSkeleton rows={3} lines={3} media="tile" trailing={false} separated />
         ) : null}
 
         {search.isError && !idle && !result ? (

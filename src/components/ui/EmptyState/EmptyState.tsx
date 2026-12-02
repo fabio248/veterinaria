@@ -5,6 +5,7 @@ import { uiCopy } from '@/i18n/es/ui'
 import { TONE_ICONS, type Tone } from '../Alert/Alert'
 import { cx } from '../cx'
 import { Icon, type IconName } from '../Icon/Icon'
+import { Skeleton, SkeletonRegion } from '../Skeleton/Skeleton'
 import styles from './empty-state.module.scss'
 
 type EmptyStateProps = {
@@ -49,22 +50,16 @@ export function EmptyState({
   )
 }
 
-/** Placeholder block while content loads. Decorative: pair it with a status text (see LoadingState). */
-export function Skeleton({ height = 56, width = '100%', className }: { height?: number | string; width?: number | string; className?: string }) {
-  return <span aria-hidden="true" className={cx(styles.skeleton, className)} style={{ height, width }} />
-}
-
-/** Loading message for a page or region, announced politely, with optional skeleton rows. */
+/**
+ * Loading message for a small region, shown (not only announced), with optional skeleton rows. For
+ * a whole screen, use the skeleton layouts in a `SkeletonRegion` instead (see `loading.tsx` files).
+ */
 export function LoadingState({ label = uiCopy.loading, rows = 0 }: { label?: ReactNode; rows?: number }) {
   return (
-    <div className={styles['loading-state']}>
-      <p role="status" className={styles['loading-state__label']}>
-        <Icon name="clock" />
-        {label}
-      </p>
+    <SkeletonRegion showLabel label={<><Icon name="clock" />{label}</>} className={styles['loading-state']}>
       {Array.from({ length: rows }, (_, i) => (
         <Skeleton key={i} />
       ))}
-    </div>
+    </SkeletonRegion>
   )
 }
