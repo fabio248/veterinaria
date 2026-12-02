@@ -40,9 +40,13 @@ $auth-sheet-overlap: 20px;
   }
 }
 
-// Keeps the puppy's face in frame in both the short phone band and the tall half-page crop.
+// Unsplash photos change on every visit, so they stay centered.
 .auth-screen__photo {
   object-fit: cover;
+}
+
+// Keeps the bundled photo's puppy face in frame in both the short phone band and the tall crop.
+.auth-screen__photo--clinic {
   object-position: 58% 25%;
 }
 
@@ -103,6 +107,22 @@ $auth-sheet-overlap: 20px;
 
   @include from($bp-desktop) {
     font-size: 32px;
+  }
+}
+
+// Unsplash credit: required wherever its photo shows, phones included.
+.auth-screen__credit {
+  font-size: 12px;
+  line-height: 1.4;
+
+  @include from($bp-tablet) {
+    font-size: 13px;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 2px;
   }
 }
 

@@ -15,6 +15,8 @@ export const authCopy = {
     passwordSet: 'Tu contraseña quedó guardada. Inicia sesión con ella.',
     tagline: 'Llegadas, cola y consultas en un solo lugar.',
     taglineDetail: 'Sistema interno de la clínica veterinaria.',
+    // «Foto de <photographer> en Unsplash», the credit Unsplash requires for a hotlinked photo.
+    photoCredit: { by: 'Foto de', on: 'en' },
   },
   setPassword: {
     inviteTitle: 'Crea tu contraseña',
