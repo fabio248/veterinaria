@@ -49,6 +49,7 @@ demo) rather than styling a one-off.
 | Loading | `LoadingState`, `Skeleton` | |
 | Confirmation or small form in a modal | `Dialog` | Replaces `window.confirm`; pass `returnFocusRef` (the opener) so focus comes back after closing, Safari included |
 | Bottom sheet on phones (menus, pickers, «Más») | `Dialog placement="sheet"` | Docked to the bottom edge on phones, centered from tablet |
+| Any other modal popup (a custom sheet, a `role="dialog"` panel) | `useFocusTrap` (`@/hooks/useFocusTrap`) | Spread `{...focusTrap}` on its root and render it only while open: focus moves in on mount, Tab wraps inside, focus returns on unmount (`returnFocusRef`). No `useEffect`. Make the page behind it `inert` |
 
 ## Normalized decisions
 

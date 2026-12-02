@@ -334,6 +334,54 @@ describe('Dialog returnFocusRef', () => {
     await user.click(screen.getByRole('button', { name: 'Cerrar' }))
     expect(modal.log).toEqual(['showModal', 'close'])
   })
+
+  it('closes once on Escape (no extra cancel) and returns focus to the element focused before opening', async () => {
+    const user = userEvent.setup()
+    const onClose = vi.fn()
+    function Confirm() {
+      const [open, setOpen] = useState(false)
+      return (
+        <>
+          <Button onClick={() => setOpen(true)}>Desactivar usuario</Button>
+          <Dialog
+            open={open}
+            onClose={() => {
+              onClose()
+              setOpen(false)
+            }}
+            title="¿Desactivar?"
+            actions={<Button>Cancelar</Button>}
+          />
+        </>
+      )
+    }
+    render(<Confirm />)
+    const opener = screen.getByRole('button', { name: 'Desactivar usuario' })
+    await user.click(opener)
+    modal.trackFocus(opener, 'opener')
+    await user.keyboard('{Escape}')
+    expect(onClose).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(modal.log).toEqual(['showModal', 'close', 'focus opener'])
+  })
+
+  it('keeps Tab inside the open dialog, wrapping at both ends', async () => {
+    const user = userEvent.setup()
+    render(
+      <>
+        <Button>Detrás</Button>
+        <Dialog open onClose={() => {}} title="¿Desactivar?" dismissible actions={<Button>Desactivar</Button>} />
+      </>,
+    )
+    // showModal focused the first control: the close button.
+    expect(screen.getByRole('button', { name: 'Cerrar' })).toHaveFocus()
+    await user.tab()
+    expect(screen.getByRole('button', { name: 'Desactivar' })).toHaveFocus()
+    await user.tab()
+    expect(screen.getByRole('button', { name: 'Cerrar' })).toHaveFocus()
+    await user.tab({ shift: true })
+    expect(screen.getByRole('button', { name: 'Desactivar' })).toHaveFocus()
+  })
 })
 
 describe('Table', () => {

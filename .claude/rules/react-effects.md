@@ -18,7 +18,8 @@ Source: [You Might Not Need an Effect](https://react.dev/learn/you-might-not-nee
 | Adjust some state when a prop changes | Derive it; or set state during render behind a guard | the lost selection in `QueueBoard.tsx` |
 | Run something because the user did something | The event handler (several `setState` calls batch) | `closeOnLinkClick` in `ShellAccount.tsx` |
 | Touch the DOM right after a handler's state update | `flushSync(() => setState(…))`, then the DOM call, in the handler | `cancelClose` in `EditConsultationForm.tsx` |
-| Focus / scroll / open something when it appears | A module-level ref callback (it may return a cleanup) | `focusOnMount` (`src/lib/dom/focus-on-mount.ts`), `showModalOnMount` |
+| Focus / scroll / open something when it appears | A module-level ref callback (it may return a cleanup) | `focusOnMount` (`src/lib/dom/focus-on-mount.ts`), `useFocusTrap` (`src/hooks/useFocusTrap.ts`) |
+| A popup's focus: move in when it opens, trap Tab, Escape closes the innermost one, return focus | `useFocusTrap`: spread its `{ ref, onKeyDown }` on the popup and render it only while open | `Dialog`, `CloseConsultationDialog`, the queue's detail sheet |
 | Tell the parent that state changed | Call the parent's callback in the same handler, or lift the state | `onDone` / `onPatientDeleted` in `EntryDetail.tsx` |
 | Fetch data | A server component, or `useQuery` / `useMutation` | `QueueBoard.tsx` |
 | Read a browser store (media query, online status, storage event) | `useSyncExternalStore` | `useMediaQuery`, `useOnlineStatus` |
@@ -30,11 +31,10 @@ Source: [You Might Not Need an Effect](https://react.dev/learn/you-might-not-nee
 | Hook | Synchronizes with |
 |---|---|
 | `useNow`, `useDebouncedValue`, `useElapsedFlag` | timers |
-| `useEscapeKey` | a `document` keydown listener |
+| `useEscapeKey` | a `document` keydown listener for page-level panels (skips Escapes meant for a popup) |
 | `useShellChromeInert` | `inert` on the shell chrome, outside the component's tree |
 | `useFocusRequest` | DOM focus that must wait for a render the handler can't flush (async validation, server data) |
 | `useBrowserThemeColor` | the `<meta name="theme-color">` tags |
-| `useModalDialog` (`ui/Dialog`) | `<dialog>.showModal()` / `.close()` |
 | `useUnsavedChangesWarning` | `beforeunload` and capture-phase click/submit guards |
 | `useArrivalQueryPrefill` | `sessionStorage`, unreadable during the server render |
 
