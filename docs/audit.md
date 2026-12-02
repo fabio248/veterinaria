@@ -70,4 +70,4 @@ Login and failed-login events are logged by the auth flow (`src/lib/audit/securi
 
 - Values of configurable fields (`fieldValues` on consultations and patients) are logged per field, with real before → after values (`fieldValues.<key>`), also on consultations, whose SOAP and vitals stay redacted. The bitácora shows them with the field's label and option labels.
 - Publishing a form version logs `PUBLISH` on `FormVersion` with one readable entry per changed question («Pregunta «Mucosas»»: before → after description). Draft edits in the builder aren't logged one by one; the publish row lists everything that reached the live form. Discarding a draft logs `DEACTIVATE`.
-- The visit reason edited from a consultation is logged on `QueueEntry` (`reasons`, before → after).
+- A consultation's motivos (`reasons`) are clinical content: logged as changed, without values, like SOAP and vitals.

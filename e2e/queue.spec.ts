@@ -32,10 +32,15 @@ test('starts a consultation, opens the expediente and finishes it', async ({ pag
   await page.getByRole('button', { name: `Turno ${entry.turnNumber}, Nube` }).click()
   await page.getByRole('button', { name: 'Iniciar atención' }).click()
 
-  // «Iniciar atención» opens the visit's consultation draft (dynamic expediente).
+  await expect(page).toHaveURL(/\/pacientes\/.+\?visita=/)
+  await expect(page.getByRole('heading', { name: 'Nube' })).toBeVisible()
+
+  // Attended = the visit's consultation closed. Its draft exists but is blank: refused, listing what's missing.
+  await page.getByRole('button', { name: 'Marcar como atendido' }).click()
+  await expect(page.getByRole('alert')).toContainText('Falta: Motivo de consulta, A — Diagnóstico, P — Plan.')
+
+  await page.getByRole('link', { name: 'Continuar borrador' }).click()
   await expect(page).toHaveURL(/\/consultas\/[^/]+\/editar$/)
-  await expect(page.getByText('Nube', { exact: true })).toBeVisible()
-  // Attended = consultation closed: its required fields come first.
   await page.getByLabel('Motivo de consulta').fill('Control')
   await page.getByLabel('A — Diagnóstico').fill('Sano')
   await page.getByLabel('P — Plan').fill('Sin tratamiento')

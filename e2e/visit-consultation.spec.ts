@@ -32,7 +32,9 @@ async function startFromQueue(page: Page, petName: string) {
   await page.goto('/cola')
   await page.getByRole('button', { name: new RegExp(`^Turno \\d+, ${petName}$`) }).click()
   await page.getByRole('button', { name: 'Iniciar atención' }).click()
-  // The draft exists from the start: the visit opens it for editing.
+  // The expediente; the visit's draft exists from the start, so it offers to continue it.
+  await expect(page).toHaveURL(/\/pacientes\/.+\?visita=/)
+  await page.getByRole('link', { name: 'Continuar borrador' }).click()
   await expect(page).toHaveURL(/\/consultas\/[^/]+\/editar$/)
 }
 

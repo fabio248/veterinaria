@@ -18,7 +18,6 @@ test.beforeEach(({}, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'Publishes forms: runs once, in the desktop project')
 })
 
-let entryId = ''
 let consultationUrl = ''
 
 async function arrive(request: APIRequestContext, petQuery: string) {
@@ -92,25 +91,27 @@ test('admin adds, reorders and retires questions, and publishes', async ({ page 
   await expect(page.getByRole('button', { name: `Restaurar «${SECOND_FIELD}»` })).toBeVisible()
 })
 
-test('vet fills a consultation from «Iniciar atención» with the new question and edits the motivo', async ({ page, request }) => {
+test('vet fills a consultation from «Iniciar atención» with the new question and the motivos', async ({ page, request }) => {
   const entry = await arrive(request, 'firulais')
-  entryId = entry.id
   await page.goto('/cola')
   await page.getByRole('button', { name: `Turno ${entry.turnNumber}, Firulais` }).click()
   await page.getByRole('button', { name: 'Iniciar atención' }).click()
 
-  // The visit's draft exists from «Iniciar atención»: it opens for editing, and autosaves.
+  // The visit's draft exists from «Iniciar atención»: the expediente continues it, and it autosaves.
+  await expect(page).toHaveURL(/\/pacientes\/.+\?visita=/)
+  await page.getByRole('link', { name: 'Continuar borrador' }).click()
   await expect(page).toHaveURL(/\/consultas\/[^/]+\/editar$/)
   const editUrl = page.url()
-  await expect(page.getByRole('heading', { name: `Visita · turno ${entry.turnNumber}` })).toBeVisible()
 
-  // Motivo de la visita: saved on each tap.
+  // Motivos: prefilled from the arrival («Consulta»); adding «Vacunas» also asks for the vaccines and the weight.
+  await expect(page.getByRole('checkbox', { name: 'Consulta', exact: true })).toBeChecked()
   await tapChip(page, 'checkbox', 'Vacunas')
-  await expect(page.getByText('Motivo guardado.')).toBeVisible()
 
   await page.getByLabel('Motivo de consulta').fill('Control general')
   await page.getByLabel('A — Diagnóstico').fill('Sano')
   await page.getByLabel('P — Plan').fill('Control en un año')
+  await page.getByLabel('Vacunas aplicadas').fill('Séxtuple, lote 123')
+  await page.getByRole('textbox', { name: /^Peso/ }).fill('12,5')
   await tapChip(page, 'radio', 'Rosadas')
   await page.getByLabel(NEW_FIELD).fill('96')
   await expect(page.getByText(/Borrador guardado a las/)).toBeVisible()
@@ -118,6 +119,7 @@ test('vet fills a consultation from «Iniciar atención» with the new question 
 
   await page.reload()
   await expect(page.getByLabel(NEW_FIELD)).toHaveValue('96')
+  await expect(page.getByRole('checkbox', { name: 'Vacunas', exact: true })).toBeChecked()
 
   // «Marcar como atendido» closes the consultation and finishes the visit.
   await page.getByRole('button', { name: 'Marcar como atendido' }).click()
@@ -126,6 +128,7 @@ test('vet fills a consultation from «Iniciar atención» with the new question 
   await page.goto(consultationUrl)
   await expect(page.getByText(NEW_FIELD)).toBeVisible()
   await expect(page.getByText('96 lpm')).toBeVisible()
+  await expect(page.getByText('Consulta, Vacunas')).toBeVisible()
 })
 
 test('an old record keeps the labels it was captured with', async ({ page }) => {
@@ -141,18 +144,6 @@ test('an old record keeps the labels it was captured with', async ({ page }) => 
   await expect(page.getByText(RENAMED_FIELD)).toHaveCount(0)
 })
 
-test('the motivo change is in the bitácora, before → after', async ({ page }) => {
-  expect(entryId).not.toBe('')
-  await page.goto(`/administracion/bitacora?entityId=${entryId}`)
-  // The entry has several edits (motivo, start, finish): open them all and find the motivo change.
-  const edits = page.getByRole('row').filter({ hasText: 'Edición' }).filter({ hasText: 'Turno' })
-  await expect(edits.first()).toBeVisible()
-  for (const edit of await edits.all()) await edit.getByText('Ver cambios').click()
-  const change = page.getByRole('row', { name: /^Motivos/ })
-  await expect(change.getByRole('cell').nth(0)).toHaveText('Consulta')
-  await expect(change.getByRole('cell').nth(1)).toHaveText('Consulta, Vacunas')
-})
-
 test('the bitácora reads a renamed question with the label it was answered with', async ({ page }) => {
   expect(consultationUrl).not.toBe('')
   const consultationId = consultationUrl.split('/').pop()
@@ -163,4 +154,6 @@ test('the bitácora reads a renamed question with the label it was answered with
   // Answered before the rename (test above): the bitácora keeps «NEW_FIELD», never the new label.
   await expect(page.getByRole('row', { name: new RegExp(`^${NEW_FIELD} \\(formulario\\)`) }).first()).toBeVisible()
   await expect(page.getByText(RENAMED_FIELD)).toHaveCount(0)
+  // The motivos are clinical content: the bitácora says they changed, not to what.
+  await expect(page.getByRole('row', { name: /^Motivos/ }).first()).toBeVisible()
 })
