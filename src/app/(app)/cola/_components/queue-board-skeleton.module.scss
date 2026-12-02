@@ -1,0 +1,23 @@
+@use '../../../../styles/variables' as *;
+
+// Same box as SegmentedControl appearance="stats": three equal tiles in a recessed tray.
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: $radius-lg;
+}
+
+// The tiles sit on the recessed tray: a lighter fill keeps them visible.
+.stat {
+  height: 60px;
+  background: var(--surface-card);
+}
+
+.call {
+  height: $touch-target-primary;
+  border-radius: $radius;
+}
