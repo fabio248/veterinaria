@@ -48,9 +48,9 @@ describe("builder model", () => {
   });
 
   it("never reuses a published key, even after retiring it", () => {
-    const retired = retireField(published, "condicion_corporal");
-    const field = newField(retired, ctx, FIELD_TYPE.SHORT_TEXT, "Condición corporal");
-    expect(field.key).toBe("condicion_corporal_2");
+    const retired = retireField(published, "fecha_seguimiento");
+    const field = newField(retired, ctx, FIELD_TYPE.SHORT_TEXT, "Fecha seguimiento");
+    expect(field.key).toBe("fecha_seguimiento_2");
   });
 
   it("options: paste a list, rename (unpublished keys follow), exclusive", () => {

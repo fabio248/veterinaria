@@ -122,7 +122,9 @@ describe("seed migration", () => {
   it("seeds the clinic's fields, allergies included", () => {
     expect(allFields(DEFAULT_PATIENT_FORM).map((field) => field.key)).toContain("alergias");
     const dehydration = allFields(DEFAULT_CONSULTATION_FORM).find((field) => field.key === "deshidratacion")!;
-    // The Google Form's overlapping buckets (9-11, 11-15) are fixed.
-    expect(dehydration.options?.map((option) => option.label)).toEqual(["< 5 %", "5 – 6 %", "7 – 8 %", "9 – 10 %", "11 – 15 %", "> 15 %"]);
+    // Exactly as the clinic's Google Form writes them (overlap at 11 included).
+    expect(dehydration.options?.map((option) => option.label)).toEqual(["< 5", "5 - 6", "7 - 8", "9 - 11", "11 - 15"]);
+    // No body-condition scale until the clinic gives one.
+    expect(allFields(DEFAULT_CONSULTATION_FORM).map((field) => field.key)).not.toContain("condicion_corporal");
   });
 });

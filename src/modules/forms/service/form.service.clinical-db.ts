@@ -71,7 +71,7 @@ function inRollback(fn: (tx: Tx, f: Awaited<ReturnType<typeof fixtures>>) => Pro
   return router.withRollback(async (tx) => fn(tx, await fixtures(tx)));
 }
 
-/** The seeded consultation form with one more question and «Condición corporal» retired. */
+/** The seeded consultation form with one more question and «% de deshidratación» retired. */
 function edited(definition: FormDefinitionV1): FormDefinitionV1 {
   const [first, ...rest] = definition.sections;
   return {
@@ -80,7 +80,7 @@ function edited(definition: FormDefinitionV1): FormDefinitionV1 {
       {
         ...first,
         fields: [
-          ...first.fields.filter((field) => field.key !== "condicion_corporal"),
+          ...first.fields.filter((field) => field.key !== "deshidratacion"),
           { key: "pulso", type: FIELD_TYPE.NUMBER, label: "Pulso", required: true, unit: "lpm", integer: true },
         ],
       },
@@ -130,13 +130,13 @@ describe("forms service", () => {
 
       const { published, changes } = await service.publishDraft(admin, { versionId: draft.id, expectedVersion: saved.version });
       expect(published.status).toBe("PUBLISHED");
-      expect(changes.map((change) => `${change.kind}:${change.key}`).sort()).toEqual(["added:pulso", "retired:condicion_corporal"]);
+      expect(changes.map((change) => `${change.kind}:${change.key}`).sort()).toEqual(["added:pulso", "retired:deshidratacion"]);
 
       const row = await tx.auditLog.findFirstOrThrow({ where: { entityId: draft.id, action: "PUBLISH" } });
       expect(row.actorId).toBe(admin.id);
       const logged = row.changes as Record<string, { from: string | null; to: string | null }>;
       expect(logged["Pregunta «Pulso»"]).toEqual({ from: null, to: expect.stringContaining("obligatoria") });
-      expect(logged["Pregunta «Condición corporal»"]).toEqual({ from: expect.stringContaining("Condición corporal"), to: null });
+      expect(logged["Pregunta «% de deshidratación»"]).toEqual({ from: expect.stringContaining("% de deshidratación"), to: null });
 
       expect(await tx.formFieldKey.findFirst({ where: { key: "pulso" } })).toMatchObject({ type: FIELD_TYPE.NUMBER });
 
@@ -147,7 +147,7 @@ describe("forms service", () => {
       const builder = await service.getBuilderState(admin, FormScope.CONSULTATION);
       expect(builder.published.id).toBe(published.id);
       expect(builder.draft).toBeNull();
-      expect(builder.retired.map((retired) => retired.field.key)).toContain("condicion_corporal");
+      expect(builder.retired.map((retired) => retired.field.key)).toContain("deshidratacion");
 
       await expect(
         tx.$executeRaw`UPDATE "form_versions" SET "version" = "version" + 1 WHERE "id" = ${published.id}`,

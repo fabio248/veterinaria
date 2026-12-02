@@ -68,8 +68,8 @@ The full field-by-field inventory of the clinic's real Google Form, and what the
 | physicalExam (per body system: normal/anormal/no evaluado + notes) | **core in v1** | Has its own UI model (#14). Making the list of systems configurable is v2 (a `checklist` field type) |
 | extraData | **replaced** by `fieldValues` (§3) | Today an unvalidated JSON bag; nothing writes it in the UI |
 | Coloración de mucosas | configurable (seed), section «Constantes fisiológicas» | Select, as in the real form: Rosadas · Rosadas pálidas · Ictéricas · Cianóticas |
-| % de Deshidratación | configurable (seed), «Constantes fisiológicas» | Select, as in the real form: < 5 · 5 - 6 · 7 - 8 · 9 - 11 · 11 - 15 (overlap at 11 / nothing above 15 flagged to the clinic; labels are editable in the builder) |
-| Condición corporal | **not seeded** | On the paper vitals line («CC») but not in the real Google Form, and no scale in the material. Admins add it when they pick a scale (Q5) |
+| % de Deshidratación | configurable (seed), «Constantes fisiológicas» | Select, exactly as the real form writes it: < 5 · 5 - 6 · 7 - 8 · 9 - 11 · 11 - 15 (the overlap at 11 is the clinic's call; labels are editable in the builder) |
+| Condición corporal | **not seeded** (decided) | On the paper vitals line («CC») but not in the real Google Form, and the clinic hasn't given a scale. Admins can add it in the builder |
 | Motivo de visita | **core** ✓ `QueueEntry.reasons` (`VisitReason[]`) | Captured at arrival, a superset of the form's list (adds Seguimiento, Cirugía). Shown on the consultation once linked to its visit (Q2) |
 | Exámenes realizados durante la consulta | configurable (seed), «Exámenes» | Multiselect + «Otro», exclusive «No se realizó» (§4) |
 | Exámenes (referidos) | configurable (seed), «Exámenes» | Same; 13 options, rendered as searchable chips |
@@ -429,8 +429,9 @@ Decided — the implementation on `feat/expediente-form-builder` follows these:
 4. **Q4** Admins only: `forms:manage`, admin-only.
 5. **Q6** Old records show labels and options exactly as captured (each record points at its form version).
 6. **Q3b** `REPTILE` added to `PatientSpecies` (new migration).
-7. **Q5** Body condition and dehydration are configurable fields seeded with defaults the admin can change
-   (body condition 1–5; dehydration buckets fixed: < 5 · 5–6 · 7–8 · 9–10 · 11–15 · > 15 %). Dehydration was
+7. **Q5** Dehydration is a configurable field seeded exactly as the clinic's Google Form writes it
+   (< 5 · 5 - 6 · 7 - 8 · 9 - 11 · 11 - 15, overlap included: the clinic's call). Body condition is **not
+   seeded** (no source, no scale from the clinic); admins can add it in the builder. Dehydration was
    never a core column in #12 (only the free `extraData` JSON), so nothing moves. `extraData` is
    **deprecated**: the UI never wrote it, the column is kept and never dropped.
 8. **Q9** Photos are out of scope (future, see §12); no photo field in v1 or v1.1.

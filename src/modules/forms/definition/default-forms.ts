@@ -38,32 +38,18 @@ export const DEFAULT_CONSULTATION_FORM: FormDefinitionV1 = {
           key: "deshidratacion",
           type: FIELD_TYPE.SELECT,
           label: "% de deshidratación",
-          // The Google Form's buckets overlapped at 11 and stopped at 15 (round-2 inventory).
           help: "Porcentaje estimado.",
           required: false,
+          // Exactly as the clinic's Google Form writes them, overlap at 11 included: the clinic's call.
           options: [
-            { key: "menos_5", label: "< 5 %" },
-            { key: "5_6", label: "5 – 6 %" },
-            { key: "7_8", label: "7 – 8 %" },
-            { key: "9_10", label: "9 – 10 %" },
-            { key: "11_15", label: "11 – 15 %" },
-            { key: "mas_15", label: "> 15 %" },
+            { key: "menos_5", label: "< 5" },
+            { key: "5_6", label: "5 - 6" },
+            { key: "7_8", label: "7 - 8" },
+            { key: "9_11", label: "9 - 11" },
+            { key: "11_15", label: "11 - 15" },
           ],
         },
-        {
-          key: "condicion_corporal",
-          type: FIELD_TYPE.SELECT,
-          label: "Condición corporal",
-          help: "Escala de 1 a 5. Se puede cambiar en el diseñador de formularios.",
-          required: false,
-          options: [
-            { key: "cc_1", label: "1 – Caquéctico" },
-            { key: "cc_2", label: "2 – Delgado" },
-            { key: "cc_3", label: "3 – Ideal" },
-            { key: "cc_4", label: "4 – Sobrepeso" },
-            { key: "cc_5", label: "5 – Obeso" },
-          ],
-        },
+        // No «Condición corporal»: the clinic hasn't given a scale (admins can add it in the builder).
       ],
     },
     {

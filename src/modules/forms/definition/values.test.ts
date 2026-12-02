@@ -155,6 +155,6 @@ describe("formatFieldValue", () => {
 
   it("a retired option still shows its old label from the old definition", () => {
     const old = DEFAULT_CONSULTATION_FORM.sections[0].fields.find((field) => field.key === "deshidratacion")!;
-    expect(formatFieldValue(old, "mas_15")).toBe("> 15 %");
+    expect(formatFieldValue(old, "11_15")).toBe("11 - 15");
   });
 });
