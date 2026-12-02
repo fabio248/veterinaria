@@ -13,6 +13,7 @@ import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useNow } from '@/hooks/useNow'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 import { useShellChromeInert } from '@/hooks/useShellChromeInert'
+import { useSwipeToClose } from '@/hooks/useSwipeToClose'
 import { deleteCopy } from '@/i18n/es/arrival'
 import { errorMessage } from '@/i18n/es/errors'
 import { formatTime } from '@/i18n/es/format'
@@ -136,6 +137,25 @@ export function QueueBoard({ initialSnapshot }: { initialSnapshot: QueueSnapshot
   // Beside the list (desktop), or with focus on <body>: Escape anywhere closes the detail, unless a
   // popup is open on top (it closes first).
   useEscapeKey(Boolean(selectedId), closeSelected)
+
+  // Swipe the sheet down to close it (phones). Both setups are ref callbacks on the same element.
+  // Stable between selections, so the 1 s clock and polling re-renders don't reset a drag.
+  const closeOnSwipe = useCallback(() => {
+    if (selectedId) closeDetail(selectedId)
+  }, [selectedId, closeDetail])
+  const swipeRef = useSwipeToClose({ enabled: modalOpen, onClose: closeOnSwipe })
+  const trapRef = detailFocusTrap.ref
+  const detailRef = useCallback(
+    (node: HTMLElement | null) => {
+      const untrap = trapRef(node)
+      const unswipe = swipeRef(node)
+      return () => {
+        unswipe?.()
+        untrap?.()
+      }
+    },
+    [trapRef, swipeRef],
+  )
 
   const restorePatient = useMutation({
     mutationFn: (patientId: string) => api.post(API_ROUTES.patientRestore(patientId), {}),
@@ -378,11 +398,13 @@ export function QueueBoard({ initialSnapshot }: { initialSnapshot: QueueSnapshot
           <div className={styles['queue-board__backdrop']} onClick={() => closeDetail(selected.id)} aria-hidden="true" />
           <aside
             {...detailFocusTrap}
+            ref={detailRef}
             className={styles['queue-board__detail']}
             role={detailIsModal ? 'dialog' : undefined}
             aria-modal={detailIsModal ? true : undefined}
             aria-labelledby={detailIsModal ? detailHeadingId : undefined}
           >
+            {detailIsModal ? <div className={styles['queue-board__grabber']} aria-hidden="true" /> : null}
             <EntryDetail
               key={selected.id}
               entry={selected}
