@@ -1,0 +1,490 @@
+import type { PermissionKey } from '@/lib/auth/types'
+
+/**
+ * Copy of the in-app user guide (/ayuda). Text between «comillas» is rendered as an on-screen
+ * control name (a button, tab or field), so write control names exactly as the app shows them.
+ *
+ * `image` is a screenshot name from `scripts/help-screenshots.mts`; `marks` explains the numbered
+ * rings drawn on that screenshot, in order (mark 1 first).
+ */
+export type HelpNote = {
+  tone: 'info' | 'warning'
+  title?: string
+  text: string
+}
+
+export type HelpStep = {
+  title: string
+  body: string[]
+  image?: { name: string; alt: string; phone?: boolean }
+  marks?: string[]
+  notes?: HelpNote[]
+}
+
+export type HelpSection = {
+  id: string
+  title: string
+  intro: string
+  /** Who the section is for, shown as a badge. */
+  audience: string
+  /** The section is shown only to users with at least one of these permissions. */
+  anyPermission?: PermissionKey[]
+  steps: HelpStep[]
+  notes?: HelpNote[]
+}
+
+export const helpCopy = {
+  title: 'Ayuda',
+  metaTitle: 'Ayuda · Veterinaria',
+  description: 'Guía paso a paso de los flujos principales: de la llegada del paciente al cierre de la consulta.',
+  tocLabel: 'En esta guía',
+  legendLabel: 'En la imagen',
+  openImage: 'Abrir la imagen en tamaño completo',
+  stepLabel: (n: number) => `Paso ${n}`,
+  summary: {
+    title: 'El recorrido de un paciente',
+    items: [
+      { label: 'Llegada', text: 'Buscas al paciente (o lo registras) y le das un turno.' },
+      { label: 'Cola', text: 'El paciente espera; lo llamas e inicias la atención.' },
+      { label: 'Expediente', text: 'Ves sus datos y su historial clínico.' },
+      { label: 'Consulta', text: 'Registras la consulta, la guardas como borrador y la cierras.' },
+    ],
+  },
+  screenshotsNote:
+    'Las capturas usan datos de demostración y el tema claro en una computadora. En el teléfono las pantallas son las mismas, con la navegación abajo.',
+} as const
+
+export const helpSections: HelpSection[] = [
+  {
+    id: 'primeros-pasos',
+    title: 'Entrar y moverte por la app',
+    intro: 'Cómo iniciar sesión, dónde está cada cosa y cómo cambiar tu contraseña o el tema de color.',
+    audience: 'Todo el personal',
+    steps: [
+      {
+        title: 'Inicia sesión',
+        body: [
+          'Escribe el correo y la contraseña de la cuenta que te creó la administración y presiona «Iniciar sesión». Al entrar llegas a «Llegada».',
+          'No hay registro por cuenta propia: la administración crea tu cuenta y te llega un correo con un enlace para crear tu contraseña.',
+        ],
+        image: { name: '01-iniciar-sesion', alt: 'Pantalla de inicio de sesión con el correo, la contraseña y el botón Iniciar sesión' },
+        marks: ['Tu «Correo electrónico».', 'Tu «Contraseña». El ojo la muestra mientras la escribes.', '«Iniciar sesión».'],
+        notes: [
+          {
+            tone: 'warning',
+            title: '¿Olvidaste tu contraseña?',
+            text: 'Pídele a la administración que te envíe un enlace para restablecerla. El enlace vence en 48 horas y solo se puede usar una vez. Tu contraseña actual sigue funcionando hasta que elijas una nueva.',
+          },
+          {
+            tone: 'info',
+            text: 'Tras 5 intentos fallidos seguidos, la app bloquea el inicio de sesión por unos 15 minutos. Espera y vuelve a intentarlo.',
+          },
+        ],
+      },
+      {
+        title: 'Ubica la navegación',
+        body: [
+          'En computadora, el menú está a la izquierda: «Llegada» y «Cola» para todos y, si tu rol lo permite, «Usuarios» y «Bitácora» bajo Administración. El botón junto al logo contrae o expande el menú.',
+          'En el teléfono, las mismas secciones están en la barra de abajo. «Más» abre el resto: administración, tema, contraseña, esta ayuda y cerrar sesión.',
+        ],
+        image: { name: '22-telefono-cola', alt: 'La cola en un teléfono, con la barra de navegación en la parte inferior', phone: true },
+        marks: ['Barra de navegación: «Llegada», «Cola» y «Más».', 'El botón principal de la pantalla queda fijo sobre la barra.'],
+      },
+      {
+        title: 'Tu cuenta: tema, contraseña y salida',
+        body: [
+          'Presiona tu nombre (abajo a la izquierda en computadora, tus iniciales arriba a la derecha en el teléfono) para abrir el menú de tu cuenta.',
+        ],
+        image: { name: '17-menu-cuenta', alt: 'Menú de la cuenta abierto, con el selector de tema, Cambiar contraseña y Cerrar sesión' },
+        marks: [
+          '«Tema»: «Claro», «Oscuro» o «Sistema» (sigue el de tu dispositivo). Se guarda en este navegador.',
+          '«Cambiar contraseña»: te pide la actual y la nueva (mínimo 8 caracteres).',
+          '«Cerrar sesión». Úsalo siempre en equipos compartidos.',
+        ],
+        notes: [
+          {
+            tone: 'info',
+            text: 'Al cambiar tu contraseña se cierran tus sesiones en los demás dispositivos; en el que estás usando sigues dentro.',
+          },
+        ],
+      },
+    ],
+    notes: [
+      {
+        tone: 'info',
+        title: '«No tienes acceso a esta página»',
+        text: 'Tu rol no incluye ese permiso. Si lo necesitas para tu trabajo, pídelo a la administración.',
+      },
+    ],
+  },
+  {
+    id: 'llegada',
+    title: 'Registrar la llegada de un paciente',
+    intro: 'Cuando alguien llega con su mascota: búscala, agrégala a la cola y dile su número de turno.',
+    audience: 'Todo el personal',
+    anyPermission: ['queue:manage'],
+    steps: [
+      {
+        title: 'Abre «Llegada»',
+        body: [
+          'La pantalla muestra el resumen del día: las llegadas de hoy, cuántos pacientes esperan y si hay emergencias. Arriba ves el próximo turno que se va a asignar.',
+        ],
+        image: { name: '02-llegada-resumen', alt: 'Pantalla Registrar llegada con el buscador, las llegadas de hoy y el resumen del día' },
+        marks: [
+          'El buscador: empieza siempre aquí.',
+          '«Registrar nuevo paciente», solo si la búsqueda no lo encuentra.',
+          '«Hoy en la clínica»: en espera, en atención y atendidos.',
+        ],
+      },
+      {
+        title: 'Busca primero',
+        body: [
+          'Escribe el nombre de la mascota, el del propietario, el DUI, el teléfono o el nº de expediente. La búsqueda arranca sola al dejar de escribir y tolera errores de tipeo.',
+          'Toca el resultado correcto para continuar. Si hay varias mascotas con el mismo nombre, confirma con el propietario o el teléfono.',
+        ],
+        image: { name: '03-buscar-paciente', alt: 'Resultados de búsqueda para Canela, con cinco pacientes del mismo nombre' },
+        marks: [
+          'Lo que escribiste. Con nombres, mínimo 2 letras.',
+          'Cada resultado muestra mascota, expediente, propietario y por qué coincide.',
+          'Si de verdad no existe, «Registrar nuevo paciente».',
+        ],
+        notes: [
+          {
+            tone: 'warning',
+            title: 'Buscar evita duplicados',
+            text: 'Un paciente registrado dos veces queda con su historial partido en dos expedientes. Si el nombre no aparece, prueba con el teléfono del propietario o el nº de expediente antes de registrar uno nuevo.',
+          },
+        ],
+      },
+      {
+        title: 'Completa la visita de hoy',
+        body: [
+          'Indica quién trae a la mascota, si es una emergencia y el motivo. Todo menos «¿Quién lo trae hoy?» es opcional. Al terminar presiona «Agregar a la cola».',
+        ],
+        image: { name: '04-agregar-a-la-cola', alt: 'Formulario Agregar a la cola con quién trae a la mascota, emergencia, motivo y nota' },
+        marks: [
+          'Quién la trae: el propietario u «Otra persona» (escribes su nombre y teléfono).',
+          '«Emergencia»: actívala solo si necesita atención inmediata. Irá al inicio de la cola.',
+          '«Motivo»: puedes marcar varios.',
+          '«Agregar a la cola». La «Nota» de arriba la verá el médico en la cola.',
+        ],
+        notes: [
+          {
+            tone: 'info',
+            text: 'Si la mascota ya está en la cola de hoy, la app te avisa y el botón cambia a «Agregar otra vez». Úsalo solo si de verdad necesita un segundo turno.',
+          },
+        ],
+      },
+      {
+        title: 'Dile su turno',
+        body: [
+          'La app asigna el turno y lo muestra en grande. Dile el número a la persona. Los turnos empiezan en 1 cada día y no se reutilizan.',
+        ],
+        image: { name: '05-turno-asignado', alt: 'Pantalla de turno asignado con el número de turno y los datos del paciente' },
+        marks: [
+          'El turno que debes decirle a la persona.',
+          '«Registrar otra llegada» te regresa al buscador; «Ver la cola» abre la cola.',
+          '«Deshacer», si te equivocaste de paciente.',
+        ],
+        notes: [
+          {
+            tone: 'warning',
+            title: '«Deshacer» actúa de inmediato',
+            text: 'Cancela el turno sin pedir confirmación. Si fue un error, presiona «Restaurar» en el mismo aviso. «Deshacer» solo aparece mientras el paciente sigue en espera.',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'nuevo-paciente',
+    title: 'Registrar un paciente nuevo',
+    intro: 'Si la búsqueda no lo encuentra, regístralo en tres pasos. Solo lo básico: mascota, propietario y la visita de hoy.',
+    audience: 'Todo el personal',
+    anyPermission: ['patients:write'],
+    steps: [
+      {
+        title: 'Mascota',
+        body: [
+          'Desde «Llegada», presiona «Registrar nuevo paciente». Completa el nombre, la especie y el sexo. La edad y la raza son opcionales; si no sabes la fecha de nacimiento, usa «Edad aproximada».',
+        ],
+        image: { name: '06-nuevo-paciente-mascota', alt: 'Primer paso del registro: datos de la mascota con el número de expediente sugerido' },
+        marks: [
+          '«Nº de expediente»: viene sugerido. Si ya tiene expediente en papel, escribe ese número.',
+          '«Nombre» de la mascota.',
+          '«Siguiente: Propietario».',
+        ],
+        notes: [
+          {
+            tone: 'info',
+            title: 'Sobre el nº de expediente',
+            text: 'No se puede repetir, se guarda en mayúsculas y admite hasta 20 caracteres. El número de un paciente eliminado no se vuelve a usar.',
+          },
+        ],
+      },
+      {
+        title: 'Propietario',
+        body: [
+          'Escribe nombres y apellidos. El teléfono es opcional pero recomendado: debe tener 8 dígitos. El DUI también es opcional y la app verifica que sea válido.',
+        ],
+        image: { name: '07-nuevo-paciente-propietario', alt: 'Segundo paso del registro: datos del propietario' },
+        marks: ['«Teléfono celular», 8 dígitos.', '«Nombres» y «Apellidos» del propietario.', '«Siguiente: Hoy».'],
+      },
+      {
+        title: 'Hoy',
+        body: [
+          'Igual que con un paciente existente: quién lo trae, emergencia, motivo y nota. Presiona «Guardar y agregar a la cola» y la app crea el expediente y el turno a la vez.',
+        ],
+        image: { name: '08-nuevo-paciente-hoy', alt: 'Tercer paso del registro: la visita de hoy y el botón Guardar y agregar a la cola' },
+        marks: ['«Emergencia», si necesita atención inmediata.', '«Motivo» de la visita.', '«Guardar y agregar a la cola».'],
+        notes: [
+          {
+            tone: 'warning',
+            title: 'Si aparece «¿Es alguno de estos?»',
+            text: 'La app encontró a alguien con el mismo teléfono o DUI, o una mascota muy parecida. Si es la misma persona, elige «Usar a…»; si es la misma mascota, «Es esta → agregar a la cola». Solo si de verdad es otra, continúa con «No, es otra persona · Guardar» o «No, es otra mascota · Guardar».',
+          },
+          {
+            tone: 'info',
+            title: '¿Lo registraste por error?',
+            text: 'En la pantalla del turno, «Deshacer» te deja elegir «Quitar y eliminar el paciente (registro por error)». Solo se puede mientras el paciente no tenga atenciones.',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'cola',
+    title: 'Atender la cola',
+    intro: 'La cola del día: quién espera, a quién llamar y cómo iniciar la atención.',
+    audience: 'Todo el personal',
+    anyPermission: ['queue:manage'],
+    steps: [
+      {
+        title: 'Revisa la cola de hoy',
+        body: [
+          'Las emergencias van primero; después, el orden de llegada. La lista se actualiza sola cada pocos segundos, así que varias personas pueden trabajar en ella a la vez.',
+        ],
+        image: { name: '09-cola', alt: 'Cola de hoy con una emergencia al inicio y cinco pacientes en espera' },
+        marks: [
+          '«Llamar siguiente» llama al primero de la lista y te dice quién es.',
+          'Las vistas: «En espera», «En atención» y «Atendidos». Debajo, «No se presentaron» y «Cancelados».',
+          'Toca un paciente para ver su detalle y sus acciones.',
+        ],
+        notes: [
+          {
+            tone: 'info',
+            text: 'Cada fila muestra el turno, el motivo, la nota de recepción y cuánto lleva esperando. «2.ª vez hoy» indica un segundo turno el mismo día.',
+          },
+        ],
+      },
+      {
+        title: 'Llama al paciente e inicia la atención',
+        body: [
+          'Al tocar un paciente se abre su detalle: a la derecha en computadora, como una hoja desde abajo en el teléfono. Cuando el paciente pase al consultorio, presiona «Iniciar atención»: se abre su expediente y el turno pasa a «En atención».',
+        ],
+        image: { name: '10-cola-detalle', alt: 'Detalle de un turno con las acciones Iniciar atención, Llamar, mover y cancelar' },
+        marks: [
+          '«Iniciar atención» abre el expediente.',
+          '«Llamar» lo marca como llamado. Si no responde, usa «No responde» o «Devolver a la cola».',
+          '«Subir», «Bajar» y «Pasar al frente» cambian su lugar en la fila.',
+          '«Marcar emergencia» lo pasa al grupo de emergencias; «Quitar emergencia» lo devuelve a su lugar.',
+          '«No se presentó» y «Cancelar turno» lo sacan de la espera.',
+        ],
+        notes: [
+          {
+            tone: 'warning',
+            title: 'Estas acciones no piden confirmación',
+            text: '«Cancelar turno» y «No se presentó» se aplican al instante. Se pueden revertir: abre «Cancelados» o «No se presentaron», toca al paciente y usa «Restaurar» o «Reintegrar».',
+          },
+          {
+            tone: 'info',
+            title: '¿Iniciaste la atención por error?',
+            text: 'En «En atención», abre el turno y presiona «Devolver a la cola». Solo puede hacerlo quien inició la atención o la administración.',
+          },
+        ],
+      },
+    ],
+    notes: [
+      {
+        tone: 'warning',
+        title: 'Al terminar el día',
+        text: 'Los turnos que quedaron en espera pasan solos a «No se presentó» y los turnos de días anteriores ya no se pueden cambiar. «Atendido» es definitivo: no se puede reabrir.',
+      },
+      {
+        tone: 'info',
+        title: '«Este turno cambió desde otro teléfono»',
+        text: 'Otra persona movió la cola mientras la veías. La app actualiza la lista y no llama a nadie distinto sin avisarte: revisa y repite la acción.',
+      },
+    ],
+  },
+  {
+    id: 'consulta',
+    title: 'Expediente y consulta clínica',
+    intro: 'Del expediente al cierre de la consulta: registra el motivo, las notas SOAP, los signos vitales y el examen físico.',
+    audience: 'Personal clínico',
+    anyPermission: ['consultations:read'],
+    steps: [
+      {
+        title: 'Revisa el expediente',
+        body: [
+          '«Iniciar atención» te trae aquí. Ves los datos del paciente, la atención de hoy (turno, motivo y quién lo trae), el propietario y la última consulta.',
+        ],
+        image: { name: '11-expediente', alt: 'Expediente del paciente con la atención de hoy, el propietario y la última consulta' },
+        marks: [
+          '«Ver historial clínico»: desde ahí se crea la consulta.',
+          '«Marcar como atendido», cuando termines con el paciente.',
+          '«Devolver a la cola», si iniciaste la atención por error.',
+        ],
+        notes: [
+          {
+            tone: 'warning',
+            title: 'Iniciar la atención no crea la consulta',
+            text: 'La consulta clínica se crea aparte: entra a «Ver historial clínico» y presiona «Nueva consulta».',
+          },
+        ],
+      },
+      {
+        title: 'Crea la consulta',
+        body: [
+          'El historial lista las consultas del paciente, de la más reciente a la más antigua, y puedes filtrarlas por «Borradores» o «Cerradas». Presiona «Nueva consulta».',
+        ],
+        image: { name: '12-historial-clinico', alt: 'Historial clínico del paciente con el botón Nueva consulta' },
+        marks: ['«Nueva consulta». Quedarás como veterinario responsable y eso no se puede cambiar después.'],
+      },
+      {
+        title: 'Llena el formulario',
+        body: [
+          'Tiene tres partes: «Motivo y notas SOAP», «Signos vitales» y «Examen físico por sistemas». Puedes guardar el borrador incompleto y terminarlo después.',
+          'En el examen físico ningún sistema viene marcado: elige «Normal», «Anormal» o «No evaluado» solo en los que revisaste. «Anormal» abre un cuadro para los hallazgos.',
+        ],
+        image: { name: '13-consulta-formulario', alt: 'Formulario de consulta con el motivo, las notas SOAP, los signos vitales y el examen físico' },
+        marks: [
+          '«Motivo de consulta». Junto con «A — Diagnóstico» y «P — Plan», es obligatorio para cerrar.',
+          '«Signos vitales»: todos opcionales. Acepta coma o punto decimal (38,5 o 38.5).',
+        ],
+        notes: [
+          {
+            tone: 'info',
+            text: 'La app no marca valores fuera de rango en los signos vitales: solo valida que sean números. La interpretación es tuya.',
+          },
+        ],
+      },
+      {
+        title: 'Guarda el borrador',
+        body: [
+          'Presiona «Guardar borrador» al final del formulario. La app confirma con la hora en que se guardó y te lleva al detalle de la consulta.',
+        ],
+        image: { name: '14-consulta-guardar', alt: 'Final del formulario de consulta con el botón Guardar borrador' },
+        marks: ['«Guardar borrador».'],
+        notes: [
+          {
+            tone: 'warning',
+            title: 'No hay guardado automático',
+            text: 'Lo que escribes se guarda solo cuando presionas el botón. Si intentas salir con cambios pendientes, la app te pregunta antes de descartarlos; el botón «atrás» del navegador no pregunta.',
+          },
+        ],
+      },
+      {
+        title: 'Completa el borrador cuando haga falta',
+        body: [
+          'Mientras la consulta esté en «Borrador», cualquier persona con permiso puede completarla desde su detalle con «Editar borrador». Guarda con «Guardar cambios».',
+        ],
+        image: { name: '15-consulta-borrador', alt: 'Detalle de una consulta en borrador con el botón Editar borrador' },
+        marks: ['«Editar borrador» abre de nuevo el formulario.'],
+        notes: [
+          {
+            tone: 'info',
+            title: '«Hay cambios más recientes»',
+            text: 'Otra persona guardó la misma consulta antes que tú. Copia lo que necesites y presiona «Cargar versión actual»: los cambios de tu formulario se descartan.',
+          },
+        ],
+      },
+      {
+        title: 'Cierra la consulta',
+        body: [
+          'En el formulario de edición, presiona «Cerrar consulta» y confirma con «Sí, cerrar consulta». Si falta el motivo, el diagnóstico o el plan, la app te dice cuál y te devuelve al formulario.',
+          'Después vuelve al expediente y presiona «Marcar como atendido» para sacar al paciente de la cola.',
+        ],
+        image: { name: '16-cerrar-consulta', alt: 'Diálogo de confirmación para cerrar la consulta' },
+        marks: ['«Sí, cerrar consulta». Los cambios sin guardar se guardan en el mismo cierre.'],
+        notes: [
+          {
+            tone: 'warning',
+            title: 'Cerrar es irreversible',
+            text: 'Una consulta cerrada queda en solo lectura: no se puede editar, reabrir ni volver a borrador. Revisa antes de confirmar.',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'administracion',
+    title: 'Administración: usuarios y bitácora',
+    intro: 'Crear cuentas, cambiar roles, enviar enlaces de contraseña y revisar quién cambió qué.',
+    audience: 'Administración',
+    anyPermission: ['users:read', 'audit:read'],
+    steps: [
+      {
+        title: 'Consulta la lista de usuarios',
+        body: [
+          'En «Usuarios» ves a todo el personal con su rol y su estado. Toca un nombre para editarlo.',
+        ],
+        image: { name: '18-usuarios', alt: 'Lista de usuarios con nombre, correo, rol y estado' },
+        marks: ['«Nuevo usuario».', 'Busca por nombre o correo, o filtra por «Activos» e «Inactivos».'],
+      },
+      {
+        title: 'Crea un usuario',
+        body: [
+          'Escribe su nombre completo y su correo, elige el rol y presiona «Crear usuario». La persona recibe una invitación por correo para crear su propia contraseña: nadie más la conoce.',
+        ],
+        image: { name: '19-nuevo-usuario', alt: 'Formulario Nuevo usuario con nombre, correo y rol' },
+        marks: [
+          '«Rol»: «Administración» tiene acceso completo; «Médico veterinario» atiende pacientes, cola y consultas.',
+          '«Crear usuario» envía la invitación.',
+        ],
+        notes: [
+          {
+            tone: 'info',
+            text: 'La invitación vence a las 48 horas. Si no la usó a tiempo, reenvíala desde la tarjeta «Contraseña» del usuario; la anterior deja de servir.',
+          },
+        ],
+      },
+      {
+        title: 'Edita, restablece o desactiva',
+        body: [
+          'La página de cada usuario tiene tres tarjetas: sus datos y rol, su contraseña y su acceso.',
+        ],
+        image: { name: '20-editar-usuario', alt: 'Página de un usuario con las tarjetas Datos del usuario, Contraseña y Acceso' },
+        marks: [
+          '«Guardar cambios» aplica el nombre y el rol. Los cambios de rol quedan en la bitácora.',
+          '«Enviar enlace para restablecer»: la persona elige una nueva contraseña desde su correo.',
+          '«Desactivar usuario»: ya no podrá iniciar sesión y se cierran sus sesiones. Puedes reactivarlo después.',
+        ],
+        notes: [
+          {
+            tone: 'warning',
+            title: 'Los usuarios no se eliminan',
+            text: 'Se desactivan: su historial y sus registros se conservan. No puedes desactivar tu propia cuenta ni cambiar tu propio rol, y siempre debe quedar al menos una persona activa que pueda gestionar usuarios.',
+          },
+        ],
+      },
+      {
+        title: 'Revisa la bitácora',
+        body: [
+          'La «Bitácora» registra cada creación, edición, desactivación, cambio de rol, inicio de sesión (también los fallidos) y cambio de contraseña, con quién lo hizo y cuándo. Las horas son de El Salvador.',
+        ],
+        image: { name: '21-bitacora', alt: 'Bitácora con filtros por usuario, tipo de registro y fechas' },
+        marks: [
+          'Filtra por usuario, tipo de registro, ID o fechas y presiona «Filtrar».',
+          '«Ver cambios» muestra el valor de antes y el de después de cada campo.',
+        ],
+        notes: [
+          {
+            tone: 'info',
+            text: 'Los filtros quedan en la dirección de la página: puedes guardarla o compartirla con otra persona de administración. La bitácora no se puede editar ni borrar.',
+          },
+        ],
+      },
+    ],
+  },
+]

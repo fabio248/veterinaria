@@ -14,6 +14,8 @@ export const ROUTES = {
   /** The signed-in user's own password. */
   accountPassword: '/cuenta/contrasena',
   forbidden: '/sin-acceso',
+  /** User guide: the main flows step by step, for any signed-in user. */
+  help: '/ayuda',
   arrival: '/llegada',
   arrivalNewPatient: (options?: { ownerId?: string }) =>
     options?.ownerId ? `/llegada/nuevo?propietario=${encodeURIComponent(options.ownerId)}` : '/llegada/nuevo',
