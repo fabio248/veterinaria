@@ -7,13 +7,24 @@ import type { PermissionKey } from '@/lib/auth/types'
  * `image` is a screenshot name from `scripts/help-screenshots.mts`; `marks` explains the numbered
  * rings drawn on that screenshot, in order (mark 1 first).
  */
-export type HelpNote = {
+/**
+ * Who sees a section, step, note or summary item. Absent = everyone who sees its parent.
+ * Gate tips by permission, never by role: a new role gets the right tips without touching this file.
+ */
+export type HelpGate = {
+  /** Shown only to users with at least one of these permissions. */
+  anyPermission?: PermissionKey[]
+  /** Hidden from users with any of these, e.g. a general tip that a supervisor tip replaces. */
+  nonePermission?: PermissionKey[]
+}
+
+export type HelpNote = HelpGate & {
   tone: 'info' | 'warning'
   title?: string
   text: string
 }
 
-export type HelpStep = {
+export type HelpStep = HelpGate & {
   title: string
   body: string[]
   image?: { name: string; alt: string; phone?: boolean }
@@ -21,14 +32,12 @@ export type HelpStep = {
   notes?: HelpNote[]
 }
 
-export type HelpSection = {
+export type HelpSection = HelpGate & {
   id: string
   title: string
   intro: string
   /** Who the section is for, shown as a badge. */
   audience: string
-  /** The section is shown only to users with at least one of these permissions. */
-  anyPermission?: PermissionKey[]
   steps: HelpStep[]
   notes?: HelpNote[]
 }
@@ -44,11 +53,15 @@ export const helpCopy = {
   summary: {
     title: 'El recorrido de un paciente',
     items: [
-      { label: 'Llegada', text: 'Buscas al paciente (o lo registras) y le das un turno.' },
-      { label: 'Cola', text: 'El paciente espera; lo llamas e inicias la atención.' },
-      { label: 'Expediente', text: 'Ves sus datos y su historial clínico.' },
-      { label: 'Consulta', text: 'Registras la consulta, la guardas como borrador y la cierras.' },
-    ],
+      { label: 'Llegada', text: 'Buscas al paciente (o lo registras) y le das un turno.', anyPermission: ['queue:manage'] },
+      { label: 'Cola', text: 'El paciente espera; lo llamas e inicias la atención.', anyPermission: ['queue:manage'] },
+      { label: 'Expediente', text: 'Ves sus datos y su historial clínico.', anyPermission: ['consultations:read'] },
+      {
+        label: 'Consulta',
+        text: 'Registras la consulta, la guardas como borrador y la cierras.',
+        anyPermission: ['consultations:write'],
+      },
+    ] satisfies (HelpGate & { label: string; text: string })[],
   },
   screenshotsNote:
     'Las capturas usan datos de demostración y el tema claro en una computadora. En el teléfono las pantallas son las mismas, con la navegación abajo.',
@@ -77,6 +90,12 @@ export const helpSections: HelpSection[] = [
           },
           {
             tone: 'info',
+            title: 'Para administración',
+            text: 'Cuando alguien olvide su contraseña, abre su ficha en «Usuarios» y presiona «Enviar enlace para restablecer». Nunca le pidas ni le dictes una contraseña.',
+            anyPermission: ['users:manage'],
+          },
+          {
+            tone: 'info',
             text: 'Tras 5 intentos fallidos seguidos, la app bloquea el inicio de sesión por unos 15 minutos. Espera y vuelve a intentarlo.',
           },
         ],
@@ -84,11 +103,19 @@ export const helpSections: HelpSection[] = [
       {
         title: 'Ubica la navegación',
         body: [
-          'En computadora, el menú está a la izquierda: «Llegada» y «Cola» para todos y, si tu rol lo permite, «Usuarios» y «Bitácora» bajo Administración. El botón junto al logo contrae o expande el menú.',
-          'En el teléfono, las mismas secciones están en la barra de abajo. «Más» abre el resto: administración, tema, contraseña, esta ayuda y cerrar sesión.',
+          'En computadora, el menú está a la izquierda y muestra solo las secciones que tu rol permite. El botón junto al logo contrae o expande el menú.',
+          'En el teléfono, las mismas secciones están en la barra de abajo. «Más» abre el resto: tema, contraseña, esta ayuda y cerrar sesión.',
         ],
         image: { name: '22-telefono-cola', alt: 'La cola en un teléfono, con la barra de navegación en la parte inferior', phone: true },
         marks: ['Barra de navegación: «Llegada», «Cola» y «Más».', 'El botón principal de la pantalla queda fijo sobre la barra.'],
+        notes: [
+          {
+            tone: 'info',
+            title: 'Para administración',
+            text: '«Usuarios» y «Bitácora» aparecen bajo Administración en el menú de la izquierda; en el teléfono, dentro de «Más».',
+            anyPermission: ['users:read', 'audit:read'],
+          },
+        ],
       },
       {
         title: 'Tu cuenta: tema, contraseña y salida',
@@ -299,7 +326,14 @@ export const helpSections: HelpSection[] = [
           {
             tone: 'info',
             title: '¿Iniciaste la atención por error?',
-            text: 'En «En atención», abre el turno y presiona «Devolver a la cola». Solo puede hacerlo quien inició la atención o la administración.',
+            text: 'En «En atención», abre el turno y presiona «Devolver a la cola». Solo puede hacerlo quien inició la atención; si fue otra persona, pídeselo a ella o a la administración.',
+            nonePermission: ['queue:supervise'],
+          },
+          {
+            tone: 'info',
+            title: 'Para administración',
+            text: 'Puedes usar «Devolver a la cola» en atenciones que inició otra persona, por ejemplo si dejó su turno abierto al irse.',
+            anyPermission: ['queue:supervise'],
           },
         ],
       },
@@ -426,6 +460,7 @@ export const helpSections: HelpSection[] = [
     steps: [
       {
         title: 'Consulta la lista de usuarios',
+        anyPermission: ['users:read'],
         body: [
           'En «Usuarios» ves a todo el personal con su rol y su estado. Toca un nombre para editarlo.',
         ],
@@ -434,6 +469,7 @@ export const helpSections: HelpSection[] = [
       },
       {
         title: 'Crea un usuario',
+        anyPermission: ['users:manage'],
         body: [
           'Escribe su nombre completo y su correo, elige el rol y presiona «Crear usuario». La persona recibe una invitación por correo para crear su propia contraseña: nadie más la conoce.',
         ],
@@ -451,6 +487,7 @@ export const helpSections: HelpSection[] = [
       },
       {
         title: 'Edita, restablece o desactiva',
+        anyPermission: ['users:manage'],
         body: [
           'La página de cada usuario tiene tres tarjetas: sus datos y rol, su contraseña y su acceso.',
         ],
@@ -470,6 +507,7 @@ export const helpSections: HelpSection[] = [
       },
       {
         title: 'Revisa la bitácora',
+        anyPermission: ['audit:read'],
         body: [
           'La «Bitácora» registra cada creación, edición, desactivación, cambio de rol, inicio de sesión (también los fallidos) y cambio de contraseña, con quién lo hizo y cuándo. Las horas son de El Salvador.',
         ],
