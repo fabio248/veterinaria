@@ -239,7 +239,7 @@ await page.getByRole("button", { name: "Iniciar atención" }).click();
 await page.waitForURL(/\/pacientes\//);
 await page.getByRole("link", { name: "Ver historial clínico" }).waitFor();
 await shot(page, "11-expediente", [
-  { target: page.getByRole("link", { name: "Ver historial clínico" }), n: 1 },
+  { target: page.getByRole("link", { name: "Nueva consulta" }), n: 1 },
   { target: page.getByRole("button", { name: "Marcar como atendido" }), n: 2 },
   { target: page.getByRole("button", { name: "Devolver a la cola" }), n: 3 },
 ]);
