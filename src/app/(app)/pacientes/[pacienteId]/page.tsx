@@ -4,13 +4,14 @@ import { notFound } from 'next/navigation'
 import { can, requirePagePermission } from '@/lib/auth/authorize'
 import { SpeciesIcon } from '@/components/SpeciesIcon'
 import { Card, CardHeader, DescriptionList, PageHeader } from '@/components/ui'
-import { PatientSex, QueueStatus } from '@/generated/prisma/enums'
+import { ConsultationStatus, PatientSex, QueueStatus } from '@/generated/prisma/enums'
 import { SEX_LABEL, SPECIES_LABEL, VISIT_REASON_LABEL } from '@/i18n/es/enums'
 import { formatAge } from '@/i18n/es/format'
 import { patientRecordCopy as recordText } from '@/i18n/es/patient-record'
 import { recordCopy as copy } from '@/i18n/es/queue'
 import { ROUTES } from '@/lib/routes'
 import { clinicToday } from '@/lib/time/clinic-date'
+import { CONSULTATION_PERMISSIONS } from '@/modules/consultations/constants'
 import { LatestConsultationCard } from '@/modules/consultations/components/latest/LatestConsultationCard'
 import { loadLatestConsultation } from '@/modules/consultations/loaders/latest-consultation.loader'
 import { ageInMonths } from '@/modules/patients/age'
@@ -62,6 +63,20 @@ export default async function PatientRecordPage({ params, searchParams }: PagePr
     banner = copy.preview
   }
 
+  // The clinical record of an open attendance: continue today's draft or start one. Offered to whoever
+  // can act on the attendance and write consultations (the create action re-checks both).
+  const attendsIt =
+    entry?.status === QueueStatus.IN_CONSULTATION && (entry.attendingBy?.id === user.id || can(user, 'queue:supervise'))
+  const latest = latestConsultation?.kind === 'ok' ? latestConsultation.latest : null
+  const todaysDraft =
+    latest?.status === ConsultationStatus.DRAFT && clinicToday(latest.attendedAt) === clinicToday() ? latest : null
+  const consultation =
+    attendsIt && latestConsultation && can(user, CONSULTATION_PERMISSIONS.write)
+      ? todaysDraft
+        ? { href: ROUTES.clinical.edit(todaysDraft.id), label: copy.continueDraft, icon: 'edit' as const }
+        : { href: ROUTES.clinical.newDraft(patient.id), label: copy.newConsultation, icon: 'plus' as const }
+      : null
+
   const species = patient.speciesOther ?? SPECIES_LABEL[patient.species]
   const age = patient.birthDate
     ? formatAge(ageInMonths(patient.birthDate.toISOString().slice(0, 10), clinicToday()), patient.birthDateEstimated)
@@ -101,6 +116,7 @@ export default async function PatientRecordPage({ params, searchParams }: PagePr
           entry={entry ? { id: entry.id, status: entry.status, attendingBy: entry.attendingBy, isToday } : null}
           viewer={{ id: user.id, canSupervise: can(user, 'queue:supervise') }}
           openEntry={openEntry}
+          consultation={consultation}
         />
       </Card>
 
