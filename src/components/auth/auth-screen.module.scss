@@ -3,10 +3,10 @@
 
 // Phones: photo band on top, form on a card sheet that overlaps it with rounded top corners.
 // From the tablet breakpoint: photo on the left half, form centered on the right half.
-$login-band-height: 260px;
-$login-sheet-overlap: 20px;
+$auth-band-height: 260px;
+$auth-sheet-overlap: 20px;
 
-.login {
+.auth-screen {
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -17,7 +17,7 @@ $login-sheet-overlap: 20px;
   }
 }
 
-.login__hero {
+.auth-screen__hero {
   position: relative;
   display: flex;
   flex-shrink: 0;
@@ -25,10 +25,10 @@ $login-sheet-overlap: 20px;
   gap: 16px;
   align-items: flex-start;
   justify-content: space-between;
-  height: $login-band-height;
+  height: $auth-band-height;
   // The bottom padding keeps the caption clear of the overlapping sheet.
   padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
-    calc(#{$login-sheet-overlap} + 16px) max(16px, env(safe-area-inset-left));
+    calc(#{$auth-sheet-overlap} + 16px) max(16px, env(safe-area-inset-left));
   overflow: hidden;
   background: var(--surface-subtle);
 
@@ -41,20 +41,20 @@ $login-sheet-overlap: 20px;
 }
 
 // Keeps the puppy's face in frame in both the short phone band and the tall half-page crop.
-.login__photo {
+.auth-screen__photo {
   object-fit: cover;
   object-position: 58% 25%;
 }
 
-.login__brand,
-.login__caption {
+.auth-screen__brand,
+.auth-screen__caption {
   position: relative; // above the photo
   color: var(--content-on-brand);
   background: var(--surface-brand);
   border-radius: $radius-md;
 }
 
-.login__brand {
+.auth-screen__brand {
   display: inline-flex;
   gap: 8px;
   align-items: center;
@@ -69,13 +69,13 @@ $login-sheet-overlap: 20px;
   }
 }
 
-.login__brand-mark {
+.auth-screen__brand-mark {
   width: 20px;
   height: 20px;
   fill: currentColor;
 }
 
-.login__caption {
+.auth-screen__caption {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -90,7 +90,7 @@ $login-sheet-overlap: 20px;
   }
 }
 
-.login__tagline {
+.auth-screen__tagline {
   font-size: 16px;
   font-weight: 700;
   line-height: 1.2;
@@ -107,7 +107,7 @@ $login-sheet-overlap: 20px;
 }
 
 // The phone band has room for the headline only (as in the mobile artboard).
-.login__tagline-detail {
+.auth-screen__tagline-detail {
   display: none;
   line-height: 1.5;
 
@@ -116,12 +116,12 @@ $login-sheet-overlap: 20px;
   }
 }
 
-.login__panel {
+.auth-screen__panel {
   position: relative;
   display: flex;
   flex: 1;
   justify-content: center;
-  margin-top: -$login-sheet-overlap;
+  margin-top: -$auth-sheet-overlap;
   padding: 28px max(20px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom))
     max(20px, env(safe-area-inset-left));
   background: var(--surface-card);
@@ -136,7 +136,7 @@ $login-sheet-overlap: 20px;
   }
 }
 
-.login__content {
+.auth-screen__content {
   display: flex;
   flex-direction: column;
   gap: 24px;
@@ -144,13 +144,13 @@ $login-sheet-overlap: 20px;
   max-width: 380px;
 }
 
-.login__heading {
+.auth-screen__heading {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-.login__title {
+.auth-screen__title {
   font-size: 26px;
   font-weight: 700;
   letter-spacing: -0.01em;
@@ -160,18 +160,18 @@ $login-sheet-overlap: 20px;
   }
 }
 
-.login__subtitle {
+.auth-screen__subtitle {
   line-height: 1.5;
   color: var(--content-secondary);
 }
 
-.login__form {
+.auth-screen__form {
   display: flex;
   flex-direction: column;
   gap: 16px;
 }
 
-.login__note {
+.auth-screen__note {
   font-size: 14px;
   line-height: 1.5;
   color: var(--content-secondary);
