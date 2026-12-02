@@ -62,6 +62,26 @@ export const registerNewRequestSchema = visitFieldsSchema.extend({
 export type RegisterNewRequest = z.input<typeof registerNewRequestSchema>
 
 /** `details` of POSSIBLE_DUPLICATE_PERSON / DUI_TAKEN. */
+/**
+ * «¿Ya está registrado?» while typing the owner in «Nuevo paciente». Exact matches only
+ * (canonical phone or DUI), so typing never lists strangers. POST: the values are PII.
+ */
+export const ownerLookupSchema = z
+  .object({
+    phone: z.string().trim().max(20).optional(),
+    dui: z.string().trim().max(12).optional(),
+  })
+  .refine((value) => value.phone || value.dui, { message: 'phone or dui is required' })
+
+export type OwnerLookupRequest = z.infer<typeof ownerLookupSchema>
+
+export type OwnerLookupResult = {
+  /** A DUI is unique: at most one person, and it's always them. */
+  byDui: DuplicatePersonCandidate | null
+  /** A phone can be shared (a family number): may be more than one person. */
+  byPhone: DuplicatePersonCandidate[]
+}
+
 export type DuplicatePersonCandidate = {
   id: string
   displayName: string

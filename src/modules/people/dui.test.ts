@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { canonicalDui, formatDui, isValidDuiDigits, maskDui, parseDui } from './dui'
+import { canonicalDui, formatDui, formatDuiInput, isValidDuiDigits, maskDui, parseDui } from './dui'
 
 describe('DUI', () => {
   it('accepts the hyphenated and plain forms', () => {
@@ -25,5 +25,13 @@ describe('DUI', () => {
   it('formats and masks', () => {
     expect(formatDui('045123453')).toBe('04512345-3')
     expect(maskDui('045123453')).toBe('········-3')
+  })
+
+  it('masks input as 00000000-0 while typing', () => {
+    expect(formatDuiInput('0451')).toBe('0451')
+    expect(formatDuiInput('04512345')).toBe('04512345')
+    expect(formatDuiInput('045123453')).toBe('04512345-3')
+    expect(formatDuiInput('04512345-39')).toBe('04512345-3')
+    expect(formatDuiInput('0451 2345-3')).toBe('04512345-3')
   })
 })

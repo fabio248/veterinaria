@@ -19,6 +19,7 @@ export const ENTRY_VIEW_INCLUDE = {
     },
   },
   broughtBy: true,
+  attendingBy: { select: { id: true, name: true } },
   visit: { select: { id: true, status: true } },
 } satisfies Prisma.QueueEntryInclude
 

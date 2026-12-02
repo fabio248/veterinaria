@@ -44,7 +44,7 @@ describe('helpForReader', () => {
 
   it('shows only one of the two release-a-consultation tips', () => {
     const general = 'pídeselo a ella o a la administración'
-    const supervisor = 'atenciones que inició otra persona'
+    const supervisor = 'atenciones que lleva otra persona'
     expect(allText(vet)).toContain(general)
     expect(allText(vet)).not.toContain(supervisor)
     expect(allText(admin)).toContain(supervisor)

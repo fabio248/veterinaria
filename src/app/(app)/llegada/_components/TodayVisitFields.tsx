@@ -4,7 +4,8 @@ import { Choice, ChoiceGroup, Field, Input, Switch } from '@/components/ui'
 import { VisitReason, type PatientSex } from '@/generated/prisma/enums'
 import { visitFieldsCopy as copy } from '@/i18n/es/arrival'
 import { VISIT_REASON_LABEL } from '@/i18n/es/enums'
-import { canonicalPhone } from '@/modules/people/phone'
+import { applyDigitMask } from '@/lib/dom/input-mask'
+import { canonicalPhone, formatPhoneInput } from '@/modules/people/phone'
 
 import styles from './today-visit-fields.module.scss'
 
@@ -140,8 +141,13 @@ export function TodayVisitFields({
               type="tel"
               inputMode="tel"
               autoComplete="off"
+              placeholder="0000-0000"
+              maxLength={20}
               value={value.companionPhone}
-              onChange={(event) => set('companionPhone', event.target.value)}
+              onChange={(event) => {
+                applyDigitMask(event.target, formatPhoneInput)
+                set('companionPhone', event.target.value)
+              }}
             />
           </Field>
         </div>

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 
-import { requirePagePermission } from '@/lib/auth/authorize'
+import { can, requirePagePermission } from '@/lib/auth/authorize'
 import { SpeciesIcon } from '@/components/SpeciesIcon'
 import { Card, CardHeader, DescriptionList, PageHeader } from '@/components/ui'
 import { PatientSex, QueueStatus } from '@/generated/prisma/enums'
@@ -45,12 +45,14 @@ export default async function PatientRecordPage({ params, searchParams }: PagePr
   ])
   if (!summary) notFound()
 
-  const { patient, visit, isFirstVisit, openEntry } = summary
+  const { patient, visit, isToday, isFirstVisit, openEntry } = summary
   const entry = visit?.queueEntry ?? null
   const broughtBy = entry && entry.broughtById !== patient.ownerId ? displayName(entry.broughtBy) : null
 
   let banner: string
-  if (entry) {
+  if (entry?.status === QueueStatus.DONE) {
+    banner = copy.attendedToday(entry.turnNumber, entry.attendingBy?.name ?? null)
+  } else if (entry) {
     banner = isFirstVisit
       ? AUTO_FILE_NUMBER.test(patient.fileNumber)
         ? copy.firstVisit
@@ -96,8 +98,8 @@ export default async function PatientRecordPage({ params, searchParams }: PagePr
           {banner}
         </p>
         <RecordActions
-          entryId={entry?.id ?? null}
-          isInConsultation={entry?.status === QueueStatus.IN_CONSULTATION}
+          entry={entry ? { id: entry.id, status: entry.status, attendingBy: entry.attendingBy, isToday } : null}
+          viewer={{ id: user.id, canSupervise: can(user, 'queue:supervise') }}
           openEntry={openEntry}
         />
       </Card>

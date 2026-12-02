@@ -13,6 +13,7 @@ import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useNow } from '@/hooks/useNow'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 import { useShellChromeInert } from '@/hooks/useShellChromeInert'
+import { useSwipeToClose } from '@/hooks/useSwipeToClose'
 import { deleteCopy } from '@/i18n/es/arrival'
 import { errorMessage } from '@/i18n/es/errors'
 import { formatTime } from '@/i18n/es/format'
@@ -23,7 +24,7 @@ import { API_ROUTES, ROUTES } from '@/lib/routes'
 import { CLINIC_TIME_ZONE } from '@/lib/time/clinic-date'
 import type { QueueActionResult, QueueEntryView, QueueSnapshot } from '@/modules/queue/schema/queue.schema'
 
-import { EntryDetail, QUEUE_QUERY_KEY } from './EntryDetail'
+import { EntryDetail, type QueueViewer, QUEUE_QUERY_KEY } from './EntryDetail'
 import styles from './queue-board.module.scss'
 import { QueueRow } from './QueueRow'
 import { ALL_VIEWS, allEntries, entriesFor, nextToCall, PRIMARY_VIEWS, SECONDARY_VIEWS } from './queue-views'
@@ -40,7 +41,13 @@ const DAY_LABEL = new Intl.DateTimeFormat('es-SV', {
   timeZone: CLINIC_TIME_ZONE,
 })
 
-export function QueueBoard({ initialSnapshot }: { initialSnapshot: QueueSnapshot }) {
+type QueueBoardProps = {
+  initialSnapshot: QueueSnapshot
+  /** The signed-in user: decides between «Tomar la consulta» and the attending vet's actions. */
+  viewer: QueueViewer
+}
+
+export function QueueBoard({ initialSnapshot, viewer }: QueueBoardProps) {
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const queryClient = useQueryClient()
@@ -136,6 +143,25 @@ export function QueueBoard({ initialSnapshot }: { initialSnapshot: QueueSnapshot
   // Beside the list (desktop), or with focus on <body>: Escape anywhere closes the detail, unless a
   // popup is open on top (it closes first).
   useEscapeKey(Boolean(selectedId), closeSelected)
+
+  // Swipe the sheet down to close it (phones). Both setups are ref callbacks on the same element.
+  // Stable between selections, so the 1 s clock and polling re-renders don't reset a drag.
+  const closeOnSwipe = useCallback(() => {
+    if (selectedId) closeDetail(selectedId)
+  }, [selectedId, closeDetail])
+  const swipeRef = useSwipeToClose({ enabled: modalOpen, onClose: closeOnSwipe })
+  const trapRef = detailFocusTrap.ref
+  const detailRef = useCallback(
+    (node: HTMLElement | null) => {
+      const untrap = trapRef(node)
+      const unswipe = swipeRef(node)
+      return () => {
+        unswipe?.()
+        untrap?.()
+      }
+    },
+    [trapRef, swipeRef],
+  )
 
   const restorePatient = useMutation({
     mutationFn: (patientId: string) => api.post(API_ROUTES.patientRestore(patientId), {}),
@@ -378,14 +404,17 @@ export function QueueBoard({ initialSnapshot }: { initialSnapshot: QueueSnapshot
           <div className={styles['queue-board__backdrop']} onClick={() => closeDetail(selected.id)} aria-hidden="true" />
           <aside
             {...detailFocusTrap}
+            ref={detailRef}
             className={styles['queue-board__detail']}
             role={detailIsModal ? 'dialog' : undefined}
             aria-modal={detailIsModal ? true : undefined}
             aria-labelledby={detailIsModal ? detailHeadingId : undefined}
           >
+            {detailIsModal ? <div className={styles['queue-board__grabber']} aria-hidden="true" /> : null}
             <EntryDetail
               key={selected.id}
               entry={selected}
+              viewer={viewer}
               {...neighbours(selected)}
               online={online}
               headingId={detailHeadingId}

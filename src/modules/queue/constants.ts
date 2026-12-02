@@ -2,12 +2,15 @@ import { QueueStatus } from '@/generated/prisma/enums'
 
 const { WAITING, CALLED, IN_CONSULTATION, DONE, NO_SHOW, CANCELLED } = QueueStatus
 
-/** Allowed status changes. WAITING from CALLED/IN_CONSULTATION = «Devolver a la cola». */
+/**
+ * Allowed status changes. WAITING from CALLED/IN_CONSULTATION = «Devolver a la cola»;
+ * IN_CONSULTATION from DONE = «Reabrir atención» (same day only, enforced by the service).
+ */
 export const QUEUE_TRANSITIONS = {
   [WAITING]: [CALLED, IN_CONSULTATION, NO_SHOW, CANCELLED],
   [CALLED]: [WAITING, IN_CONSULTATION, NO_SHOW, CANCELLED],
   [IN_CONSULTATION]: [DONE, WAITING],
-  [DONE]: [],
+  [DONE]: [IN_CONSULTATION],
   [NO_SHOW]: [WAITING],
   [CANCELLED]: [WAITING],
 } as const satisfies Record<QueueStatus, readonly QueueStatus[]>
@@ -44,6 +47,10 @@ export const QUEUE_ACTION = {
   /** Undo a mis-tapped «Iniciar atención»: IN_CONSULTATION → WAITING, its visit cancelled. */
   RELEASE: 'release',
   FINISH: 'finish',
+  /** «Tomar la consulta»: another vet becomes the one attending (IN_CONSULTATION stays). */
+  TAKE_OVER: 'take-over',
+  /** «Reabrir atención»: DONE → IN_CONSULTATION the same day, its visit back in progress. */
+  REOPEN: 'reopen',
   NO_SHOW: 'no-show',
   REINSTATE: 'reinstate',
   CANCEL: 'cancel',

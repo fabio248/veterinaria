@@ -31,3 +31,9 @@ export function formatDui(digits: string): string {
 export function maskDui(digits: string): string {
   return `········-${digits.slice(8)}`
 }
+
+/** Input mask while typing: `00000000-0`. Keeps at most 9 digits. */
+export function formatDuiInput(value: string): string {
+  const digits = value.replace(/\D/g, '').slice(0, 9)
+  return digits.length > 8 ? formatDui(digits) : digits
+}
