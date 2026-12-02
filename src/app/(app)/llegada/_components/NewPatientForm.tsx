@@ -29,6 +29,7 @@ import { SEX_OPTION_LABEL, SPECIES_LABEL } from '@/i18n/es/enums'
 import { errorMessage } from '@/i18n/es/errors'
 import { formCopy } from '@/i18n/es/form'
 import { ERROR_CODE } from '@/lib/errors'
+import { applyDigitMask } from '@/lib/dom/input-mask'
 import { keepFocus } from '@/lib/dom/keep-focus'
 import { api, ApiRequestError } from '@/lib/http/api-client'
 import { API_ROUTES, ROUTES } from '@/lib/routes'
@@ -42,8 +43,8 @@ import type {
 import { AGE_LIMITS, AGE_UNIT, type AgeUnit } from '@/modules/patients/age'
 import { canonicalFileNumber, FILE_NUMBER_MAX_LENGTH, isValidFileNumber } from '@/modules/patients/file-number'
 import type { FileNumberAvailability } from '@/modules/patients/service/patient.service'
-import { canonicalDui } from '@/modules/people/dui'
-import { canonicalPhone } from '@/modules/people/phone'
+import { canonicalDui, formatDuiInput } from '@/modules/people/dui'
+import { canonicalPhone, formatPhoneInput } from '@/modules/people/phone'
 import type { ArrivalResult } from '@/modules/queue/schema/queue.schema'
 
 import { DUPLICATE_KIND, DuplicatePanel, type DuplicateState } from './DuplicatePanel'
@@ -626,9 +627,13 @@ export function NewPatientForm({ initialOwner }: { initialOwner: LinkedOwner | n
                 type="tel"
                 inputMode="tel"
                 autoComplete="off"
+                placeholder="0000-0000"
                 maxLength={20}
                 value={values.ownerPhone}
-                onChange={formik.handleChange}
+                onChange={(event) => {
+                  applyDigitMask(event.target, formatPhoneInput)
+                  formik.handleChange(event)
+                }}
                 onBlur={formik.handleBlur}
               />
             </Field>
@@ -665,6 +670,7 @@ export function NewPatientForm({ initialOwner }: { initialOwner: LinkedOwner | n
                 maxLength={12}
                 value={values.ownerDui}
                 onChange={(event) => {
+                  applyDigitMask(event.target, formatDuiInput)
                   setServerErrors(({ ownerDui, ...rest }) => (void ownerDui, rest))
                   formik.handleChange(event)
                 }}
