@@ -11,16 +11,13 @@ import type { ConsultationActionErrorCode } from "../../actions/action-result";
 import type { closeConsultationAction, getConsultationForEditAction, updateConsultationDraftAction } from "../../actions/consultation.actions";
 import { queueKeys } from "@/modules/queue/query/queue.query";
 import { consultationKeys, consultationMutations, consultationQueries } from "../../query/consultation.query";
-import { CLOSING_REQUIRED_FIELDS } from "../../constants";
-import { closingFieldErrors } from "../../closing";
 import { CONSULTATION_ERROR_MESSAGES } from "../../error-codes";
 import type { ConsultationDetail } from "../../types";
-import { SOAP_FIELDS } from "../../ui/clinical-catalog";
 import { ConsultationForm } from "../consultation-form/ConsultationForm";
 import { useConsultationForm, type PreparedSave } from "../consultation-form/useConsultationForm";
 import { useUnsavedChangesWarning } from "../consultation-form/useUnsavedChangesWarning";
 import styles from "../new-consultation/new-consultation.module.scss";
-import { CloseConsultationDialog, type MissingClosingField } from "./CloseConsultationDialog";
+import { CloseConsultationDialog, missingClosingFields } from "./CloseConsultationDialog";
 
 /**
  * idle            -> can save / close
@@ -121,8 +118,6 @@ export const EDIT_LEAVE_PROMPTS = {
   blocked:
     "Esta consulta ya no se puede modificar desde aquí. Si sales, se perderán los datos de este formulario que no se guardaron; cópialos si los necesitas. ¿Salir de todos modos?",
 } as const;
-
-const FIELD_LABELS: ReadonlyMap<string, string> = new Map(SOAP_FIELDS.map((field) => [field.key, field.label]));
 
 export type EditConsultationFormProps = {
   detail: ConsultationDetail;
@@ -235,20 +230,6 @@ export function EditConsultationForm({ detail, intro }: EditConsultationFormProp
     }
     inFlight.current = false;
     setPhase("idle"); // success (also viewRefreshed: false), validation or conflict
-  }
-
-  /** Required fields still blank, checked with the schema's own closing rule (the server re-checks). */
-  function missingClosingFields(): MissingClosingField[] {
-    const current = Object.fromEntries(CLOSING_REQUIRED_FIELDS.map((field) => [field, form.values.text[field]])) as Record<
-      (typeof CLOSING_REQUIRED_FIELDS)[number],
-      string
-    >;
-    const errors = closingFieldErrors(current, {}) ?? {};
-    return Object.entries(errors).map(([field, messages]) => ({
-      field,
-      label: FIELD_LABELS.get(field) ?? field,
-      message: messages?.join(" ") ?? "",
-    }));
   }
 
   function requestClose() {
@@ -457,7 +438,7 @@ export function EditConsultationForm({ detail, intro }: EditConsultationFormProp
       />
       {confirmingClose && (
         <CloseConsultationDialog
-          missing={missingClosingFields()}
+          missing={missingClosingFields(form.values)}
           hasPendingChanges={form.dirty}
           onConfirm={confirmClose}
           onCancel={cancelClose}

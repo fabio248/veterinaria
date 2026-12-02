@@ -20,6 +20,7 @@ import {
   ChoiceGroup,
   DescriptionList,
   Dialog,
+  Disclosure,
   EmptyState,
   Field,
   Icon,
@@ -73,7 +74,7 @@ const SECTIONS = [
   ['choices', 'Choice, ChoiceGroup y Switch'],
   ['feedback', 'Alert, InlineMessage y Toast'],
   ['badges', 'Badge y Avatar'],
-  ['cards', 'Card, DescriptionList y PageSection'],
+  ['cards', 'Card, DescriptionList, PageSection y Disclosure'],
   ['stats', 'StatGroup'],
   ['rows', 'ActionRow y ActionRowList'],
   ['stepper', 'Stepper'],
@@ -560,6 +561,14 @@ export function ComponentCatalog() {
                 ]}
               />
             </PageSection>
+          </Demo>
+          <Demo code='<Disclosure title description meta defaultOpen?>' wide>
+            <Disclosure title="Examen físico por sistemas" description="Poco usual para este motivo" meta="Opcional">
+              <p>Contenido que solo se llena si hace falta.</p>
+            </Disclosure>
+            <Disclosure title="Vacunas aplicadas" meta="Con datos" defaultOpen>
+              <p>Abierto porque ya tiene datos.</p>
+            </Disclosure>
           </Demo>
         </div>
       </Section>

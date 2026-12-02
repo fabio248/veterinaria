@@ -3,7 +3,8 @@ import { ROUTES } from "@/lib/routes";
 import { PHYSICAL_EXAM_STATUS } from "../../constants";
 import type { DetailLoadResult } from "../../loaders/detail.loader";
 import type { ConsultationDetail } from "../../types";
-import { PHYSICAL_EXAM_SYSTEMS, SOAP_FIELDS, VITAL_SIGN_FIELDS } from "../../ui/clinical-catalog";
+import { DEHYDRATION_LABEL, MUCOUS_MEMBRANE_LABEL, VISIT_REASON_LABEL } from "@/i18n/es/enums";
+import { FOLLOW_UP_LABEL, PHYSICAL_EXAM_SYSTEMS, PREVENTIVE_FIELDS, SOAP_FIELDS, VITAL_SIGN_FIELDS } from "../../ui/clinical-catalog";
 import { formatDateTime, formatMeasurement } from "../../ui/format";
 import { physicalExamView, unrecordedCatalogSystems, type PhysicalExamViewEntry } from "../../ui/physical-exam-view";
 import clinical from "../clinical/clinical.module.scss";
@@ -96,6 +97,11 @@ function DetailContent({ consultation, patient, canEdit }: Omit<Extract<DetailLo
                 ]
               : []),
             { key: "vet", term: "Veterinario responsable", detail: consultation.veterinarian.name },
+            {
+              key: "reasons",
+              term: "Motivo de la visita",
+              detail: consultation.reasons.length > 0 ? consultation.reasons.map((reason) => VISIT_REASON_LABEL[reason]).join(", ") : NOT_RECORDED,
+            },
           ]}
         />
       </Card>
@@ -107,6 +113,7 @@ function DetailContent({ consultation, patient, canEdit }: Omit<Extract<DetailLo
       </Alert>
 
       <VitalsBlock consultation={consultation} />
+      <PreventiveBlock consultation={consultation} />
       <SoapBlock consultation={consultation} />
       <PhysicalExamBlock stored={consultation.physicalExam} />
     </main>
@@ -114,6 +121,32 @@ function DetailContent({ consultation, patient, canEdit }: Omit<Extract<DetailLo
 }
 
 const notRecorded = <span className={styles.empty}>{NOT_RECORDED}</span>;
+
+const dateOnly = new Intl.DateTimeFormat("es-SV", { dateStyle: "long", timeZone: "UTC" });
+
+/** Vaccines, antiparasitic and the follow-up date: shown only when something was recorded. */
+function PreventiveBlock({ consultation }: { consultation: ConsultationDetail }) {
+  const { vaccines, antiparasitic, followUpDate } = consultation;
+  if (!vaccines && !antiparasitic && !followUpDate) return null;
+  return (
+    <Card as="section" aria-labelledby="detalle-aplicaciones">
+      <CardHeader titleId="detalle-aplicaciones" title="Aplicaciones y seguimiento" />
+      <DescriptionList
+        layout="single"
+        empty={notRecorded}
+        items={[
+          { key: "vaccines", term: PREVENTIVE_FIELDS.vaccines.label, detail: vaccines },
+          { key: "antiparasitic", term: PREVENTIVE_FIELDS.antiparasitic.label, detail: antiparasitic },
+          {
+            key: "followUp",
+            term: FOLLOW_UP_LABEL,
+            detail: followUpDate ? <time dateTime={followUpDate.toISOString().slice(0, 10)}>{dateOnly.format(followUpDate)}</time> : null,
+          },
+        ]}
+      />
+    </Card>
+  );
+}
 
 function SoapBlock({ consultation }: { consultation: ConsultationDetail }) {
   return (
@@ -140,19 +173,31 @@ function VitalsBlock({ consultation }: { consultation: ConsultationDetail }) {
       <DescriptionList
         layout="tiles"
         empty={notRecorded}
-        items={VITAL_SIGN_FIELDS.map(({ key, label, unit, unitName }) => {
-          const value = consultation[key];
-          return {
-            key,
-            term: label,
-            detail:
-              value === null ? null : (
-                <>
-                  {formatMeasurement(value)} <abbr title={unitName}>{unit}</abbr>
-                </>
-              ),
-          };
-        })}
+        items={[
+          ...VITAL_SIGN_FIELDS.map(({ key, label, unit, unitName }) => {
+            const value = consultation[key];
+            return {
+              key,
+              term: label,
+              detail:
+                value === null ? null : (
+                  <>
+                    {formatMeasurement(value)} <abbr title={unitName}>{unit}</abbr>
+                  </>
+                ),
+            };
+          }),
+          {
+            key: "mucousMembranes",
+            term: "Mucosas",
+            detail: consultation.mucousMembranes ? MUCOUS_MEMBRANE_LABEL[consultation.mucousMembranes] : null,
+          },
+          {
+            key: "dehydration",
+            term: "Deshidratación",
+            detail: consultation.dehydration ? DEHYDRATION_LABEL[consultation.dehydration] : null,
+          },
+        ]}
       />
     </PageSection>
   );

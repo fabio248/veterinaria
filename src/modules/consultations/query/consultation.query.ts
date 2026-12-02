@@ -2,6 +2,7 @@ import { mutationOptions, queryOptions } from "@tanstack/react-query";
 
 import {
   closeConsultationAction,
+  createClosedConsultationAction,
   createConsultationDraftAction,
   getConsultationForEditAction,
   updateConsultationDraftAction,
@@ -46,6 +47,12 @@ export const consultationMutations = {
     mutationOptions({
       mutationKey: [...consultationKeys.all, "create"],
       mutationFn: (input: unknown) => createConsultationDraftAction(input),
+    }),
+  /** A new consultation created already closed (irreversible). */
+  createClosed: () =>
+    mutationOptions({
+      mutationKey: [...consultationKeys.all, "create-closed"],
+      mutationFn: (input: unknown) => createClosedConsultationAction(input),
     }),
   updateDraft: () =>
     mutationOptions({

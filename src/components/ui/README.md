@@ -32,6 +32,7 @@ demo) rather than styling a one-off.
 | Person's initials next to their name | `Avatar` (`sm` / `md` / `lg`) | Decorative (aria-hidden): always write the name beside it |
 | Container | `Card` (+ `CardHeader`) | `recessed` for panels inside a card or page; `CardHeader size="sm"` for a small muted label («Propietario») |
 | Key/value facts | `DescriptionList` (`stacked` / `inline` / `single` / `tiles`) | `tiles` for patient facts and vital signs; an item's `alert` flags a value with icon + text |
+| Card-shaped section that starts collapsed (optional fields: «Examen físico», «Vacunas aplicadas») | `Disclosure` | Native `<details>`; `defaultOpen` when it already has data; content stays mounted while closed |
 | Titled section without a card («Signos vitales») | `PageSection` | Small uppercase heading that names the region, optional `meta` |
 | At-a-glance counts («4 En espera») | `StatGroup` inside a `Card` | Neutral numbers; an alerting count goes in an `Alert` |
 | Tappable list row | `ActionRowButton` / `ActionRowLink` | `accent="alert"` for emergencies; `labelMeta` for a file number on the title line |

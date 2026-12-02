@@ -3,15 +3,30 @@
 import { useRef } from "react";
 import { Alert, Button } from "@/components/ui";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
+import { closingFieldErrors } from "../../closing";
+import { RULE_FIELD_LABELS } from "../../ui/clinical-catalog";
+import { closingSnapshotFromValues, type ConsultationFormValues } from "../../ui/form-model";
 import dialogStyles from "./close-dialog.module.scss";
 
 export type MissingClosingField = { field: string; label: string; message: string };
+
+/** Required fields still blank for the form's motivos, with the server's own closing rule (it re-checks). */
+export function missingClosingFields(values: ConsultationFormValues): MissingClosingField[] {
+  const errors = closingFieldErrors(closingSnapshotFromValues(values), {}) ?? {};
+  return Object.entries(errors).map(([field, messages]) => ({
+    field,
+    label: RULE_FIELD_LABELS[field] ?? field,
+    message: messages?.join(" ") ?? "",
+  }));
+}
 
 export type CloseConsultationDialogProps = {
   /** Required fields still blank in the form (from the schema's own closing rule). */
   missing: MissingClosingField[];
   /** The form has unsaved changes: they are saved by the same close. */
   hasPendingChanges: boolean;
+  /** A new consultation: confirming creates it already closed (no draft is saved first). */
+  creating?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 };
@@ -23,9 +38,9 @@ export type CloseConsultationDialogProps = {
  * With missing required fields it explains what's missing and offers no confirmation (the server
  * validates anyway).
  */
-export function CloseConsultationDialog({ missing, hasPendingChanges, onConfirm, onCancel }: CloseConsultationDialogProps) {
+export function CloseConsultationDialog({ missing, hasPendingChanges, creating = false, onConfirm, onCancel }: CloseConsultationDialogProps) {
   const cancelRef = useRef<HTMLButtonElement>(null);
-  // EditConsultationForm returns focus to «Cerrar consulta» itself, only after cancelling.
+  // The form returns focus to «Cerrar consulta» itself, only after cancelling.
   const focusTrap = useFocusTrap<HTMLDialogElement>({ initialFocusRef: cancelRef, restoreFocus: false, onEscape: onCancel });
   const canConfirm = missing.length === 0;
 
@@ -45,7 +60,8 @@ export function CloseConsultationDialog({ missing, hasPendingChanges, onConfirm,
         <p>
           <strong>Cerrar es irreversible.</strong> La consulta quedará en solo lectura: no se podrá editar, reabrir ni volver a borrador.
         </p>
-        {hasPendingChanges && canConfirm && <p>Los cambios sin guardar del formulario se guardarán en el mismo cierre.</p>}
+        {creating && canConfirm && <p>La consulta se guardará y se cerrará en un solo paso, sin pasar por borrador.</p>}
+        {!creating && hasPendingChanges && canConfirm && <p>Los cambios sin guardar del formulario se guardarán en el mismo cierre.</p>}
         {!canConfirm && (
           <Alert role="alert" tone="warning" title="Para cerrar, completa:">
             <ul className={dialogStyles.missing}>

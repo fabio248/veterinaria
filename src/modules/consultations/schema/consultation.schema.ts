@@ -13,7 +13,7 @@
  * - Shared with the browser if forms reuse it: no Node-only APIs.
  */
 import { z } from "zod";
-import { ConsultationStatus } from "@/generated/prisma/enums";
+import { ConsultationStatus, DehydrationLevel, MucousMembraneColor, VisitReason } from "@/generated/prisma/enums";
 import { closingFieldErrors, type ClosingSnapshot } from "../closing";
 import {
   CONSULTATION_LIMITS,
@@ -112,6 +112,20 @@ const attendedAtSchema = z
     error: INVALID_ATTENDED_AT,
   })
   .transform((value) => (value instanceof Date ? value : new Date(value)));
+
+const INVALID_FOLLOW_UP = "La fecha de seguimiento debe ser una fecha válida (AAAA-MM-DD).";
+
+/** A calendar date (clinic-local), stored as DATE: "2027-01-15" or a Date. */
+const nullableDateSchema = z
+  .union([z.date({ error: INVALID_FOLLOW_UP }), z.iso.date({ error: INVALID_FOLLOW_UP })], { error: INVALID_FOLLOW_UP })
+  .transform((value) => (value instanceof Date ? value : new Date(`${value}T00:00:00.000Z`)))
+  .nullable();
+
+/** Motivos: known values only, each at most once (stored in the given order). */
+const reasonsSchema = z
+  .array(z.enum(VisitReason, { error: "Un motivo de la consulta no es válido." }), { error: "Los motivos deben ser una lista." })
+  .max(Object.keys(VisitReason).length, "Hay demasiados motivos.")
+  .transform((reasons) => [...new Set(reasons)]);
 
 const expectedVersionSchema = z
   .number({ error: "Indica la versión de la consulta que estás editando." })
@@ -225,11 +239,17 @@ const clinicalFieldsShape = {
   objective: nullableText("La sección objetiva", CONSULTATION_LIMITS.longText).optional(),
   diagnosis: nullableText("El diagnóstico", CONSULTATION_LIMITS.longText).optional(),
   plan: nullableText("El plan", CONSULTATION_LIMITS.longText).optional(),
+  reasons: reasonsSchema.optional(),
+  vaccines: nullableText("Las vacunas aplicadas", CONSULTATION_LIMITS.shortText).optional(),
+  antiparasitic: nullableText("El antiparasitario aplicado", CONSULTATION_LIMITS.shortText).optional(),
+  followUpDate: nullableDateSchema.optional(),
   weightKg: nullableMeasurement("El peso").optional(),
   temperatureC: nullableMeasurement("La temperatura").optional(),
   heartRateBpm: nullableCount("La frecuencia cardiaca").optional(),
   respiratoryRateRpm: nullableCount("La frecuencia respiratoria").optional(),
   capillaryRefillSec: nullableMeasurement("El tiempo de llenado capilar").optional(),
+  mucousMembranes: z.enum(MucousMembraneColor, { error: "La coloración de mucosas no es válida." }).nullable().optional(),
+  dehydration: z.enum(DehydrationLevel, { error: "El porcentaje de deshidratación no es válido." }).nullable().optional(),
   physicalExam: physicalExamSchema.nullable().optional(),
   extraData: extraDataSchema.nullable().optional(),
   /** Required column: can be changed, never cleared. */

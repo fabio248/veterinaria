@@ -25,7 +25,7 @@ import { requirePermission } from "@/lib/auth/authorize";
 import { CONSULTATION_PERMISSIONS } from "../constants";
 import { normalizeVitalSigns } from "../input/normalize-vitals";
 import { CONSULTATION_ROUTES } from "../routes";
-import { closeConsultation, createConsultationDraft, getConsultationById, updateConsultationDraft } from "../service/consultation.service";
+import { closeConsultation, createClosedConsultation, createConsultationDraft, getConsultationById, updateConsultationDraft } from "../service/consultation.service";
 import type { ConsultationDetail } from "../types";
 import {
   describeUnexpectedError,
@@ -95,6 +95,15 @@ async function runWrite(
  */
 export async function createConsultationDraftAction(input: unknown): Promise<ConsultationActionResult<ConsultationWriteReceipt>> {
   return runWrite("create", input, createConsultationDraft);
+}
+
+/**
+ * Creates a consultation already CLOSED (irreversible), for a visit finished
+ * in one go. Input: same as createConsultationDraftAction; the closing rule
+ * applies.
+ */
+export async function createClosedConsultationAction(input: unknown): Promise<ConsultationActionResult<ConsultationWriteReceipt>> {
+  return runWrite("create", input, createClosedConsultation);
 }
 
 /**
