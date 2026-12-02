@@ -99,7 +99,7 @@ export function useConsultationForm(options: UseConsultationFormOptions) {
    */
   function prepare(kind: SaveKind): PreparedSave | null {
     if (readOnly || conflictVersion !== null) return null;
-    if (kind === "create") {
+    if (kind === "create" || kind === "createClosed") {
       if (options.mode !== "create" || consultationId) return null;
       return { kind, input: buildCreateInput(patientId, values), snapshot: values };
     }

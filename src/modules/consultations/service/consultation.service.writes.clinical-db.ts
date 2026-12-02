@@ -43,7 +43,7 @@ vi.mock("@/lib/prisma", async (importOriginal) => {
 const { prisma } = await import("@/lib/prisma");
 const { ForbiddenError } = await import("@/lib/auth/authorize");
 const { consultationRepository } = await import("../repository/consultation.repository");
-const { closeConsultation, createConsultationDraft, updateConsultationDraft } = await import("./consultation.service");
+const { closeConsultation, createClosedConsultation, createConsultationDraft, updateConsultationDraft } = await import("./consultation.service");
 const { runAudited } = await import("@/lib/audit/audited");
 
 type Router = ReturnType<typeof import("@/test/prisma-test-transaction").createTransactionRouter<typeof prisma>>;
@@ -117,6 +117,39 @@ describe("isolation canary", () => {
   it("a service write outside withRollback is refused, not committed", async () => {
     const actor = sessionUser(randomUUID(), "Nadie", ["consultations:read", "consultations:write"]);
     await expect(createConsultationDraft(actor, { patientId: randomUUID() })).rejects.toThrow(OUTSIDE_ROLLBACK_MESSAGE);
+  });
+});
+
+describe("createClosedConsultation (veterinaria_test)", () => {
+  it("creates the consultation already CLOSED, with closedAt and a single CREATE audit row", async () => {
+    await inRollback(async (tx, f) => {
+      const before = Date.now();
+      const c = await createClosedConsultation(f.writer, { patientId: f.activePatient, ...complete });
+      expect(c).toMatchObject({ status: ConsultationStatus.CLOSED, version: 1, veterinarian: { id: f.writer.id } });
+      expect(c.closedAt!.getTime()).toBeGreaterThanOrEqual(before);
+      const rows = await auditRows(tx, c.id);
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ action: "CREATE" });
+      expect((rows[0].changes as Record<string, { to: unknown }>).status).toEqual({ from: null, to: ConsultationStatus.CLOSED });
+    });
+  });
+
+  it("applies the closing rule before writing anything", async () => {
+    await inRollback(async (tx, f) => {
+      await expect(
+        createClosedConsultation(f.writer, { patientId: f.activePatient, chiefComplaint: `${RUN_TAG} Vacuna` }),
+      ).rejects.toMatchObject({ code: "INVALID_INPUT" });
+      expect(await tx.auditLog.count({ where: { entityType: "Consultation", actorId: f.writer.id } })).toBe(0);
+    });
+  });
+
+  it("the created consultation is read-only", async () => {
+    await inRollback(async (_tx, f) => {
+      const c = await createClosedConsultation(f.writer, { patientId: f.activePatient, ...complete });
+      await expect(updateConsultationDraft(f.writer, { id: c.id, expectedVersion: c.version, plan: "Otro" })).rejects.toMatchObject({
+        code: "CLOSED",
+      });
+    });
   });
 });
 

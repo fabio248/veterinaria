@@ -461,6 +461,7 @@ export const helpSections: HelpSection[] = [
         title: 'Guarda el borrador',
         body: [
           'Presiona «Guardar borrador» al final del formulario. La app confirma con la hora en que se guardó y te lleva al detalle de la consulta.',
+          'Si ya terminaste la consulta, no hace falta guardar el borrador primero: presiona «Cerrar consulta» en este mismo formulario (mira el paso «Cierra la consulta»).',
         ],
         image: { name: '14-consulta-guardar', alt: 'Final del formulario de consulta con el botón Guardar borrador' },
         marks: ['«Guardar borrador».'],
@@ -490,7 +491,7 @@ export const helpSections: HelpSection[] = [
       {
         title: 'Cierra la consulta',
         body: [
-          'En el formulario de edición, presiona «Cerrar consulta» y confirma con «Sí, cerrar consulta». Si falta el motivo, el diagnóstico o el plan, la app te dice cuál y te devuelve al formulario.',
+          'En el formulario de la consulta (nueva o en edición), presiona «Cerrar consulta» y confirma con «Sí, cerrar consulta». Si falta el motivo, el diagnóstico o el plan, la app te dice cuál y te devuelve al formulario.',
           'Después vuelve al expediente y presiona «Marcar como atendido» para sacar al paciente de la cola. Si lo marcaste antes de tiempo, «Reabrir atención» lo devuelve a «En atención» el mismo día.',
         ],
         image: { name: '16-cerrar-consulta', alt: 'Diálogo de confirmación para cerrar la consulta' },
