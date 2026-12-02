@@ -6,6 +6,10 @@ description: Color design system rules — tokens, pairings, focus ring, light/d
 
 Source of truth: `src/styles/tokens.css` (primitives + semantic tokens + focus ring) and `src/styles/arco-bridge.css` (points Arco Mobile's variables at our tokens). This file overrides the token values in `arco-design-implementation.md` §3; the rest of that document still applies. Audit: `docs/design-system/contrast-audit.html`. Visual reference: `docs/design-system/preview.html`.
 
+Palette in one line: cool neutrals, **teal actions** (`action-primary`, links, the selected tint), **crimson only for the brand mark** (`content-brand` for the logo, `surface-brand` for crimson fills), red only for clinical alerts and real errors. Dark mode has three surface levels: `surface-page`, `surface-card`, `surface-raised`.
+
+Type: headings and body both use Figtree (`--font-sans`, loaded with `next/font` in `src/app/layout.tsx`). There is no separate display face.
+
 ## Non-negotiable rules
 
 1. **Custom styles use semantic tokens only**, as `var(--token)` in `.module.scss` / `.scss`. Never use raw hex/rgb/hsl, Sass color variables or functions (`$red`, `darken()`, `lighten()`, `rgba($c, …)`), primitive tokens (`--crimson-700`, `--gray-900`), or Arco's variables (`--primary-color`, `--font-color`…) in our code. Primitives exist only to be aliased in `tokens.css`; Arco's variables exist only to be set in `arco-bridge.css`.
@@ -20,6 +24,7 @@ Source of truth: `src/styles/tokens.css` (primitives + semantic tokens + focus r
 
 - `<html data-theme="light">` / `"dark"` forces a theme; no attribute = follow the OS (`prefers-color-scheme`).
 - In Next.js use `next-themes` with `attribute="data-theme"`, `defaultTheme="system"`, `enableSystem`, and `suppressHydrationWarning` on `<html>`.
+- `<meta name="theme-color">` (`BROWSER_THEME_COLOR` in `src/lib/theme.ts`) mirrors `surface-card` in both themes; keep it in sync.
 - Arco components follow automatically through `arco-bridge.css`. Never toggle Arco's own dark mode.
 
 ## Which token to use
@@ -27,14 +32,15 @@ Source of truth: `src/styles/tokens.css` (primitives + semantic tokens + focus r
 ### Text (`content-*`)
 | Token | Use for | Valid on |
 |---|---|---|
-| `content-primary` | Headings, body text, labels, table cells, icons that carry meaning | `surface-page`, `surface-subtle`, `surface-card`, `surface-brand-subtle` |
+| `content-primary` | Headings, body text, labels, table cells, icons that carry meaning | `surface-page`, `surface-subtle`, `surface-card`, `surface-raised`, `surface-brand-subtle` |
 | `content-secondary` | Supporting text: descriptions, helper text, metadata, timestamps, placeholders | same as above |
 | `content-link` | Inline text links | same as above |
 | `content-disabled` | Text/icons of **disabled controls only**. Never for placeholders or helper text (exempt from contrast, so it's too faint for real content) | any surface |
 | `content-on-action` | Label/icon inside a primary button | `action-primary` (+ `-hover`, `-active`) only |
 | `content-on-action-secondary` | Label/icon inside a secondary button | `action-secondary` (+ `-hover`) only |
-| `content-on-brand` | Text/icons on brand-colored areas (header, crimson banners) | `surface-brand` only |
+| `content-on-brand` | Text/icons on brand-colored areas (login brand tile, crimson banners) | `surface-brand` only |
 | `content-on-feedback` | Text on a **solid** feedback fill (solid badges, toasts) | `feedback-success/warning/error/info` only |
+| `content-brand` | The logo mark (brand icon) on neutral surfaces. A graphic, validated at 3:1: never for text, links or actions | `surface-page`, `surface-subtle`, `surface-card`, `surface-raised` |
 
 `on-*` tokens are never interchangeable: `content-on-action` on `surface-brand` is not a valid pairing even if it looks fine in one theme.
 
@@ -42,12 +48,13 @@ Source of truth: `src/styles/tokens.css` (primitives + semantic tokens + focus r
 | Token | Use for |
 |---|---|
 | `surface-page` | App/page background |
-| `surface-subtle` | Recessed areas: sidebars, section bands, table header rows, code blocks, hero bands |
-| `surface-card` | Raised containers: cards, modals, popovers, dropdowns, inputs |
-| `surface-brand` | Strong brand moments: top header/nav, footer, crimson banners. The container **must** have `data-surface="brand"` (inverts the focus ring) and its content uses `content-on-brand` |
-| `surface-brand-subtle` | Soft brand tint: highlighted/selected rows, callouts, active nav item background |
+| `surface-subtle` | Recessed areas: section bands, table header rows, code blocks, hero bands |
+| `surface-card` | Containers: cards, panels, inputs, the app header and the navigation sidebar |
+| `surface-raised` | Floating UI above cards: bottom sheets, menus, popovers, dropdowns, sticky action bars. Always with `shadow-raised` (in light it is white and the shadow does the lifting; in dark it is a lighter surface) |
+| `surface-brand` | Crimson fill for strong brand moments (the login brand tile, crimson banners). The container **must** have `data-surface="brand"` (inverts the focus ring) and its content uses `content-on-brand` |
+| `surface-brand-subtle` | The selected tint (teal): highlighted/selected rows, pressed toggles, callouts, active nav item background |
 | `surface-scrim` | Translucent backdrop behind a modal sheet or dialog. Never a text background |
-| `shadow-raised` | Not a color: the `box-shadow` of floating UI (sheets, sticky actions). Re-add the focus inner ring when the element is focusable (see Focus ring) |
+| `shadow-raised` | Not a color: the `box-shadow` of floating UI (sheets, sticky actions), paired with `surface-raised`. Re-add the focus inner ring when the element is focusable (see Focus ring) |
 
 ### Borders (`border-*`)
 | Token | Use for |
@@ -59,8 +66,8 @@ Source of truth: `src/styles/tokens.css` (primitives + semantic tokens + focus r
 ### Actions (`action-*`)
 | Token | Use for |
 |---|---|
-| `action-primary` / `-hover` / `-active` | The main call to action. One per view/section: "Agendar cita", "Enviar", "Guardar". Also checked state of checkbox/radio/switch (`accent-color`) |
-| `action-secondary` / `-hover` | Secondary CTA next to a primary (teal accent): "Ver carreras", "Más información" |
+| `action-primary` / `-hover` / `-active` | Teal. The main call to action. One per view/section: "Agendar cita", "Enviar", "Guardar". Also checked state of checkbox/radio/switch (`accent-color`) |
+| `action-secondary` / `-hover` | Filled secondary CTA next to a primary (neutral tonal fill, so it never competes with the teal primary): "Ver carreras", "Más información". The label identifies the button, so its fill is not held to 3:1 against the surface |
 
 Tertiary/ghost buttons: transparent background, `content-primary` or `content-link` text, `border-default` border if needed. Destructive actions (delete draft, remove a row): ghost/tertiary button with an explicit label ("Eliminar borrador") and a confirmation dialog. **Not red**: red is reserved for clinical alerts.
 

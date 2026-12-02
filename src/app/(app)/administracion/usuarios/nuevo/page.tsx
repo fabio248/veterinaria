@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { Card, PageContainer, PageHeader } from "@/components/ui";
 import { requirePagePermission } from "@/lib/auth/authorize";
 import { ROUTES } from "@/lib/routes";
 import { listRoleOptions } from "@/lib/users/queries";
-import styles from "../users.module.scss";
 import { CreateUserForm } from "./CreateUserForm";
 
 export const metadata: Metadata = { title: "Nuevo usuario · Veterinaria" };
@@ -13,14 +12,15 @@ export default async function NewUserPage() {
   const roles = await listRoleOptions();
 
   return (
-    <div className={styles.page}>
-      <Link href={ROUTES.admin.users} className={styles.back}>
-        ← Usuarios
-      </Link>
-      <section className={styles.section} aria-labelledby="new-user-title">
-        <h1 id="new-user-title">Nuevo usuario</h1>
+    <PageContainer width="sm">
+      <PageHeader
+        back={{ href: ROUTES.admin.users, label: "Usuarios" }}
+        title="Nuevo usuario"
+        description="Entrégale la contraseña temporal en persona."
+      />
+      <Card as="section" aria-label="Datos del usuario">
         <CreateUserForm roles={roles} />
-      </section>
-    </div>
+      </Card>
+    </PageContainer>
   );
 }

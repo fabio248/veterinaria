@@ -1,0 +1,58 @@
+@use '../../../styles/variables' as *;
+
+.stat-group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.stat-group__title {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--content-secondary);
+}
+
+.stat-group__list {
+  display: grid;
+  grid-template-columns: repeat(var(--stat-columns, 3), minmax(0, 1fr));
+  gap: 8px;
+}
+
+// Value above its label visually; the label stays first in reading order.
+.stat-group__item {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.stat-group__label {
+  font-size: 13px;
+  color: var(--content-secondary);
+  overflow-wrap: anywhere;
+}
+
+.stat-group__value {
+  font-size: 28px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  color: var(--content-primary);
+}
+
+.stat-group__footer {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding-top: 12px;
+  font-size: 14px;
+  color: var(--content-secondary);
+  border-top: 1px solid var(--border-subtle);
+
+  strong {
+    color: var(--content-primary);
+  }
+}

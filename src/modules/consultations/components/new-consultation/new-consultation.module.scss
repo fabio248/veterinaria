@@ -1,0 +1,8 @@
+// Links inside a form status message: they take the message's own color (content-link is not
+// validated on the feedback-*-subtle surfaces).
+.statusLink {
+  align-self: flex-start;
+  font-weight: 600;
+  color: inherit;
+  text-decoration: underline;
+}

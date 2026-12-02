@@ -1,3 +1,4 @@
+import { Table } from "@/components/ui";
 import { fieldLabel } from "@/lib/audit/labels";
 import type { AuditChanges } from "@/lib/audit/types";
 import styles from "./bitacora.module.scss";
@@ -22,7 +23,7 @@ export function ChangesDetail({ changes, roleNames }: ChangesDetailProps) {
   if (fields.length === 0) return <p className={styles.muted}>Sin cambios de campos.</p>;
 
   return (
-    <table className={styles.changes}>
+    <Table caption="Cambios" captionHidden density="compact" alignTop className={styles.changes}>
       <thead>
         <tr>
           <th scope="col">Campo</th>
@@ -43,6 +44,6 @@ export function ChangesDetail({ changes, roleNames }: ChangesDetailProps) {
           </tr>
         ))}
       </tbody>
-    </table>
+    </Table>
   );
 }

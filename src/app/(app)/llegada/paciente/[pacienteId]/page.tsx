@@ -36,6 +36,9 @@ export default async function AttachPatientPage({ params }: PageProps<'/llegada/
         species: patient.species,
         speciesOther: patient.speciesOther,
         sex: patient.sex,
+        breed: patient.breed,
+        birthDate: patient.birthDate ? patient.birthDate.toISOString().slice(0, 10) : null,
+        birthDateEstimated: patient.birthDateEstimated,
       }}
       owner={{
         displayName: displayName(patient.owner),

@@ -1,0 +1,67 @@
+@use '../../../styles/variables' as *;
+@use '../../../styles/mixins' as *;
+
+.icon-button {
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  font-size: 18px; // icon is 1.25em → 22.5px
+  color: var(--content-secondary);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+
+  &:disabled {
+    cursor: not-allowed;
+    color: var(--content-disabled);
+  }
+}
+
+.icon-button--md {
+  width: $touch-target;
+  height: $touch-target;
+}
+
+.icon-button--sm {
+  width: $touch-target;
+  height: $touch-target;
+
+  @include fine-pointer {
+    width: $touch-target-fine;
+    height: $touch-target-fine;
+    font-size: 16px;
+  }
+}
+
+.icon-button--plain,
+.icon-button--on-brand {
+  border-radius: $radius-pill;
+}
+
+.icon-button--outlined {
+  color: var(--content-primary);
+  background: var(--surface-card);
+  border: 1.5px solid var(--border-default);
+  border-radius: $radius;
+
+  &:disabled {
+    border-color: var(--border-subtle);
+  }
+}
+
+.icon-button--on-brand {
+  color: var(--content-on-brand);
+}
+
+.icon-button--tint {
+  color: var(--content-link);
+  background: var(--surface-brand-subtle);
+  border-radius: $radius;
+}
+
+@media (hover: hover) {
+  .icon-button--plain:hover:not(:disabled),
+  .icon-button--outlined:hover:not(:disabled) {
+    background: var(--surface-subtle);
+  }
+}

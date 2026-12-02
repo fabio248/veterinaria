@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { queueHref, rememberQueueScroll, rememberQueueSearch, savedQueueScroll } from './queue-return'
+import { rememberedQueueSearch, rememberQueueScroll, rememberQueueSearch, savedQueueScroll } from './queue-return'
 
 function memoryStorage(): Storage {
   const data = new Map<string, string>()
@@ -20,17 +20,17 @@ describe('queue-return', () => {
   beforeEach(() => vi.stubGlobal('sessionStorage', memoryStorage()))
   afterEach(() => vi.unstubAllGlobals())
 
-  it('defaults to the bare queue route', () => {
-    expect(queueHref()).toBe('/cola')
+  it('remembers nothing by default (the default view)', () => {
+    expect(rememberedQueueSearch()).toBe('')
   })
 
-  it('returns to the view the user left', () => {
+  it('remembers the view the user left', () => {
     rememberQueueSearch('ver=atendidos')
-    expect(queueHref()).toBe('/cola?ver=atendidos')
+    expect(rememberedQueueSearch()).toBe('ver=atendidos')
     rememberQueueSearch('?ver=cancelados')
-    expect(queueHref()).toBe('/cola?ver=cancelados')
+    expect(rememberedQueueSearch()).toBe('ver=cancelados')
     rememberQueueSearch('')
-    expect(queueHref()).toBe('/cola')
+    expect(rememberedQueueSearch()).toBe('')
   })
 
   it('restores scroll only for the same view', () => {
@@ -49,7 +49,7 @@ describe('queue-return', () => {
       },
     })
     expect(() => rememberQueueSearch('ver=atendidos')).not.toThrow()
-    expect(queueHref()).toBe('/cola')
+    expect(rememberedQueueSearch()).toBe('')
     expect(savedQueueScroll('')).toBeNull()
   })
 })

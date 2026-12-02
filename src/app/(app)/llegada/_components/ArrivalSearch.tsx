@@ -2,8 +2,9 @@
 
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 
+import { Alert, Button, ButtonLink, Icon } from '@/components/ui'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useElapsedFlag } from '@/hooks/useElapsedFlag'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
@@ -19,6 +20,7 @@ import type { SearchResult } from '@/modules/arrival/schema/search.schema'
 import styles from './arrival-search.module.scss'
 import { readArrivalSearch, rememberArrivalQuery, saveArrivalSearch } from './handoff'
 import { SearchResultRow } from './SearchResultRow'
+import { RegisterNewPatientLink } from './RegisterNewPatientLink'
 
 const DEBOUNCE_MS = 250
 const SKELETON_AFTER_MS = 300
@@ -42,11 +44,19 @@ function mostRepeatedName(result: SearchResult): { name: string; count: number }
   return best && best.count >= SAME_NAME_HINT_MIN ? best : null
 }
 
-export function ArrivalSearch() {
+type ArrivalSearchProps = {
+  /** Line under the title («mar, 1 dic · Próximo turno 12»). Without it, the intro hint shows there. */
+  subtitle?: ReactNode
+  /** Shown under the search while the box is empty («today» dashboard); typing replaces it with results. */
+  dashboard?: ReactNode
+}
+
+export function ArrivalSearch({ subtitle, dashboard }: ArrivalSearchProps = {}) {
   const [query, setQuery] = useState('')
   const [focused, setFocused] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
   const helperId = useId()
+  const hintId = useId()
   const resultsId = useId()
   const online = useOnlineStatus()
 
@@ -80,9 +90,14 @@ export function ArrivalSearch() {
 
   const active = focused || query.length > 0
   const trimmed = query.trim()
+  // Empty box: the dashboard and its register CTA. Any text: search results, exactly as before.
+  const idle = trimmed.length === 0
+  const showDashboard = idle && dashboard !== undefined
   const tooShort = trimmed.length > 0 && !isSearchable(trimmed)
-  const result = searchable ? search.data : undefined
-  const isRefining = search.isFetching && search.isPlaceholderData
+  // A cleared box shows nothing of the last search while the debounce catches up.
+  const result = searchable && !idle ? search.data : undefined
+  const fetching = search.isFetching && !idle
+  const isRefining = fetching && search.isPlaceholderData
   // Placeholder data belongs to the previous query: show its rows dimmed, but never
   // its count or «no encontramos» for the current query.
   const resultIsCurrent = result !== undefined && !search.isPlaceholderData && !typing
@@ -102,10 +117,23 @@ export function ArrivalSearch() {
   }
 
   return (
-    <section className={`${styles['arrival-search']} ${active ? styles['arrival-search--active'] : ''}`}>
+    <section
+      className={[
+        styles['arrival-search'],
+        active ? styles['arrival-search--active'] : '',
+        dashboard !== undefined ? styles['arrival-search--with-dashboard'] : '',
+      ].join(' ')}
+    >
       <header className={styles['arrival-search__intro']}>
-        <h1 className={styles['arrival-search__title']}>{copy.title}</h1>
-        <p className={styles['arrival-search__hint']}>{copy.intro}</p>
+        <div className={styles['arrival-search__heading']}>
+          <h1 className={styles['arrival-search__title']}>{copy.title}</h1>
+          <p className={styles['arrival-search__hint']}>{subtitle ?? copy.intro}</p>
+        </div>
+        {showDashboard ? (
+          <div className={styles['arrival-search__header-cta']}>
+            <RegisterNewPatientLink />
+          </div>
+        ) : null}
       </header>
 
       {!online ? (
@@ -133,7 +161,7 @@ export function ArrivalSearch() {
             autoComplete="off"
             autoCorrect="off"
             spellCheck={false}
-            aria-describedby={helperId}
+            aria-describedby={subtitle !== undefined && idle ? `${hintId} ${helperId}` : helperId}
             aria-controls={resultsId}
             className={styles['arrival-search__input']}
           />
@@ -159,23 +187,33 @@ export function ArrivalSearch() {
         ) : null}
       </form>
 
-      <p id={helperId} className={styles['arrival-search__helper']} aria-live="polite">
+      {subtitle !== undefined && idle ? (
+        <p id={hintId} className={styles['arrival-search__idle-hint']}>
+          {copy.intro}
+        </p>
+      ) : null}
+
+      <p
+        id={helperId}
+        className={`${styles['arrival-search__helper']} ${showDashboard ? styles['arrival-search__helper--idle'] : ''}`}
+        aria-live="polite"
+      >
         {tooShort
           ? copy.tooShort
           : resultIsCurrent
             ? `${numeric ? copy.searchingByNumber : copy.searchingByName} · ${copy.resultCount(total)}`
-            : searchable && search.isFetching
+            : searchable && fetching
               ? copy.searching
               : ''}
       </p>
-      {isSlow ? <p className={styles['arrival-search__slow']}>{copy.slow}</p> : null}
+      {isSlow && !idle ? <p className={styles['arrival-search__slow']}>{copy.slow}</p> : null}
 
       <div
         id={resultsId}
         className={`${styles['arrival-search__results']} ${isRefining ? styles['arrival-search__results--refining'] : ''}`}
-        aria-busy={search.isFetching}
+        aria-busy={fetching}
       >
-        {showSkeleton ? (
+        {showSkeleton && !idle ? (
           <ul className={styles['arrival-search__list']} aria-hidden="true">
             {[0, 1, 2].map((index) => (
               <li key={index} className={styles['arrival-search__skeleton']} />
@@ -183,17 +221,21 @@ export function ArrivalSearch() {
           </ul>
         ) : null}
 
-        {search.isError && !result ? (
-          <div role="alert" className={styles['arrival-search__error']}>
-            <p>{copy.error}</p>
-            <button type="button" onClick={() => search.refetch()} className={styles['arrival-search__retry']}>
-              {copy.retry}
-            </button>
-          </div>
+        {search.isError && !idle && !result ? (
+          <Alert
+            tone="error"
+            role="alert"
+            title={copy.error}
+            actions={
+              <Button variant="secondary" size="sm" onClick={() => search.refetch()}>
+                {copy.retry}
+              </Button>
+            }
+          />
         ) : null}
 
         {result && sameName ? (
-          <p className={styles['arrival-search__same-name']}>{copy.sameNameHint(sameName.count, sameName.name)}</p>
+          <Alert tone="info">{copy.sameNameHint(sameName.count, sameName.name)}</Alert>
         ) : null}
 
         {result && result.patients.length > 0 ? (
@@ -209,9 +251,14 @@ export function ArrivalSearch() {
             {result.people.map((person) => (
               <li key={person.id} className={styles['arrival-search__person']}>
                 <Link href={ROUTES.arrivalNewPatient({ ownerId: person.id })} className={styles['arrival-search__person-link']}>
-                  <span className={styles['arrival-search__person-title']}>{copy.newPetFor(person.displayName)}</span>
-                  <span className={styles['arrival-search__person-meta']}>
-                    {[person.phoneMasked, person.duiMasked, copy.petCount(person.petCount)].filter(Boolean).join(' · ')}
+                  <span className={styles['arrival-search__person-icon']}>
+                    <Icon name="plus" />
+                  </span>
+                  <span className={styles['arrival-search__person-text']}>
+                    <span className={styles['arrival-search__person-title']}>{copy.newPetFor(person.displayName)}</span>{' '}
+                    <span className={styles['arrival-search__person-meta']}>
+                      {[person.phoneMasked, person.duiMasked, copy.petCount(person.petCount)].filter(Boolean).join(' · ')}
+                    </span>
                   </span>
                 </Link>
               </li>
@@ -219,7 +266,7 @@ export function ArrivalSearch() {
           </ul>
         ) : null}
 
-        {resultIsCurrent && total === 0 && !search.isFetching ? (
+        {resultIsCurrent && total === 0 && !fetching ? (
           <div className={styles['arrival-search__empty']}>
             <p className={styles['arrival-search__empty-title']}>{copy.noResults(debounced)}</p>
             <p>{copy.noResultsHint}</p>
@@ -227,16 +274,28 @@ export function ArrivalSearch() {
         ) : null}
       </div>
 
+      {showDashboard ? (
+        <>
+          {dashboard}
+          <div className={`${styles['arrival-search__register']} ${styles['arrival-search__register--idle']}`}>
+            <RegisterNewPatientLink raised className={styles['arrival-search__register-idle-link']} />
+          </div>
+        </>
+      ) : null}
+
       {active && trimmed.length > 0 ? (
         <div className={styles['arrival-search__register']}>
-          <Link
+          <ButtonLink
             href={ROUTES.arrivalNewPatient()}
+            size="lg"
+            iconStart="plus"
+            raised
             onPointerDown={keepFocus}
             onClick={() => rememberArrivalQuery(trimmed)}
             className={styles['arrival-search__register-button']}
           >
             {copy.registerNew}
-          </Link>
+          </ButtonLink>
         </div>
       ) : null}
     </section>

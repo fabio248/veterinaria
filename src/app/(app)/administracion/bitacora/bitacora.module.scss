@@ -1,23 +1,5 @@
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-  width: 100%;
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 24px 16px;
-}
-
-.heading {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-
-  h1 {
-    font-family: var(--font-display);
-    color: var(--content-primary);
-  }
-}
+@use '../../../../styles/variables' as *;
+@use '../../../../styles/mixins' as *;
 
 .muted {
   color: var(--content-secondary);
@@ -25,15 +7,23 @@
 
 .mono {
   font-family: ui-monospace, monospace;
-  font-size: 0.875rem;
+  font-size: 14px;
   color: var(--content-secondary);
 }
 
-.empty {
-  padding: 24px;
-  color: var(--content-secondary);
-  background: var(--surface-subtle);
-  border-radius: var(--radius-lg);
+// The row's time: the card's title on phones, a quiet single line in the table.
+.when {
+  @include from($bp-tablet) {
+    color: var(--content-secondary);
+    white-space: nowrap;
+  }
+}
+
+.link {
+  font-weight: 600;
+  color: var(--content-link);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .filters {
@@ -41,122 +31,33 @@
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 16px;
   align-items: end;
-  padding: 16px;
-  background: var(--surface-card);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
 }
 
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+// Inside the phone sheet: one field per row, full-width actions.
+.filters--plain {
+  display: grid;
+  gap: 16px;
 
-  label {
-    color: var(--content-primary);
-  }
-
-  input,
-  select {
-    min-height: 44px;
-    padding: 8px 12px;
-    font: inherit;
-    color: var(--content-primary);
-    background: var(--surface-card);
-    border: 1px solid var(--border-input);
-    border-radius: var(--radius-md);
+  .filter-actions {
+    flex-direction: column;
   }
 }
 
-.filterActions,
-.pagination {
+.filter-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 8px;
 }
 
-.primary,
-.ghost {
-  appearance: none;
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 8px 16px;
-  font: inherit;
+.details summary {
+  color: var(--content-link);
+  text-decoration: underline;
+  white-space: nowrap;
   cursor: pointer;
-  border-radius: var(--radius-md);
-}
-
-.primary {
-  font-weight: 600;
-  color: var(--content-on-action);
-  background: var(--action-primary);
-  border: 0;
-}
-
-.ghost {
-  color: var(--content-primary);
-  background: transparent;
-  border: 1px solid var(--border-default);
-}
-
-.tableWrap {
-  overflow-x: auto;
-  background: var(--surface-card);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-}
-
-.table {
-  width: 100%;
-  border-collapse: collapse;
-
-  > thead th,
-  > tbody > tr > td {
-    padding: 12px 16px;
-    text-align: left;
-    vertical-align: top;
-    color: var(--content-primary);
-    border-bottom: 1px solid var(--border-subtle);
-  }
-
-  > thead th {
-    background: var(--surface-subtle);
-    font-weight: 600;
-  }
-
-  > tbody > tr:last-child > td {
-    border-bottom: 0;
-  }
-
-  a,
-  summary {
-    color: var(--content-link);
-    text-decoration: underline;
-    cursor: pointer;
-  }
-
-  time {
-    white-space: nowrap;
-  }
 }
 
 .changes {
   margin-top: 8px;
-  border-collapse: collapse;
-
-  th,
-  td {
-    padding: 6px 10px;
-    text-align: left;
-    vertical-align: top;
-    color: var(--content-primary);
-    border: 1px solid var(--border-subtle);
-  }
-
-  thead th {
-    background: var(--surface-subtle);
-  }
 
   pre {
     margin: 0;
@@ -166,12 +67,41 @@
   }
 }
 
-@media (hover: hover) {
-  .primary:hover {
-    background: var(--action-primary-hover);
-  }
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 
-  .ghost:hover {
-    background: var(--surface-subtle);
+.older {
+  margin-left: auto;
+}
+
+.record {
+  overflow-wrap: anywhere;
+}
+
+.record__name {
+  font-weight: 600;
+}
+
+// Phones (Bitacora-movil): «Filtros», «Orden» and the applied-filter chips in one wrapping row.
+.phone-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+
+  @include from($bp-tablet) {
+    display: none;
+  }
+}
+
+// The filter card, from tablet up (phones use the sheet).
+.tablet-up {
+  display: none;
+
+  @include from($bp-tablet) {
+    display: block;
   }
 }

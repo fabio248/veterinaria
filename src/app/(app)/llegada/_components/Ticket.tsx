@@ -1,13 +1,14 @@
 'use client'
 
 import { useMutation } from '@tanstack/react-query'
-import Link from 'next/link'
 import { useState } from 'react'
 
+import { Alert, Button, ButtonLink, Card, DescriptionList, InlineMessage, Toast, type DescriptionItem } from '@/components/ui'
 import { QueueStatus } from '@/generated/prisma/enums'
 import { deleteCopy, ticketCopy as copy } from '@/i18n/es/arrival'
-import { useQueueHref } from '@/hooks/useQueueHref'
+import { VISIT_REASON_LABEL } from '@/i18n/es/enums'
 import { errorMessage } from '@/i18n/es/errors'
+import { formatList, formatTime, formatWeekdayDate } from '@/i18n/es/format'
 import { api } from '@/lib/http/api-client'
 import { API_ROUTES, ROUTES } from '@/lib/routes'
 import { QUEUE_ACTION, type QueueEntryView } from '@/modules/queue/schema/queue.schema'
@@ -37,7 +38,6 @@ type Command = (typeof COMMAND)[keyof typeof COMMAND]
 /** S4 «Turno asignado»: the number to say out loud, plus undo while on this screen. */
 export function Ticket({ initialEntry }: { initialEntry: QueueEntryView }) {
   const [entry, setEntry] = useState(initialEntry)
-  const queueHref = useQueueHref()
   const [step, setStep] = useState<Step>(initialEntry.status === QueueStatus.CANCELLED ? STEP.CANCELLED : STEP.IDLE)
   const { patient } = entry
 
@@ -79,97 +79,96 @@ export function Ticket({ initialEntry }: { initialEntry: QueueEntryView }) {
   const busy = command.isPending
   const canDeletePatient = patient.isNew && patient.canDelete
 
+  const facts: DescriptionItem[] = [
+    { key: 'patient', term: copy.patient, detail: `${patient.name} · ${copy.fileNumber(patient.fileNumber, patient.isNew)}` },
+    { key: 'broughtBy', term: copy.broughtBy, detail: entry.broughtBy?.displayName ?? entry.owner.displayName },
+  ]
+  if (entry.reasons.length > 0) {
+    facts.push({ key: 'reasons', term: copy.reasons, detail: formatList(entry.reasons.map((reason) => VISIT_REASON_LABEL[reason])) })
+  }
+
   return (
     <section className={styles.ticket}>
-      <div className={`${styles['ticket__card']} ${cancelled ? styles['ticket__card--cancelled'] : ''}`}>
-        <p className={styles['ticket__pet']}>
-          {step === STEP.PATIENT_DELETED
-            ? deleteCopy.deleted(patient.name)
-            : cancelled
-              ? copy.cancelled(entry.turnNumber)
-              : copy.inQueue(patient.name)}
-        </p>
-        <p className={styles['ticket__label']}>{copy.turn}</p>
-        <p className={styles['ticket__number']} aria-hidden="true">
-          {entry.turnNumber}
-        </p>
-        {cancelled ? null : (
-          <p className={styles['ticket__tell']} role="status">
-            {copy.tellPerson(entry.turnNumber)}
-          </p>
-        )}
-        <p className={styles['ticket__meta']}>{copy.fileNumber(patient.fileNumber, patient.isNew)}</p>
-        {entry.broughtBy ? <p className={styles['ticket__meta']}>{copy.broughtBy(entry.broughtBy.displayName)}</p> : null}
-        {entry.isEmergency && !cancelled ? <p className={styles['ticket__emergency']}>{copy.emergency}</p> : null}
-      </div>
+      {step === STEP.PATIENT_DELETED ? (
+        <Alert tone="info" title={deleteCopy.deleted(patient.name)} />
+      ) : cancelled ? (
+        <Alert tone="info" title={copy.cancelled(entry.turnNumber)} />
+      ) : (
+        <Alert tone="success" icon="check" title={copy.inQueue(patient.name)} />
+      )}
 
-      {step === STEP.RESTORED ? (
-        <p role="status" className={styles['ticket__toast']}>
-          {copy.restored(entry.turnNumber)}
-        </p>
+      <Card padding="none" className={`${styles['ticket__card']} ${cancelled ? styles['ticket__card--cancelled'] : ''}`}>
+        <div className={styles['ticket__hero']}>
+          <p className={styles['ticket__label']}>{copy.turn}</p>
+          {/* Said in words by «Dile a la persona: turno N» below. */}
+          <p className={styles['ticket__number']} aria-hidden="true">
+            {entry.turnNumber}
+          </p>
+          <p className={styles['ticket__arrived']}>
+            {formatWeekdayDate(entry.arrivedAt)} · {copy.arrived(formatTime(entry.arrivedAt))}
+          </p>
+        </div>
+        <DescriptionList layout="inline" items={facts} className={styles['ticket__facts']} />
+      </Card>
+
+      {entry.isEmergency && !cancelled ? (
+        <InlineMessage tone="error" icon="warning" className={styles['ticket__centered']}>
+          {copy.emergency}
+        </InlineMessage>
       ) : null}
-      {command.isError ? (
-        <p role="alert" className={styles['ticket__error']}>
-          {errorMessage(command.error)}
+      {cancelled ? null : (
+        <p className={styles['ticket__tell']} role="status">
+          {copy.tellPerson(entry.turnNumber)}
         </p>
+      )}
+
+      {step === STEP.RESTORED ? <Toast tone="success">{copy.restored(entry.turnNumber)}</Toast> : null}
+      {command.isError ? (
+        <InlineMessage tone="error" role="alert">
+          {errorMessage(command.error)}
+        </InlineMessage>
       ) : null}
 
       {step === STEP.CHOOSE ? (
-        <div className={styles['ticket__choice']} role="group" aria-labelledby="undo-choice">
+        <Card variant="recessed" className={styles['ticket__choice']} role="group" aria-labelledby="undo-choice">
           <p id="undo-choice" className={styles['ticket__choice-title']}>
             {deleteCopy.undoChoice}
           </p>
-          <button type="button" disabled={busy} onClick={() => command.mutate(COMMAND.CANCEL)} className={styles['ticket__secondary']}>
+          <Button variant="secondary" size="lg" disabled={busy} onClick={() => command.mutate(COMMAND.CANCEL)}>
             {deleteCopy.onlyQueue}
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => command.mutate(COMMAND.DELETE_PATIENT)}
-            className={`${styles['ticket__secondary']} ${styles['ticket__secondary--ghost']}`}
-          >
+          </Button>
+          <Button variant="ghost" size="lg" disabled={busy} onClick={() => command.mutate(COMMAND.DELETE_PATIENT)}>
             {busy ? deleteCopy.deleting : deleteCopy.deletePatient}
-          </button>
+          </Button>
           <p className={styles['ticket__hint']}>{deleteCopy.confirmBody(patient.fileNumber)}</p>
-          <button type="button" disabled={busy} onClick={() => setStep(STEP.IDLE)} className={styles['ticket__link']}>
+          <Button variant="text" disabled={busy} onClick={() => setStep(STEP.IDLE)} className={styles['ticket__centered']}>
             {deleteCopy.back}
-          </button>
-        </div>
+          </Button>
+        </Card>
       ) : (
         <div className={styles['ticket__actions']}>
-          <Link href={ROUTES.arrival} className={styles['ticket__primary']}>
+          <ButtonLink href={ROUTES.arrival} size="lg" fullWidth>
             {copy.nextArrival}
-          </Link>
-          <Link href={queueHref} className={styles['ticket__secondary']}>
+          </ButtonLink>
+          <ButtonLink href={ROUTES.queue} variant="secondary" size="lg" fullWidth>
             {copy.viewQueue}
-          </Link>
+          </ButtonLink>
           {step === STEP.PATIENT_DELETED ? (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => command.mutate(COMMAND.RESTORE_PATIENT)}
-              className={styles['ticket__secondary']}
-            >
+            <Button variant="ghost" disabled={busy} onClick={() => command.mutate(COMMAND.RESTORE_PATIENT)}>
               {busy ? deleteCopy.restoring : deleteCopy.undo}
-            </button>
+            </Button>
           ) : cancelled ? (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => command.mutate(COMMAND.RESTORE_ENTRY)}
-              className={styles['ticket__secondary']}
-            >
+            <Button variant="ghost" disabled={busy} onClick={() => command.mutate(COMMAND.RESTORE_ENTRY)}>
               {busy ? copy.restoring : copy.restore}
-            </button>
+            </Button>
           ) : entry.status === QueueStatus.WAITING ? (
-            <button
-              type="button"
+            <Button
+              variant="ghost"
               disabled={busy}
               onClick={() => (canDeletePatient ? setStep(STEP.CHOOSE) : command.mutate(COMMAND.CANCEL))}
-              className={styles['ticket__link']}
             >
               {busy ? copy.undoing : copy.undo}
-            </button>
+            </Button>
           ) : null}
         </div>
       )}

@@ -1,105 +1,5 @@
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-  width: 100%;
-  max-width: 960px;
-  margin: 0 auto;
-  padding: 24px 16px;
-}
-
-.heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-
-  h1 {
-    font-family: var(--font-display);
-    color: var(--content-primary);
-  }
-}
-
-.meta {
-  color: var(--content-secondary);
-}
-
-.back {
-  color: var(--content-link);
-  text-decoration: underline;
-}
-
-.tableWrap {
-  overflow-x: auto;
-  background: var(--surface-card);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-}
-
-.table {
-  width: 100%;
-  border-collapse: collapse;
-
-  th,
-  td {
-    padding: 12px 16px;
-    text-align: left;
-    color: var(--content-primary);
-    border-bottom: 1px solid var(--border-subtle);
-  }
-
-  th {
-    background: var(--surface-subtle);
-    font-weight: 600;
-  }
-
-  tr:last-child td {
-    border-bottom: 0;
-  }
-
-  a {
-    color: var(--content-link);
-    text-decoration: underline;
-  }
-}
-
-.status {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 2px 10px;
-  border-radius: var(--radius-sm);
-
-  &[data-active="true"] {
-    color: var(--feedback-success);
-    background: var(--feedback-success-subtle);
-  }
-
-  &[data-active="false"] {
-    color: var(--content-secondary);
-    background: var(--surface-subtle);
-  }
-}
-
-.section {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding: 24px;
-  background: var(--surface-card);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-
-  h2 {
-    font-size: 1.125rem;
-    color: var(--content-primary);
-  }
-
-  p {
-    color: var(--content-secondary);
-  }
-}
+@use '../../../../styles/variables' as *;
+@use '../../../../styles/mixins' as *;
 
 .form {
   display: flex;
@@ -108,108 +8,101 @@
   max-width: 480px;
 }
 
-.field {
+.actions {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 
-  label {
-    color: var(--content-primary);
+.name-link {
+  font-weight: 600;
+  color: var(--content-link);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+// Same layout as the Dialog's own actions row; here the buttons must live inside the form.
+.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+// Search box and status filter above the list: side by side from tablet, stacked on phones.
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+
+.toolbar__search {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+// Phones: the three options share the full width (Usuarios-movil).
+.toolbar__status {
+  flex: 1 1 100%;
+
+  > * {
+    flex: 1 1 0;
+    justify-content: center;
   }
 
-  input,
-  select {
-    min-height: 44px;
-    padding: 8px 12px;
-    font: inherit;
-    color: var(--content-primary);
-    background: var(--surface-card);
-    border: 1px solid var(--border-input);
-    border-radius: var(--radius-md);
+  @include from($bp-tablet) {
+    flex: 0 0 auto;
 
-    &[aria-invalid="true"] {
-      border-color: var(--feedback-error);
+    > * {
+      flex: 0 0 auto;
     }
   }
 }
 
-.hint {
-  color: var(--content-secondary);
-  font-size: 0.875rem;
-}
-
-.fieldError,
-.error {
-  color: var(--feedback-error);
-}
-
-.success {
-  color: var(--feedback-success);
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-.primary,
-.ghost {
-  appearance: none;
+.person {
   display: inline-flex;
+  gap: 12px;
   align-items: center;
-  min-height: 44px;
-  padding: 8px 16px;
-  font: inherit;
-  cursor: pointer;
-  border-radius: var(--radius-md);
 }
 
-.primary {
+.person__name {
   font-weight: 600;
-  color: var(--content-on-action);
-  background: var(--action-primary);
-  border: 0;
 }
 
-.ghost {
-  color: var(--content-primary);
-  background: transparent;
-  border: 1px solid var(--border-default);
+.secondary {
+  color: var(--content-secondary);
 }
 
-.primary:disabled,
-.ghost:disabled {
-  cursor: progress;
-  color: var(--content-disabled);
-  background: var(--surface-subtle);
+.visually-hidden {
+  @include visually-hidden;
 }
 
-.dialog {
-  max-width: 420px;
-  padding: 24px;
-  margin: auto;
-  color: var(--content-primary);
-  background: var(--surface-card);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
+// Main action full width on phones (Usuario-nuevo-movil), side by side from tablet.
+.form-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 
-  p {
-    margin: 8px 0 20px;
-    color: var(--content-secondary);
+  @include from($bp-tablet) {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
   }
 }
 
-@media (hover: hover) {
-  .primary:not(:disabled):hover {
-    background: var(--action-primary-hover);
-  }
+// Edit page: «Datos del usuario» next to the password and access cards on desktop.
+.edit-layout {
+  display: grid;
+  gap: 20px;
+  align-items: start;
 
-  .ghost:not(:disabled):hover {
-    background: var(--surface-subtle);
+  @include from($bp-desktop) {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   }
+}
 
-  .table tbody tr:hover td {
-    background: var(--surface-subtle);
-  }
+.edit-layout__side {
+  display: grid;
+  gap: 20px;
 }

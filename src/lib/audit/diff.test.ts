@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { diff } from "./diff";
+import { diff, REDACTED } from "./diff";
 
 describe("diff", () => {
   it("returns only changed fields as { from, to }", () => {
@@ -42,6 +42,57 @@ describe("diff", () => {
     expect(diff(before, { form: { notes: "ok", weight: 4 } })).toEqual({});
     expect(diff(before, { form: { weight: 5, notes: "ok" } })).toEqual({
       form: { from: { weight: 4, notes: "ok" }, to: { weight: 5, notes: "ok" } },
+    });
+  });
+
+  describe("keepValues (sensitive models)", () => {
+    const keepValues = ["status", "patientId"];
+
+    it("keeps allowed values and redacts every other changed field", () => {
+      const changes = diff(
+        { status: "DRAFT", patientId: "p1", diagnosis: "Otitis", weightKg: 4.2 },
+        { status: "CLOSED", patientId: "p1", diagnosis: "Otitis externa", weightKg: 4.5 },
+        { keepValues },
+      );
+      expect(changes).toEqual({
+        status: { from: "DRAFT", to: "CLOSED" },
+        diagnosis: { from: REDACTED, to: REDACTED },
+        weightKg: { from: REDACTED, to: REDACTED },
+      });
+    });
+
+    it("redacts JSON sections whole, without leaking nested values", () => {
+      const changes = diff(
+        { physicalExam: { skin: { notes: "Lesión en oreja" } } },
+        { physicalExam: { skin: { notes: "Lesión en oreja izquierda" } } },
+        { keepValues },
+      );
+      expect(changes).toEqual({ physicalExam: { from: REDACTED, to: REDACTED } });
+      expect(JSON.stringify(changes)).not.toContain("Lesión");
+    });
+
+    it("keeps null visible so filling in or clearing a field is still traceable", () => {
+      expect(diff({ plan: null, chiefComplaint: "Vómito" }, { plan: "Dieta blanda", chiefComplaint: null }, { keepValues })).toEqual({
+        plan: { from: null, to: REDACTED },
+        chiefComplaint: { from: REDACTED, to: null },
+      });
+    });
+
+    it("redacts a create except for allowed fields", () => {
+      expect(diff({}, { status: "DRAFT", subjective: "Decaído", objective: null }, { keepValues })).toEqual({
+        status: { from: null, to: "DRAFT" },
+        subjective: { from: null, to: REDACTED },
+      });
+    });
+
+    it("still compares real values, so unchanged sensitive fields are not listed", () => {
+      expect(diff({ diagnosis: "Otitis" }, { diagnosis: "Otitis" }, { keepValues })).toEqual({});
+    });
+
+    it("applies omit before keepValues", () => {
+      expect(diff({ version: 1, diagnosis: "a" }, { version: 2, diagnosis: "b" }, { keepValues, omit: ["version"] })).toEqual({
+        diagnosis: { from: REDACTED, to: REDACTED },
+      });
     });
   });
 

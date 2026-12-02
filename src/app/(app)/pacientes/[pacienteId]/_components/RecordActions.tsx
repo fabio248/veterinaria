@@ -1,14 +1,14 @@
 'use client'
 
 import { useMutation } from '@tanstack/react-query'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 
-import { useQueueHref } from '@/hooks/useQueueHref'
+import { Alert, Button } from '@/components/ui'
+
 import { errorMessage } from '@/i18n/es/errors'
 import { recordCopy as copy } from '@/i18n/es/queue'
 import { api } from '@/lib/http/api-client'
-import { API_ROUTES } from '@/lib/routes'
+import { API_ROUTES, ROUTES } from '@/lib/routes'
 import { QUEUE_ACTION, type QueueAction, type QueueActionResult } from '@/modules/queue/schema/queue.schema'
 
 import styles from './record-actions.module.scss'
@@ -23,57 +23,56 @@ type RecordActionsProps = {
 
 export function RecordActions({ entryId, isInConsultation, openEntry }: RecordActionsProps) {
   const router = useRouter()
-  const queueHref = useQueueHref()
   const action = useMutation({
     mutationFn: ({ id, action: next }: { id: string; action: QueueAction }) =>
       api.post<QueueActionResult>(API_ROUTES.queueEntryAction(id, next), {}),
     onSuccess: (result, { action: next }) => {
       if (next === QUEUE_ACTION.START && result.href) router.replace(result.href)
-      else router.push(queueHref)
+      else router.push(ROUTES.queue)
     },
   })
   const pendingAction = action.isPending ? action.variables?.action : null
 
+  // The way back to the queue is the page header's back link.
+  if (!(entryId && isInConsultation) && !(!entryId && openEntry) && !action.isError) return null
+
   return (
     <div className={styles['record-actions']}>
       {action.isError ? (
-        <p role="alert" className={styles['record-actions__error']}>
+        <Alert tone="error" role="alert" className={styles['record-actions__error']}>
           {errorMessage(action.error)}
-        </p>
+        </Alert>
       ) : null}
       {entryId && isInConsultation ? (
         <>
-          <button
-            type="button"
+          <Button
+            size="lg"
             disabled={action.isPending}
+            aria-busy={pendingAction === QUEUE_ACTION.FINISH || undefined}
             onClick={() => action.mutate({ id: entryId, action: QUEUE_ACTION.FINISH })}
-            className={`${styles['record-actions__button']} ${styles['record-actions__button--primary']}`}
           >
             {pendingAction === QUEUE_ACTION.FINISH ? copy.finishing : copy.finish}
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant="secondary"
             disabled={action.isPending}
+            aria-busy={pendingAction === QUEUE_ACTION.RELEASE || undefined}
             onClick={() => action.mutate({ id: entryId, action: QUEUE_ACTION.RELEASE })}
-            className={styles['record-actions__button']}
           >
             {pendingAction === QUEUE_ACTION.RELEASE ? copy.releasing : copy.release}
-          </button>
+          </Button>
         </>
       ) : null}
       {!entryId && openEntry ? (
-        <button
-          type="button"
+        <Button
+          size="lg"
           disabled={action.isPending}
+          aria-busy={pendingAction === QUEUE_ACTION.START || undefined}
           onClick={() => action.mutate({ id: openEntry.id, action: QUEUE_ACTION.START })}
-          className={`${styles['record-actions__button']} ${styles['record-actions__button--primary']}`}
         >
           {copy.startFromQueue(openEntry.turnNumber)}
-        </button>
+        </Button>
       ) : null}
-      <Link href={queueHref} className={styles['record-actions__link']}>
-        {copy.backToQueue}
-      </Link>
     </div>
   )
 }

@@ -1,0 +1,161 @@
+@use '../../../styles/variables' as *;
+@use '../../../styles/mixins' as *;
+
+.choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--content-primary);
+  cursor: pointer;
+  user-select: none;
+
+  &:has(.choice__input:disabled) {
+    color: var(--content-disabled);
+    cursor: not-allowed;
+  }
+}
+
+.choice__input {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--action-primary);
+}
+
+.choice__text {
+  display: flex;
+  flex-direction: column;
+}
+
+.choice__description {
+  font-size: 14px;
+  color: var(--content-secondary);
+}
+
+.choice--plain {
+  min-height: $touch-target;
+
+  @include fine-pointer {
+    min-height: $touch-target-fine;
+  }
+}
+
+.choice--tile {
+  min-height: $touch-target;
+  padding: 8px 14px;
+  background: var(--surface-card);
+  border: 1.5px solid var(--border-input);
+  border-radius: $radius;
+
+  &:has(.choice__input:checked) {
+    background: var(--surface-brand-subtle);
+    border-color: var(--action-primary);
+  }
+}
+
+.choice--chip {
+  min-height: $touch-target;
+  padding: 0 16px;
+  font-weight: 600;
+  background: var(--surface-card);
+  border: 1.5px solid var(--border-input);
+  border-radius: $radius-pill;
+
+  .choice__input {
+    @include visually-hidden;
+  }
+
+  &:has(.choice__input:checked) {
+    color: var(--content-on-action);
+    background: var(--action-primary);
+    border-color: var(--action-primary);
+  }
+
+  // The input is hidden, so the chip shows its focus ring.
+  &:has(.choice__input:focus-visible) {
+    outline: var(--focus-ring-width) solid var(--focus-ring-outer);
+    outline-offset: var(--focus-ring-gap);
+    box-shadow: 0 0 0 var(--focus-ring-gap) var(--focus-ring-inner);
+  }
+}
+
+.choice--row {
+  display: flex;
+  min-height: $touch-target-primary;
+  padding: 0 12px;
+  border: 1.5px solid transparent;
+  border-radius: $radius;
+
+  // Tint + border + the checked radio: never color alone.
+  &:has(.choice__input:checked) {
+    font-weight: 600;
+    background: var(--surface-brand-subtle);
+    border-color: var(--action-primary);
+  }
+}
+
+// Same rule as Button size="sm": dense only with a mouse, never below 48px on touch.
+.choice--sm.choice--tile,
+.choice--sm.choice--chip {
+  @include fine-pointer {
+    gap: 8px;
+    min-height: $touch-target-fine;
+    padding: 4px 12px;
+    font-size: 15px;
+  }
+}
+
+.choice-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+.choice-group__legend {
+  float: left; // lets the legend take part in the flex gap
+  width: 100%;
+  padding: 0;
+  font-weight: 600;
+  color: var(--content-primary);
+}
+
+.choice-group__legend--hidden {
+  @include visually-hidden;
+}
+
+.choice-group__optional {
+  font-weight: 400;
+  color: var(--content-secondary);
+}
+
+.choice-group__hint {
+  font-size: 14px;
+  color: var(--content-secondary);
+}
+
+.choice-group__options {
+  display: flex;
+  gap: 8px;
+}
+
+.choice-group__options--row {
+  flex-wrap: wrap;
+}
+
+.choice-group__options--column {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+@media (hover: hover) {
+  .choice--tile:not(:has(.choice__input:checked, .choice__input:disabled)):hover,
+  .choice--chip:not(:has(.choice__input:checked, .choice__input:disabled)):hover,
+  .choice--row:not(:has(.choice__input:checked, .choice__input:disabled)):hover {
+    background: var(--surface-subtle);
+  }
+}

@@ -1,0 +1,115 @@
+@use '../../../styles/variables' as *;
+@use '../../../styles/mixins' as *;
+
+.description-list {
+  display: grid;
+  gap: 12px 24px;
+}
+
+.description-list--stacked {
+  @include from($bp-tablet) {
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  }
+}
+
+.description-list--single {
+  gap: 16px;
+
+  .description-list__detail {
+    white-space: pre-wrap;
+  }
+}
+
+.description-list--stacked,
+.description-list--single {
+  .description-list__item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+}
+
+.description-list--inline {
+  gap: 8px;
+
+  .description-list__item {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    justify-content: space-between;
+  }
+
+  .description-list__detail {
+    text-align: right;
+  }
+}
+
+.description-list__term {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--content-secondary);
+}
+
+.description-list__detail {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--content-primary);
+}
+
+.description-list--tiles {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+
+  @include from($bp-tablet) {
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  }
+
+  .description-list__item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    padding: 10px 12px;
+    background: var(--surface-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: $radius;
+  }
+
+  .description-list__term {
+    font-size: 13px;
+    font-weight: 400;
+  }
+
+  .description-list__detail {
+    font-size: 17px;
+    font-weight: 700;
+  }
+
+  // The flag text and icon carry the meaning; the border only reinforces it.
+  .description-list__item--warning {
+    border: 2px solid var(--feedback-warning);
+  }
+
+  .description-list__item--error {
+    border: 2px solid var(--feedback-error);
+  }
+}
+
+// Inline validation pattern: feedback-X text + icon on the current surface.
+.description-list__alert {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.description-list__item--warning .description-list__alert {
+  color: var(--feedback-warning);
+}
+
+.description-list__item--error .description-list__alert {
+  color: var(--feedback-error);
+}

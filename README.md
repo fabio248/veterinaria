@@ -21,6 +21,12 @@ Checks: `npm run typecheck`, `npm run lint`, `npm test`; end-to-end against the 
 `npm run test:e2e` (first time: `npx playwright install chromium`). The e2e setup signs in as the
 seeded admin.
 
+## Deployment
+
+Vercel + Neon: `main` is production, `develop` and every PR get a public preview with their own
+database and dev users. Environments, env vars, releases and the first production admin:
+[`docs/deployment.md`](./docs/deployment.md).
+
 Phones on the LAN over plain HTTP can browse but not register arrivals (`crypto.randomUUID` needs
 HTTPS or localhost).
 

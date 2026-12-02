@@ -1,4 +1,4 @@
-import type { AuditAction, Patient, Person, Prisma, User, Visit } from "@/generated/prisma/client";
+import type { AuditAction, Consultation, Patient, Person, Prisma, User, Visit } from "@/generated/prisma/client";
 import type { SessionUser } from "@/lib/auth/types";
 
 export type { AuditAction };
@@ -12,6 +12,13 @@ export type AuditContext = { actor: SessionUser; ip?: string | null; userAgent?:
 export type DiffOptions = {
   /** Extra fields to leave out, on top of secrets and bookkeeping fields. */
   omit?: readonly string[];
+  /**
+   * Allow-list for sensitive models. When set, only these fields keep their
+   * values in `changes`; every other changed field is still listed, but its
+   * values are replaced by REDACTED (null stays null, so "filled in" vs
+   * "cleared" remains visible). Unset = all values are kept.
+   */
+  keepValues?: readonly string[];
 };
 
 declare const auditTxBrand: unique symbol;
@@ -51,7 +58,15 @@ export type AuditedModels = {
     create: Omit<Prisma.VisitUncheckedCreateInput, AuditManagedField>;
     update: Omit<Prisma.VisitUncheckedUpdateInput, AuditManagedField>;
   };
+  Consultation: {
+    record: Consultation;
+    create: Omit<Prisma.ConsultationUncheckedCreateInput, AuditManagedField | VersionField>;
+    update: Omit<Prisma.ConsultationUncheckedUpdateInput, AuditManagedField | VersionField>;
+  };
 };
+
+/** Optimistic-lock column; only the helpers write it (see expectedVersion). */
+type VersionField = "version";
 
 export type AuditedModel = keyof AuditedModels;
 export type AuditedRecord<M extends AuditedModel> = AuditedModels[M]["record"];
@@ -62,6 +77,13 @@ export type AuditedUpdateOptions = {
   /** Defaults to UPDATE. Use ROLE_CHANGE etc. when it describes the change better. */
   action?: Extract<AuditAction, "UPDATE" | "ROLE_CHANGE">;
   diff?: DiffOptions;
+  /**
+   * Optimistic concurrency. Required for versioned models (Consultation),
+   * rejected for the rest. The row is locked, checked and its version
+   * incremented in the same transaction. Throws AuditedRecordNotFoundError,
+   * AuditedRecordDeactivatedError or StaleVersionError (see errors.ts).
+   */
+  expectedVersion?: number;
 };
 
 /** An audit row for an event that isn't a model write (e.g. password reset). */

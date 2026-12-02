@@ -1,0 +1,92 @@
+@use '../../../styles/variables' as *;
+@use '../../../styles/mixins' as *;
+
+.dialog {
+  width: calc(100% - 32px);
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  margin: auto;
+  color: var(--content-primary);
+  // Floating UI sits on the raised surface (a third level above cards in dark mode).
+  background: var(--surface-raised);
+  border: 1px solid var(--border-subtle);
+  border-radius: $radius-lg;
+  box-shadow: var(--shadow-raised);
+
+  &::backdrop {
+    background: var(--surface-scrim);
+  }
+}
+
+.dialog--sm {
+  max-width: 420px;
+}
+
+.dialog--md {
+  max-width: 560px;
+}
+
+// Phone: full-width sheet on the bottom edge, within thumb reach. Tablet and up: centered card.
+.dialog--sheet {
+  width: 100%;
+  max-width: none;
+  max-height: 88dvh;
+  margin: auto 0 0;
+  border-bottom: 0;
+  border-radius: $radius-lg $radius-lg 0 0;
+
+  @include from($bp-tablet) {
+    width: calc(100% - 32px);
+    max-width: 420px;
+    max-height: calc(100dvh - 32px);
+    margin: auto;
+    border-bottom: 1px solid var(--border-subtle);
+    border-radius: $radius-lg;
+
+    &.dialog--md {
+      max-width: 560px;
+    }
+  }
+}
+
+.dialog__content {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px;
+
+  .dialog--sheet & {
+    padding-bottom: calc(24px + env(safe-area-inset-bottom));
+  }
+}
+
+.dialog__header {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.dialog__title {
+  font-size: 22px;
+}
+
+.dialog__close {
+  margin: -12px -12px 0 0;
+}
+
+.dialog__description {
+  color: var(--content-secondary);
+}
+
+.dialog__actions {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 8px;
+
+  @include from($bp-phone-lg) {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+}

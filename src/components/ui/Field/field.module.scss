@@ -1,0 +1,64 @@
+@use '../../../styles/variables' as *;
+@use '../../../styles/mixins' as *;
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.field__label-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+
+.field__label-row--hidden {
+  @include visually-hidden;
+}
+
+.field__label {
+  font-weight: 600;
+  color: var(--content-primary);
+}
+
+.field__optional {
+  font-weight: 400;
+  color: var(--content-secondary);
+}
+
+.field__requirement,
+.field__hint {
+  font-size: 14px;
+  color: var(--content-secondary);
+}
+
+.field__error {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--feedback-error);
+}
+
+.field__error-icon {
+  margin-top: 1px;
+}
+
+// Label | control on one line from desktop; the hint and the error take the full width below.
+.field--row {
+  @include from($bp-desktop) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 10rem);
+    gap: 6px 12px;
+    align-items: center;
+
+    > .field__hint,
+    > .field__error {
+      grid-column: 1 / -1;
+    }
+  }
+}
