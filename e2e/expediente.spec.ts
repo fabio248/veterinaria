@@ -32,6 +32,16 @@ async function arrive(request: APIRequestContext, petQuery: string) {
   return ((await response.json()) as { entry: { id: string; turnNumber: number } }).entry
 }
 
+/**
+ * Taps a chip (ChoiceGroup «chip»: the native control is visually hidden, the label is what the
+ * user taps), then checks that it took.
+ */
+async function tapChip(page: Page, role: 'checkbox' | 'radio', name: string) {
+  const control = page.getByRole(role, { name, exact: true })
+  await control.locator('xpath=ancestor::label[1]').click()
+  await expect(control).toBeChecked()
+}
+
 async function waitSaved(page: Page) {
   await expect(page.getByRole('status').filter({ hasText: 'Borrador guardado' })).toBeVisible()
 }
@@ -93,13 +103,13 @@ test('vet fills a consultation from «Iniciar atención» with the new question 
   await expect(page.getByRole('heading', { name: `Visita · turno ${entry.turnNumber}` })).toBeVisible()
 
   // Motivo de la visita: saved on each tap.
-  await page.getByRole('checkbox', { name: 'Vacunas' }).check()
+  await tapChip(page, 'checkbox', 'Vacunas')
   await expect(page.getByText('Motivo guardado.')).toBeVisible()
 
   await page.getByLabel('Motivo de consulta').fill('Control general')
   await page.getByLabel('A — Diagnóstico').fill('Sano')
   await page.getByLabel('P — Plan').fill('Control en un año')
-  await page.getByRole('radio', { name: 'Rosadas', exact: true }).check()
+  await tapChip(page, 'radio', 'Rosadas')
   await page.getByLabel(NEW_FIELD).fill('96')
   await page.getByRole('button', { name: 'Guardar borrador' }).click()
 
