@@ -10,6 +10,7 @@ export const uiCopy = {
   page: (current: number, total: number) => `Página ${current} de ${total}`,
   characters: (count: string, max: string) => `${count} de ${max} caracteres`,
   loading: 'Cargando…',
+  requestFailed: 'No se pudo completar. Revisa la señal e intenta de nuevo.',
   stepper: {
     label: 'Pasos',
     count: (current: number, total: number) => `Paso ${current} de ${total}`,

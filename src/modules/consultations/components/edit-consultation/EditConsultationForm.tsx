@@ -1,5 +1,6 @@
 "use client";
 
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { BackLink, Button, ButtonLink } from "@/components/ui";
 import { useRouter } from "next/navigation";
@@ -7,7 +8,9 @@ import { useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { ROUTES } from "@/lib/routes";
 import type { ConsultationActionErrorCode } from "../../actions/action-result";
-import { closeConsultationAction, getConsultationForEditAction, updateConsultationDraftAction } from "../../actions/consultation.actions";
+import type { closeConsultationAction, getConsultationForEditAction, updateConsultationDraftAction } from "../../actions/consultation.actions";
+import { queueKeys } from "@/modules/queue/query/queue.query";
+import { consultationKeys, consultationMutations, consultationQueries } from "../../query/consultation.query";
 import { CLOSING_REQUIRED_FIELDS } from "../../constants";
 import { closingFieldErrors } from "../../closing";
 import { CONSULTATION_ERROR_MESSAGES } from "../../error-codes";
@@ -149,6 +152,25 @@ export function EditConsultationForm({ detail, intro }: EditConsultationFormProp
   const [phase, setPhase] = useState<Phase>("idle");
   const [confirmingClose, setConfirmingClose] = useState(false);
   const inFlight = useRef(false);
+  const queryClient = useQueryClient();
+  const invalidateConsultations = () => queryClient.invalidateQueries({ queryKey: consultationKeys.all });
+  const updateDraft = useMutation({
+    ...consultationMutations.updateDraft(),
+    onSuccess: (result) => {
+      if (result.ok) void invalidateConsultations();
+    },
+  });
+  const closeDraft = useMutation({
+    ...consultationMutations.close(),
+    onSuccess: (result) => {
+      if (!result.ok) return;
+      void invalidateConsultations();
+      // Closing finishes the visit's consultation: the queue's «En atención» list changes.
+      void queryClient.invalidateQueries({ queryKey: queueKeys.all });
+    },
+  });
+  /** The stored draft, read now (never from cache): for the state check and the explicit reload. */
+  const fetchStored = (id: string) => queryClient.fetchQuery(consultationQueries.forEdit(id));
   const lastClose = useRef<PreparedSave | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   /** A save's result was uncertain and no later save, close or reload settled it: conflicts stay neutral. */
@@ -192,7 +214,7 @@ export function EditConsultationForm({ detail, intro }: EditConsultationFormProp
 
     let result: Awaited<ReturnType<typeof updateConsultationDraftAction>>;
     try {
-      result = await updateConsultationDraftAction(prepared.input);
+      result = await updateDraft.mutateAsync(prepared.input);
     } catch {
       markSaveUncertain(); // no response: the save may have applied
       return;
@@ -247,7 +269,7 @@ export function EditConsultationForm({ detail, intro }: EditConsultationFormProp
 
     let result: Awaited<ReturnType<typeof closeConsultationAction>>;
     try {
-      result = await closeConsultationAction(prepared.input);
+      result = await closeDraft.mutateAsync(prepared.input);
     } catch {
       setPhase("close-uncertain"); // the guard stays closed until the state is checked
       form.showStatus(CLOSE_UNCERTAIN_STATUS);
@@ -295,7 +317,7 @@ export function EditConsultationForm({ detail, intro }: EditConsultationFormProp
     setPhase("checking");
     let result: Awaited<ReturnType<typeof getConsultationForEditAction>>;
     try {
-      result = await getConsultationForEditAction(form.consultationId);
+      result = await fetchStored(form.consultationId);
     } catch {
       setPhase(previous);
       form.showStatus({ ...CLOSE_UNCERTAIN_STATUS, message: "Tampoco se pudo comprobar el estado actual. Tus datos siguen en el formulario; intenta de nuevo." });
@@ -345,7 +367,7 @@ export function EditConsultationForm({ detail, intro }: EditConsultationFormProp
     setPhase("reloading");
     let result: Awaited<ReturnType<typeof getConsultationForEditAction>>;
     try {
-      result = await getConsultationForEditAction(form.consultationId);
+      result = await fetchStored(form.consultationId);
     } catch {
       setPhase(previous);
       form.showStatus({ tone: "error", message: "No se pudo cargar la versión actual. Tus cambios siguen en el formulario; intenta de nuevo." });

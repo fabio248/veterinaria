@@ -1,6 +1,6 @@
 'use client'
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { useCallback, useId, useRef, useState } from 'react'
 
@@ -22,14 +22,16 @@ import { ERROR_CODE } from '@/lib/errors'
 import { api, ApiRequestError } from '@/lib/http/api-client'
 import { API_ROUTES, ROUTES } from '@/lib/routes'
 import { CLINIC_TIME_ZONE } from '@/lib/time/clinic-date'
-import type { QueueActionResult, QueueEntryView, QueueSnapshot } from '@/modules/queue/schema/queue.schema'
+import { arrivalKeys } from '@/modules/arrival/query/arrival.query'
+import { patientKeys } from '@/modules/patients/query/patient.query'
+import { queueKeys, queueQueries } from '@/modules/queue/query/queue.query'
+import type { QueueActionResult, QueueEntryView } from '@/modules/queue/schema/queue.schema'
 
-import { EntryDetail, type QueueViewer, QUEUE_QUERY_KEY } from './EntryDetail'
+import { EntryDetail, type QueueViewer } from './EntryDetail'
 import styles from './queue-board.module.scss'
 import { QueueRow } from './QueueRow'
 import { ALL_VIEWS, allEntries, entriesFor, nextToCall, PRIMARY_VIEWS, SECONDARY_VIEWS } from './queue-views'
 
-const POLL_MS = 5_000
 /** Wait minutes only change once a minute: the board doesn't need a per-second clock. */
 const WAIT_TICK_MS = 30_000
 const STALE_AFTER_MS = 30_000
@@ -42,12 +44,11 @@ const DAY_LABEL = new Intl.DateTimeFormat('es-SV', {
 })
 
 type QueueBoardProps = {
-  initialSnapshot: QueueSnapshot
   /** The signed-in user: decides between «Tomar la consulta» and the attending vet's actions. */
   viewer: QueueViewer
 }
 
-export function QueueBoard({ initialSnapshot, viewer }: QueueBoardProps) {
+export function QueueBoard({ viewer }: QueueBoardProps) {
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const queryClient = useQueryClient()
@@ -65,19 +66,14 @@ export function QueueBoard({ initialSnapshot, viewer }: QueueBoardProps) {
   /** The filter on, or null for the whole day (the default): waiting, then in consultation, then done. */
   const view: QueueView | null = ALL_VIEWS.includes(viewParam as QueueView) ? (viewParam as QueueView) : null
 
-  const queue = useQuery({
-    queryKey: QUEUE_QUERY_KEY,
-    queryFn: ({ signal }) => api.get<QueueSnapshot>(API_ROUTES.queue, { signal }),
-    initialData: initialSnapshot,
-    initialDataUpdatedAt: Date.parse(initialSnapshot.serverNow),
-    refetchInterval: POLL_MS,
-    refetchIntervalInBackground: false,
-    staleTime: 2_000,
-  })
+  // The page fetched the snapshot on the server and hydrated it: this never suspends on first load.
+  const queue = useSuspenseQuery(queueQueries.today())
   const snapshot = queue.data
+  // The clock starts at the server's time of the first snapshot, so server and client render the same.
+  const [initialNow] = useState(() => Date.parse(snapshot.serverNow))
   // Coarse clock for the rows' wait minutes; every poll also brings it forward. The per-second
   // «actualizado hace…» ticks inside QueueFreshness, so it doesn't re-render the board.
-  const tick = useNow(WAIT_TICK_MS, Date.parse(initialSnapshot.serverNow))
+  const tick = useNow(WAIT_TICK_MS, initialNow)
   const now = Math.max(tick, queue.dataUpdatedAt)
   // Wait times use the server clock, not the phone's.
   const serverOffset = Date.parse(snapshot.serverNow) - queue.dataUpdatedAt
@@ -96,7 +92,7 @@ export function QueueBoard({ initialSnapshot, viewer }: QueueBoardProps) {
         setConflictHead((error.details?.head as QueueEntryView | undefined) ?? null)
       }
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: QUEUE_QUERY_KEY }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queueKeys.all }),
   })
 
   // The view is client state kept in the URL: the History API updates `useSearchParams` without
@@ -171,7 +167,11 @@ export function QueueBoard({ initialSnapshot, viewer }: QueueBoardProps) {
       setAnnouncement(deleteCopy.restored(deletedPatient?.id === patientId ? deletedPatient.name : ''))
       setDeletedPatient(null)
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: QUEUE_QUERY_KEY }),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: queueKeys.all })
+      void queryClient.invalidateQueries({ queryKey: arrivalKeys.searches() })
+      void queryClient.invalidateQueries({ queryKey: patientKeys.all })
+    },
   })
   const head = nextToCall(snapshot.waiting)
   const totalToday = allEntries(snapshot).length - snapshot.openFromPreviousDays.length
@@ -271,7 +271,7 @@ export function QueueBoard({ initialSnapshot, viewer }: QueueBoardProps) {
             <span>{DAY_LABEL.format(new Date(snapshot.serverNow))} ·</span>{' '}
             <QueueFreshness
               dataUpdatedAt={queue.dataUpdatedAt}
-              initialNow={Date.parse(initialSnapshot.serverNow)}
+              initialNow={initialNow}
               lastUpdate={lastUpdate}
               onRefresh={() => queue.refetch()}
             />

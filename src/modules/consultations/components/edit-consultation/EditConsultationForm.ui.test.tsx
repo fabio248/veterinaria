@@ -2,7 +2,9 @@
  * The edit flow: the real form, hook and payload model; the server actions
  * and next/link are mocked. Synthetic data only.
  */
-import { act, render, screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
+// Every render gets a fresh QueryClient: the forms and record actions write through useMutation.
+import { renderWithQueryClient as render } from "@/test/query-client";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ConsultationActionResult, ConsultationReadResult, ConsultationWriteReceipt } from "../../actions/action-result";
@@ -201,8 +203,10 @@ describe("double submission", () => {
       form.requestSubmit();
       form.requestSubmit();
     });
-    expect(actions.update).toHaveBeenCalledTimes(1);
+    // The guard is synchronous; the request starts a microtask later (useMutation). One request, still.
+    await vi.waitFor(() => expect(actions.update).toHaveBeenCalledTimes(1));
     await act(async () => pending.resolve(saved(4)));
+    expect(actions.update).toHaveBeenCalledTimes(1);
   });
 });
 

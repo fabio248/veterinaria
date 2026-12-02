@@ -3,7 +3,9 @@
  * users with consultations:read (no clinical query at all without it). The patient service,
  * the consultation service and the session are mocked; `can` is the real one.
  */
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
+// Every render gets a fresh QueryClient: the forms and record actions write through useMutation.
+import { renderWithQueryClient as render } from '@/test/query-client'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { PermissionKey, SessionUser } from '@/lib/auth/types'

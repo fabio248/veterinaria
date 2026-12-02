@@ -1,7 +1,8 @@
 /** «Atención de hoy» actions: «Nueva consulta» leads, «Marcar como atendido» steps down to secondary. */
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+
+import { renderWithQueryClient } from '@/test/query-client'
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }) }))
 
@@ -11,11 +12,7 @@ const entry = { id: 'e1', status: 'IN_CONSULTATION' as const, attendingBy: { id:
 const viewer = { id: 'u1', canSupervise: false }
 
 function renderActions(consultation: { href: string; label: string; icon: 'plus' | 'edit' } | null) {
-  return render(
-    <QueryClientProvider client={new QueryClient()}>
-      <RecordActions entry={entry} viewer={viewer} openEntry={null} consultation={consultation} />
-    </QueryClientProvider>,
-  )
+  return renderWithQueryClient(<RecordActions entry={entry} viewer={viewer} openEntry={null} consultation={consultation} />)
 }
 
 describe('RecordActions', () => {

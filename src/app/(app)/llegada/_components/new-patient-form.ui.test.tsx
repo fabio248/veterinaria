@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent, { PointerEventsCheckLevel, type UserEvent } from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { API_FAILURE, ApiRequestError } from '@/lib/http/api-client'
 import { ERROR_CODE } from '@/lib/errors'
 import { API_ROUTES } from '@/lib/routes'
+import { createTestQueryClient } from '@/test/query-client'
 
 import { NewPatientForm, SUBMIT_ARM_MS } from './NewPatientForm'
 
@@ -46,7 +47,7 @@ const BASE_FORM_DATA_KEYS = [
 ]
 
 function renderForm() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+  const client = createTestQueryClient()
   return render(
     <QueryClientProvider client={client}>
       <NewPatientForm initialOwner={null} />

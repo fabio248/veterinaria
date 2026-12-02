@@ -1,34 +1,35 @@
 "use client";
 
-import { useActionState } from "react";
+import { useMutation } from "@tanstack/react-query";
 import { Button, ButtonLink, Field, Input, Select } from "@/components/ui";
+import { formResult } from "@/lib/query/form-result";
 import { ROUTES } from "@/lib/routes";
-import type { updateUser } from "@/lib/users/actions";
-import type { RoleOption, UpdateUserFormState, UserDetail } from "@/lib/users/types";
+import { userMutations } from "@/lib/users/query/users.query";
+import type { RoleOption, UserDetail } from "@/lib/users/types";
 import { FormStatus } from "../FormStatus";
 import { RoleOptions } from "../RoleOptions";
 import styles from "../users.module.scss";
 
-type BoundUpdateUser = (prev: UpdateUserFormState, formData: FormData) => ReturnType<typeof updateUser>;
-
 export type EditUserFormProps = {
   user: UserDetail;
   roles: RoleOption[];
-  /** updateUser bound to this user's id. */
-  action: BoundUpdateUser;
 };
 
-const initialState: UpdateUserFormState = {};
-
-export function EditUserForm({ user, roles, action }: EditUserFormProps) {
-  const [state, formAction, pending] = useActionState(action, initialState);
+export function EditUserForm({ user, roles }: EditUserFormProps) {
+  const update = useMutation(userMutations.update(user.id));
+  const state = formResult(update);
   const errors = state.fieldErrors ?? {};
-  const roleId = state.values?.roleId ?? user.roleId;
+
+  function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (update.isPending) return;
+    update.mutate(new FormData(event.currentTarget));
+  }
 
   return (
-    <form action={formAction} className={styles.form} noValidate>
+    <form onSubmit={submit} className={styles.form} noValidate>
       <Field id="name" label="Nombre completo" error={errors.name} required>
-        <Input name="name" defaultValue={state.values?.name ?? user.name} autoComplete="off" />
+        <Input name="name" defaultValue={user.name} autoComplete="off" />
       </Field>
       <Field
         id="roleId"
@@ -37,14 +38,14 @@ export function EditUserForm({ user, roles, action }: EditUserFormProps) {
         error={errors.roleId}
         required
       >
-        <Select key={roleId} name="roleId" defaultValue={roleId}>
+        <Select name="roleId" defaultValue={user.roleId}>
           <RoleOptions roles={roles} />
         </Select>
       </Field>
       <FormStatus state={state} />
       <div className={styles.actions}>
-        <Button type="submit" loading={pending}>
-          {pending ? "Guardando…" : "Guardar cambios"}
+        <Button type="submit" loading={update.isPending}>
+          {update.isPending ? "Guardando…" : "Guardar cambios"}
         </Button>
         <ButtonLink href={ROUTES.admin.users} variant="secondary">
           Cancelar

@@ -1,3 +1,4 @@
+import pluginQuery from "@tanstack/eslint-plugin-query";
 import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
@@ -5,6 +6,8 @@ import nextTs from "eslint-config-next/typescript";
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
+  // TanStack Query: exhaustive query keys, stable query clients, no rest-destructuring. See .claude/rules/data-fetching.md.
+  ...pluginQuery.configs["flat/recommended"],
   // No effects in components: see .claude/rules/react-effects.md.
   {
     files: ["src/**/*.{ts,tsx}"],

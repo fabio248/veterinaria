@@ -1,36 +1,37 @@
 "use client";
 
-import { useActionState } from "react";
+import { useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui";
-import type { sendUserPasswordLink } from "@/lib/users/actions";
-import type { PasswordLinkFormState } from "@/lib/users/types";
+import { formResult } from "@/lib/query/form-result";
+import { userMutations } from "@/lib/users/query/users.query";
 import { FormStatus } from "../FormStatus";
 import styles from "../users.module.scss";
 
-type BoundSendLink = (prev: PasswordLinkFormState) => ReturnType<typeof sendUserPasswordLink>;
-
 export type PasswordLinkFormProps = {
-  /** sendUserPasswordLink bound to this user's id. */
-  action: BoundSendLink;
+  userId: string;
   /** False while the invite is pending: the button resends it. */
   hasPassword: boolean;
   /** Deactivated users can't receive a link (they couldn't sign in with it). */
   disabled: boolean;
 };
 
-const initialState: PasswordLinkFormState = {};
-
 /** Emails the user a link to create or reset their password. The admin never sees it. */
-export function PasswordLinkForm({ action, hasPassword, disabled }: PasswordLinkFormProps) {
-  const [state, formAction, pending] = useActionState(action, initialState);
+export function PasswordLinkForm({ userId, hasPassword, disabled }: PasswordLinkFormProps) {
+  const send = useMutation(userMutations.sendPasswordLink(userId));
   const label = hasPassword ? "Enviar enlace para restablecer" : "Reenviar invitación";
 
+  function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (send.isPending) return;
+    send.mutate();
+  }
+
   return (
-    <form action={formAction} className={styles.form}>
-      <FormStatus state={state} />
+    <form onSubmit={submit} className={styles.form}>
+      <FormStatus state={formResult(send)} />
       <div className={styles.actions}>
-        <Button type="submit" variant="secondary" loading={pending} disabled={disabled}>
-          {pending ? "Enviando…" : label}
+        <Button type="submit" variant="secondary" loading={send.isPending} disabled={disabled}>
+          {send.isPending ? "Enviando…" : label}
         </Button>
       </div>
     </form>
