@@ -15,10 +15,15 @@ export const ACCOUNT_MENU_ID = 'shell-account-menu'
 type ShellAccountButtonProps = {
   name: string
   className?: string
+  /** Shown next to the avatar, inside the same button (the sidebar's name and role). */
+  children?: ReactNode
 }
 
-/** Round avatar with the user's initials; opens the account menu (theme, «Cerrar sesión»). */
-export function ShellAccountButton({ name, className }: ShellAccountButtonProps) {
+/**
+ * Round avatar with the user's initials; opens the account menu (theme, «Cerrar sesión»).
+ * With `children` the whole row (avatar + text) is the button.
+ */
+export function ShellAccountButton({ name, className, children }: ShellAccountButtonProps) {
   return (
     <button
       type="button"
@@ -29,13 +34,14 @@ export function ShellAccountButton({ name, className }: ShellAccountButtonProps)
       <span aria-hidden="true" className={styles['shell-account__avatar']}>
         {initials(name)}
       </span>
+      {children}
     </button>
   )
 }
 
 /**
  * Account menu: a native popover (light dismiss, Escape and focus return come from the browser).
- * Under the phone header's avatar; next to the sidebar's avatar from the tablet breakpoint.
+ * Under the phone header's avatar; above the sidebar's account button from the tablet breakpoint.
  * Rendered outside the header and sidebar so it isn't made inert with them.
  */
 export function ShellAccountPanel({ children }: { children: ReactNode }) {
