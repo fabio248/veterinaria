@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 
-const PORT = 3100
+/** `E2E_PORT` runs a second suite next to another one (each worktree its own port). */
+const PORT = Number(process.env.E2E_PORT ?? 3100)
 
 const STORAGE_STATE = 'playwright/.auth/admin.json'
 
