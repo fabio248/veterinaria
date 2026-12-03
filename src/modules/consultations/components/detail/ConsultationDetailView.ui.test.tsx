@@ -1,8 +1,13 @@
-import { render, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
+import type { ReactElement } from "react";
+import { renderWithQueryClient } from "@/test/query-client";
 import { describe, expect, it } from "vitest";
 import type { DetailLoadResult } from "../../loaders/detail.loader";
 import { consultationDetail, FIXTURE_CONSULTATION, FIXTURE_PATIENT } from "../../ui/test-fixtures";
 import { ConsultationDetailView } from "./ConsultationDetailView";
+
+/** «Imprimir consulta» downloads through React Query. */
+const render = (ui: ReactElement) => renderWithQueryClient(ui);
 
 const patient = { id: FIXTURE_PATIENT, name: "Luna", species: "CAT" as const, breed: null, active: true };
 
@@ -66,7 +71,8 @@ describe("closed consultation", () => {
     expect(screen.getByText("Consulta cerrada: solo lectura. No se puede modificar ni reabrir.")).toBeInTheDocument();
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     expect(screen.queryByRole("radio")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    // The only button is «Imprimir consulta» (a download): nothing that edits or reopens.
+    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Imprimir consulta"]);
     expect(screen.queryByRole("link", { name: /editar|reabrir|cerrar/i })).not.toBeInTheDocument();
   });
 
