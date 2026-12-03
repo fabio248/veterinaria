@@ -28,6 +28,7 @@ export function NewConsultationView({ result, patientId }: { result: NewConsulta
         <NewConsultationForm
           patientId={result.patient.id}
           initialReasons={result.reasons}
+          form={result.form}
           intro={
             <>
               <Heading />

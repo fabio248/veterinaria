@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import type { RenderedForm } from "../../ui/form-model";
 import Link from "next/link";
 import { BackLink, Button, ButtonLink } from "@/components/ui";
 import { useRouter } from "next/navigation";
@@ -9,7 +10,11 @@ import { flushSync } from "react-dom";
 import { ROUTES } from "@/lib/routes";
 import type { ConsultationActionErrorCode } from "../../actions/action-result";
 import type { closeConsultationAction, getConsultationForEditAction, updateConsultationDraftAction } from "../../actions/consultation.actions";
+import { errorMessage, missingFieldLabels } from "@/i18n/es/errors";
+import { ApiRequestError, api } from "@/lib/http/api-client";
+import { API_ROUTES } from "@/lib/routes";
 import { queueKeys } from "@/modules/queue/query/queue.query";
+import { QUEUE_ACTION } from "@/modules/queue/constants";
 import { consultationKeys, consultationMutations, consultationQueries } from "../../query/consultation.query";
 import { CONSULTATION_ERROR_MESSAGES } from "../../error-codes";
 import type { ConsultationDetail } from "../../types";
@@ -18,6 +23,7 @@ import { useConsultationForm, type PreparedSave } from "../consultation-form/use
 import { useUnsavedChangesWarning } from "../consultation-form/useUnsavedChangesWarning";
 import styles from "../new-consultation/new-consultation.module.scss";
 import { CloseConsultationDialog, missingClosingFields } from "./CloseConsultationDialog";
+import { useDraftAutosave } from "./useDraftAutosave";
 
 /**
  * idle            -> can save / close
@@ -30,6 +36,7 @@ import { CloseConsultationDialog, missingClosingFields } from "./CloseConsultati
  * draft-unconfirmed -> a check still found the DRAFT at our version; the close may still be processing.
  *                   Writable like idle (expectedVersion protects a retry) and a new check is offered.
  * blocked         -> the draft can no longer be edited here (closed elsewhere, deactivated, missing, no permission)
+ * finishing       -> «Marcar como atendido» / «Devolver a la cola» in flight (after saving)
  * closed          -> this close was confirmed; nothing can be written any more
  * A version conflict is form state (form.conflictVersion), not a phase.
  */
@@ -43,6 +50,7 @@ type Phase =
   | "close-uncertain"
   | "draft-unconfirmed"
   | "blocked"
+  | "finishing"
   | "closed";
 
 /** Phases where the form can save and close, as when idle. */
@@ -98,6 +106,18 @@ export const CHECK_FOUND_CLOSED_STATUS = {
     "Ya no se puede modificar. Los datos que ves son los de este formulario y pueden diferir de los guardados; consulta el detalle para ver la versión guardada.",
 } as const;
 
+/**
+ * A save found the consultation already closed: someone closed it from another screen («Marcar como
+ * atendido» in the queue or the expediente, another tab) with what was stored then. What this form
+ * typed after its last save is not in the record, so the user is told to copy it.
+ */
+export const CLOSED_ELSEWHERE_STATUS = {
+  tone: "error",
+  title: "La consulta se cerró desde otra pantalla",
+  message:
+    "Por ejemplo, con «Marcar como atendido» en la cola. Se cerró con lo que estaba guardado: lo que escribiste aquí después no quedó en la consulta. Sigue en el formulario para que lo copies.",
+} as const;
+
 export const CHECK_STILL_DRAFT_STATUS = {
   tone: "warning",
   title: "La consulta todavía aparece en borrador",
@@ -123,13 +143,42 @@ export type EditConsultationFormProps = {
   detail: ConsultationDetail;
   /** Heading, patient card and consultation facts, rendered by the server between the back link and the form. */
   intro?: ReactNode;
+  /** Dynamic expediente: the «Consulta» form version the draft was started with (it keeps it). */
+  form?: RenderedForm | null;
+  /** Read-only values of retired configurable fields, rendered after the fields. */
+  afterFields?: ReactNode;
+  /**
+   * The queue visit the draft belongs to, while it is in consultation: the form
+   * then offers «Marcar como atendido» (save, close the consultation and finish
+   * the visit, atomically on the server) and «Devolver a la cola» (save, then
+   * put the visit back; the draft stays and continues when it restarts).
+   */
+  visit?: { entryId: string } | null;
 };
+
+const ID_PREFIX = "editar-consulta";
+
+/** A blank field that closing needs, with the element to focus. */
+type MissingField = { label: string; elementId: string };
+
+export const FINISHING_STATUS = { tone: "info", message: "Cerrando la consulta y marcando como atendido…" } as const;
+
+function focusField(elementId: string) {
+  const element = document.getElementById(elementId);
+  const target = element?.matches("input, textarea, select") ? element : element?.querySelector<HTMLElement>("input, textarea, select");
+  target?.focus();
+}
 
 /**
  * Edit a DRAFT and, when ready, close it.
  *
  * Saving sends only the changed fields with the version being edited
- * (expectedVersion). No autosave. Conflicts (STALE_VERSION) keep every local
+ * (expectedVersion). Autosave: a moment after the last change, when a field
+ * loses focus, when the tab is hidden, and before leaving through an in-app
+ * link (the link waits for the save; a failed save keeps the user here with
+ * the status). Saves never lock the fields. «Guardar cambios» saves at once.
+ * Autosave stops in any state that needs a decision (conflict, uncertain
+ * save, blocked). Conflicts (STALE_VERSION) keep every local
  * value and block writing until the user explicitly loads the current
  * version, discarding local changes (with a confirmation). No merge.
  *
@@ -141,9 +190,9 @@ export type EditConsultationFormProps = {
  * close is irreversible. An uncertain close blocks every write until the user
  * checks the current state.
  */
-export function EditConsultationForm({ detail, intro }: EditConsultationFormProps) {
+export function EditConsultationForm({ detail, intro, form: renderedForm = null, afterFields, visit = null }: EditConsultationFormProps) {
   const router = useRouter();
-  const form = useConsultationForm({ mode: "edit", detail });
+  const form = useConsultationForm({ mode: "edit", detail, form: renderedForm });
   const [phase, setPhase] = useState<Phase>("idle");
   const [confirmingClose, setConfirmingClose] = useState(false);
   const inFlight = useRef(false);
@@ -181,7 +230,24 @@ export function EditConsultationForm({ detail, intro }: EditConsultationFormProp
   }
   const conflict = form.conflictVersion !== null;
 
-  const inProgress = phase === "submitting" || phase === "closing" || phase === "reloading" || phase === "checking";
+  const inProgress = phase === "submitting" || phase === "closing" || phase === "reloading" || phase === "checking" || phase === "finishing";
+  /** Saves (manual or automatic) never lock the fields: typing continues while one is in flight. */
+  const locksFields = inProgress && phase !== "submitting";
+  /** Unsaved changes here are saved before leaving instead of asking (see the link guard below). */
+  const autosaves = phase === "idle" && !conflict && !form.readOnly && !confirmingClose;
+
+  // In-app links while there is something to save wait for it (see useDraftAutosave).
+  const savesBeforeLeaving = (autosaves && form.dirty) || phase === "submitting";
+  const autosave = useDraftAutosave({
+    handlers: { save: submit, confirmClose },
+    active: autosaves,
+    dirty: form.dirty,
+    values: form.values,
+    savesBeforeLeaving,
+    navigate: router.push,
+  });
+  const flush = autosave.flush;
+
   /** A close whose outcome isn't confirmed either way: no response / UNEXPECTED, or a check still found the DRAFT. */
   const closeUnconfirmed = phase === "close-uncertain" || phase === "draft-unconfirmed";
 
@@ -198,11 +264,15 @@ export function EditConsultationForm({ detail, intro }: EditConsultationFormProp
     form.showStatus(EDIT_UNCERTAIN_STATUS);
   }
 
-  async function submit() {
-    if (inFlight.current || (!WRITABLE_PHASES.has(phase) && phase !== "uncertain")) return;
+  /** Saves the pending changes. true when nothing is left unsaved (also when there was nothing to save). */
+  function submit(): Promise<boolean> {
+    if (inFlight.current || (!WRITABLE_PHASES.has(phase) && phase !== "uncertain")) return Promise.resolve(false);
     const prepared = form.prepare("update"); // null without changes, in a conflict or when read-only
-    if (!prepared) return;
+    if (!prepared) return Promise.resolve(!form.dirty && !conflict);
+    return autosave.track(save(prepared));
+  }
 
+  async function save(prepared: PreparedSave): Promise<boolean> {
     inFlight.current = true;
     setPhase("submitting");
     form.markSaving();
@@ -212,7 +282,7 @@ export function EditConsultationForm({ detail, intro }: EditConsultationFormProp
       result = await updateDraft.mutateAsync(prepared.input);
     } catch {
       markSaveUncertain(); // no response: the save may have applied
-      return;
+      return false;
     }
 
     form.applyResult(prepared, result); // success: new baseline and version; failure: values and version untouched
@@ -221,15 +291,18 @@ export function EditConsultationForm({ detail, intro }: EditConsultationFormProp
     } else if (result.code === "UNEXPECTED") {
       // May come from a COMMIT that failed in transit after PostgreSQL applied it: uncertain, not "failed".
       markSaveUncertain();
-      return;
+      return false;
     } else if (BLOCKING_CODES.has(result.code)) {
       setPhase("blocked"); // the guard stays closed: nothing more can be saved from this form
-      return;
+      // Closed elsewhere (e.g. «Marcar como atendido» from the queue) with this typing unsaved: say so.
+      if (result.code === "CLOSED") form.showStatus(CLOSED_ELSEWHERE_STATUS);
+      return false;
     } else if (result.code === "STALE_VERSION" && saveUncertain.current) {
       form.showStatus(UNCERTAIN_CONFLICT_STATUS);
     }
     inFlight.current = false;
     setPhase("idle"); // success (also viewRefreshed: false), validation or conflict
+    return result.ok;
   }
 
   function requestClose() {
@@ -239,6 +312,8 @@ export function EditConsultationForm({ detail, intro }: EditConsultationFormProp
 
   async function confirmClose() {
     setConfirmingClose(false);
+    // An autosave started just before: close from the state it leaves (its version and baseline).
+    if (await autosave.afterPendingSave()) return autosave.latest.current.confirmClose();
     if (inFlight.current || !WRITABLE_PHASES.has(phase)) return;
     const prepared = form.prepare("close"); // carries the pending changes; null in a conflict or when read-only
     if (!prepared) return;
@@ -339,6 +414,66 @@ export function EditConsultationForm({ detail, intro }: EditConsultationFormProp
     }
   }
 
+  /** Blank fields that closing needs: those the motivos require, then the form's «Obligatorio para cerrar» ones. */
+  function missingForFinish(): MissingField[] {
+    return missingClosingFields(form.values, form.renderedForm).map(({ field, label }) => ({ label, elementId: `${ID_PREFIX}-${field}` }));
+  }
+
+  function showMissing(missing: MissingField[]) {
+    form.showStatus({
+      tone: "error",
+      title: "Faltan datos para cerrar la consulta",
+      message: `Completa: ${missing.map((field) => field.label).join(", ")}. La visita sigue en consulta.`,
+    });
+    if (missing[0]) focusField(missing[0].elementId);
+  }
+
+  /**
+   * «Marcar como atendido»: required fields first (listed, first one focused), then the pending
+   * changes are saved, then the queue finishes the visit, closing the consultation in the same
+   * transaction (the server re-checks the required fields on what is stored).
+   */
+  async function finishVisit() {
+    if (!visit || inFlight.current || !WRITABLE_PHASES.has(phase) || conflict || form.readOnly) return;
+    const missing = missingForFinish();
+    if (missing.length > 0) {
+      showMissing(missing);
+      return;
+    }
+    if (!(await flush())) return; // the save's own status explains what went wrong
+    await queueAction(QUEUE_ACTION.FINISH);
+  }
+
+  /** «Devolver a la cola»: saves, then puts the visit back. The draft stays and continues when it restarts. */
+  async function releaseVisit() {
+    if (!visit || inFlight.current || !WRITABLE_PHASES.has(phase) || conflict || form.readOnly) return;
+    if (!(await flush())) return;
+    await queueAction(QUEUE_ACTION.RELEASE);
+  }
+
+  async function queueAction(action: typeof QUEUE_ACTION.FINISH | typeof QUEUE_ACTION.RELEASE) {
+    if (!visit) return;
+    inFlight.current = true;
+    setPhase("finishing");
+    form.showStatus(action === QUEUE_ACTION.FINISH ? FINISHING_STATUS : { tone: "info", message: "Devolviendo a la cola…" });
+    try {
+      await api.post(API_ROUTES.queueEntryAction(visit.entryId, action), {});
+    } catch (error) {
+      // Both actions are idempotent by target state: trying again is safe.
+      inFlight.current = false;
+      setPhase("idle");
+      const labels = missingFieldLabels(error);
+      form.showStatus({ tone: "error", message: errorMessage(error) });
+      if (labels.length > 0 && error instanceof ApiRequestError) {
+        const first = (error.details?.missing as { key: string; configurable: boolean }[] | undefined)?.[0];
+        if (first) focusField(first.configurable ? `${ID_PREFIX}-campo-${first.key}` : `${ID_PREFIX}-${first.key}`);
+      }
+      return;
+    }
+    setPhase("closed");
+    router.push(ROUTES.queue);
+  }
+
   /** Explicit, confirmed replacement of the form with the stored version. */
   async function reloadCurrent() {
     if (phase === "submitting" || phase === "closing" || phase === "reloading" || phase === "checking" || !form.consultationId) return;
@@ -371,6 +506,7 @@ export function EditConsultationForm({ detail, intro }: EditConsultationFormProp
 
   /** The question to ask before leaving through any in-app link of the page, or null to leave freely. */
   function leavePrompt(): string | null {
+    if (savesBeforeLeaving) return null; // saved first by the link guard above
     if (inProgress) return EDIT_LEAVE_PROMPTS.busy;
     if (phase === "closed") return null;
     // Same conditions as the beforeunload warning: an unconfirmed close asks even with a clean form.
@@ -406,10 +542,19 @@ export function EditConsultationForm({ detail, intro }: EditConsultationFormProp
     <>
       <BackLink href={detailHref}>Ver consulta</BackLink>
       {intro}
+      <div
+        className={styles.autosaveScope}
+        onBlur={(event) => {
+          // Only when focus leaves the form: its own buttons (close, finish) carry or flush the changes themselves.
+          if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return;
+          if (autosaves && form.dirty) void autosave.latest.current.save();
+        }}
+      >
       <ConsultationForm
+        afterFields={afterFields}
         form={form}
-        idPrefix="editar-consulta"
-        busy={inProgress}
+        idPrefix={ID_PREFIX}
+        busy={locksFields}
         disabled={phase === "blocked" || phase === "close-uncertain"} /* nothing can be written: fields locked, local values kept visible */
         onSubmit={submit}
         statusActions={statusActions}
@@ -419,7 +564,17 @@ export function EditConsultationForm({ detail, intro }: EditConsultationFormProp
             <Button type="submit" disabled={!canSave} aria-busy={phase === "submitting" || undefined}>
               {phase === "submitting" ? "Guardando…" : "Guardar cambios"}
             </Button>
-            {!form.readOnly && phase !== "closed" && (
+            {visit && !form.readOnly && phase !== "closed" && (
+              <>
+                <Button size="lg" onClick={finishVisit} disabled={!canClose} aria-busy={phase === "finishing" || undefined}>
+                  {phase === "finishing" ? "Guardando…" : "Marcar como atendido"}
+                </Button>
+                <Button variant="secondary" onClick={releaseVisit} disabled={!canClose}>
+                  Devolver a la cola
+                </Button>
+              </>
+            )}
+            {!visit && !form.readOnly && phase !== "closed" && (
               <Button
                 ref={closeButtonRef}
                 variant="ghost"
@@ -436,9 +591,10 @@ export function EditConsultationForm({ detail, intro }: EditConsultationFormProp
           </>
         }
       />
+      </div>
       {confirmingClose && (
         <CloseConsultationDialog
-          missing={missingClosingFields(form.values)}
+          missing={missingClosingFields(form.values, form.renderedForm)}
           hasPendingChanges={form.dirty}
           onConfirm={confirmClose}
           onCancel={cancelClose}

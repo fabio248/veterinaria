@@ -5,19 +5,30 @@ import { Alert, Button } from "@/components/ui";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { closingFieldErrors } from "../../closing";
 import { RULE_FIELD_LABELS } from "../../ui/clinical-catalog";
-import { closingSnapshotFromValues, type ConsultationFormValues } from "../../ui/form-model";
+import { closingSnapshotFromValues, type ConsultationFormValues, type RenderedForm } from "../../ui/form-model";
+import { isEmptyUi } from "@/modules/forms/definition/ui-values";
 import dialogStyles from "./close-dialog.module.scss";
 
 export type MissingClosingField = { field: string; label: string; message: string };
 
-/** Required fields still blank for the form's motivos, with the server's own closing rule (it re-checks). */
-export function missingClosingFields(values: ConsultationFormValues): MissingClosingField[] {
+/**
+ * Required fields still blank, with the server's own closing rule (it re-checks): those the
+ * form's motivos require, then the configurable questions marked «Obligatorio para cerrar». A
+ * field is required if either says so. `field` is the control's id suffix (`campo-<key>` for a
+ * configurable question).
+ */
+export function missingClosingFields(values: ConsultationFormValues, form?: RenderedForm | null): MissingClosingField[] {
   const errors = closingFieldErrors(closingSnapshotFromValues(values), {}) ?? {};
-  return Object.entries(errors).map(([field, messages]) => ({
+  const core = Object.entries(errors).map(([field, messages]) => ({
     field,
     label: RULE_FIELD_LABELS[field] ?? field,
     message: messages?.join(" ") ?? "",
   }));
+  const configurable = (form?.definition.sections ?? [])
+    .flatMap((section) => section.fields)
+    .filter((field) => field.required && isEmptyUi(values.custom?.[field.key]))
+    .map((field) => ({ field: `campo-${field.key}`, label: field.label, message: "Obligatorio para cerrar." }));
+  return [...core, ...configurable];
 }
 
 export type CloseConsultationDialogProps = {

@@ -132,6 +132,10 @@ export const recordCopy = {
   reopening: 'Reabriendo…',
   reopenHint: 'Vuelve a «En atención» a tu nombre. Solo el mismo día.',
   owner: 'Propietario',
+  // Not «Datos del paciente»: the redesign already names the facts tiles so.
+  profileTitle: 'Datos adicionales del paciente',
+  linksLabel: 'Expediente clínico',
+  clinicalHistory: 'Historial clínico',
   finish: 'Marcar como atendido',
   finishing: 'Guardando…',
   newConsultation: 'Nueva consulta',

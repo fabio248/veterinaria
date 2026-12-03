@@ -31,3 +31,31 @@
 .paciente__status--preview {
   color: var(--content-secondary);
 }
+
+// «Datos del paciente» (dynamic expediente) and links to the clinical screens.
+.paciente__datos {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.paciente__section-title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--content-primary);
+}
+
+.paciente__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.paciente__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: $touch-target;
+  color: var(--content-link);
+  text-decoration: underline;
+}

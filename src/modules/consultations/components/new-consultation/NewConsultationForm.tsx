@@ -16,6 +16,7 @@ import { useConsultationForm } from "../consultation-form/useConsultationForm";
 import { useUnsavedChangesWarning } from "../consultation-form/useUnsavedChangesWarning";
 import { CloseConsultationDialog, missingClosingFields } from "../edit-consultation/CloseConsultationDialog";
 import styles from "./new-consultation.module.scss";
+import type { RenderedForm } from "../../ui/form-model";
 
 /**
  * idle       -> can submit
@@ -66,6 +67,8 @@ export type NewConsultationFormProps = {
   initialReasons?: readonly VisitReason[];
   /** Heading and patient card, rendered by the server between the back link and the form. */
   intro?: ReactNode;
+  /** Dynamic expediente: the current «Consulta» form. */
+  form?: RenderedForm | null;
 };
 
 /** What the user asked the one write of this screen to do. */
@@ -87,9 +90,9 @@ type Intent = "draft" | "close";
  * reload / close are covered by beforeunload (useUnsavedChangesWarning). The
  * browser's Back button is not intercepted.
  */
-export function NewConsultationForm({ patientId, initialReasons, intro }: NewConsultationFormProps) {
+export function NewConsultationForm({ patientId, initialReasons, intro, form: renderedForm = null }: NewConsultationFormProps) {
   const router = useRouter();
-  const form = useConsultationForm({ mode: "create", patientId, initialReasons });
+  const form = useConsultationForm({ mode: "create", patientId, initialReasons, form: renderedForm });
   const [phase, setPhase] = useState<Phase>("idle");
   const [intent, setIntent] = useState<Intent>("draft");
   const [confirmingClose, setConfirmingClose] = useState(false);
@@ -230,7 +233,7 @@ export function NewConsultationForm({ patientId, initialReasons, intro }: NewCon
       {confirmingClose && (
         <CloseConsultationDialog
           creating
-          missing={missingClosingFields(form.values)}
+          missing={missingClosingFields(form.values, form.renderedForm)}
           hasPendingChanges={form.dirty}
           onConfirm={confirmClose}
           onCancel={cancelClose}

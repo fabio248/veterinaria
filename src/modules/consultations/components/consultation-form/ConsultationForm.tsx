@@ -6,6 +6,7 @@ import type { ConsultationFieldErrors } from "../../errors";
 import { openSections, requiredFields, type FormSection } from "../../reason-rules";
 import { SOAP_FIELDS } from "../../ui/clinical-catalog";
 import type { ConsultationFormBaseline } from "../../ui/form-model";
+import { DynamicFields } from "@/modules/forms/components/DynamicFields";
 import { FormStatus } from "../form/FormStatus";
 import { FollowUpSection } from "./FollowUpSection";
 import { PreventiveSection } from "./PreventiveSection";
@@ -38,6 +39,8 @@ export type ConsultationFormProps = {
   statusActions?: ReactNode;
   /** Text under the form status message (not buttons: those go in statusActions). */
   statusDetails?: ReactNode;
+  /** Read-only content after the fields, e.g. values of retired configurable fields. */
+  afterFields?: ReactNode;
 };
 
 /** Fields of each section, to open a collapsed one that holds a server error. */
@@ -102,6 +105,7 @@ export function ConsultationForm({
   actions,
   statusActions,
   statusDetails,
+  afterFields,
 }: ConsultationFormProps) {
   const disabled = form.readOnly || busy || disabledByScreen;
   const required = requiredFields(form.values.reasons);
@@ -193,6 +197,23 @@ export function ConsultationForm({
         {/* Two columns on a wide desktop: what the vet writes | measurements; stacked otherwise. */}
         <div className={styles.side}>{ordered(["vaccines", "antiparasitic", "soap", "followUp"], isOpen).map(renderSection)}</div>
         <div className={styles.side}>{ordered(["vitals", "physicalExam"], isOpen).map(renderSection)}</div>
+        {/* Configurable sections (dynamic expediente): full width under both columns. */}
+        {(form.renderedForm || afterFields) && (
+          <div className={styles.extra}>
+            {form.renderedForm && (
+              <DynamicFields
+                definition={form.renderedForm.definition}
+                values={form.values.custom ?? {}}
+                onChange={form.setCustom}
+                errors={form.fieldErrors}
+                idPrefix={`${idPrefix}-campo`}
+                requiredLabel="Obligatorio para cerrar"
+                disabled={disabled}
+              />
+            )}
+            {afterFields}
+          </div>
+        )}
       </fieldset>
       <div className={styles.footer}>
         {/* The only live region of the form: one announcement per save. */}

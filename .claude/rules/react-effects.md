@@ -37,6 +37,10 @@ Source: [You Might Not Need an Effect](https://react.dev/learn/you-might-not-nee
 | `useBrowserThemeColor` | the `<meta name="theme-color">` tags |
 | `useUnsavedChangesWarning` | `beforeunload` and capture-phase click/submit guards |
 | `useArrivalQueryPrefill` | `sessionStorage`, unreadable during the server render |
+| `useAutosaveTimer` | a timer: autosave a moment after the last change (form builder, «Datos adicionales del paciente») |
+| `useBeforeUnloadWarning` | `beforeunload` while something is unsaved |
+| `useUndoShortcut` | a `window` keydown listener for Ctrl/Cmd+Z in the form builder |
+| `useDraftAutosave` | the consultation draft's autosave: a timer, `visibilitychange`/`pagehide`, and capture-phase link/submit listeners that save before leaving |
 
 ## Before adding an effect
 

@@ -32,6 +32,13 @@ const PATHS: Record<PatientSpecies, React.ReactNode> = {
       <path d="M11 16h2" />
     </>
   ),
+  [PatientSpecies.REPTILE]: (
+    <>
+      <path d="M5 12c0-2 1.8-3.5 4-3.5h4c2.5 0 4.5 1.6 4.5 3.5S15.5 15.5 13 15.5H9.5c-1.4 0-2.5 1-2.5 2.3 0 1 .8 1.7 1.8 1.7H12" />
+      <path d="M17.5 12H20l-1.5 1M8 8.5 7 6.5M12 8.5l1-2M9 15.5l-1 2M13 15.5l1 2" />
+      <circle cx="16" cy="11.2" r=".5" />
+    </>
+  ),
   [PatientSpecies.OTHER]: (
     <>
       <circle cx="7.5" cy="8" r="1.6" />

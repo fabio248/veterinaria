@@ -22,6 +22,8 @@ export const ROUTES = {
   arrivalPatient: (patientId: string) => `/llegada/paciente/${encodeURIComponent(patientId)}`,
   arrivalTicket: (entryId: string) => `/llegada/turno/${encodeURIComponent(entryId)}`,
   queue: '/cola',
+  /** «Expedientes»: find a patient and open its expediente. */
+  records: '/expedientes',
   /** Shared UI component catalog (development only; see src/components/ui/README.md). */
   componentCatalog: '/componentes',
   /** Expediente; `visitId` = the consultation just started from the queue. */
@@ -33,6 +35,9 @@ export const ROUTES = {
     user: (id: string, options?: { invite?: 'sent' | 'failed' }) =>
       `/administracion/usuarios/${id}${options?.invite ? `?invitacion=${options.invite === 'sent' ? 'enviada' : 'fallida'}` : ''}`,
     auditLog: '/administracion/bitacora',
+    /** Form builder of the dynamic expediente. */
+    forms: '/administracion/formularios',
+    form: (slug: string) => `/administracion/formularios/${encodeURIComponent(slug)}`,
   },
   /**
    * Clinical screens (consultations module). Everything lives under
@@ -46,6 +51,7 @@ export const ROUTES = {
     newDraft: (patientId: string) => `/consultas/paciente/${encodeURIComponent(patientId)}/nueva`,
     detail: (consultationId: string) => `/consultas/${encodeURIComponent(consultationId)}`,
     edit: (consultationId: string) => `/consultas/${encodeURIComponent(consultationId)}/editar`,
+    /** «Iniciar atención» lands here: the visit's consultation, or a new one for that visit. */
   },
   api: {
     auth: '/api/auth',

@@ -1,0 +1,47 @@
+-- Version 1 of the two configurable forms, published by the system (no actor).
+-- Generated from src/modules/forms/definition/default-forms.ts by
+-- scripts/generate-default-forms-migration.mts; a unit test keeps them in sync.
+-- Mirrors the clinic's real Google Form (spec field-inventory.md). Admins change
+-- the forms in the builder; this migration never runs again.
+
+-- Consulta (CONSULTATION)
+INSERT INTO "form_definitions" ("id", "scope", "name", "updatedAt")
+VALUES (gen_random_uuid()::text, 'CONSULTATION', 'Consulta', CURRENT_TIMESTAMP);
+
+INSERT INTO "form_versions" ("id", "formId", "number", "status", "definition", "publishedAt", "updatedAt")
+SELECT gen_random_uuid()::text, "id", 1, 'PUBLISHED', '{"schemaVersion":1,"sections":[{"key":"examenes","title":"Exámenes","fields":[{"key":"examenes_consulta","type":"multiselect","label":"Exámenes realizados durante la consulta","required":false,"allowOther":true,"options":[{"key":"heces","label":"Examen general de heces"},{"key":"raspado_piel","label":"Raspado de piel (KOH)"},{"key":"citologia","label":"Citología"},{"key":"us_afast","label":"Ultrasonografía (A-FAST)"},{"key":"us_tfast","label":"Ultrasonografía (T-FAST)"},{"key":"no_se_realizo","label":"No se realizó","exclusive":true}]},{"key":"examenes_referidos","type":"multiselect","label":"Exámenes referidos","help":"Exámenes que se hacen fuera de la clínica.","required":false,"allowOther":true,"options":[{"key":"hemograma","label":"Hemograma"},{"key":"frotis","label":"Frotis"},{"key":"quimicas","label":"Químicas sanguíneas"},{"key":"cultivo","label":"Cultivo (secreciones varias)"},{"key":"radiografia","label":"Radiografía"},{"key":"ultrasonografia","label":"Ultrasonografía"},{"key":"ecocardiografia","label":"Ecocardiografía"},{"key":"orina","label":"General de orina"},{"key":"biopsia","label":"Biopsia / CAAF"},{"key":"snap_parvo","label":"Test SNAP Parvo/Corona"},{"key":"snap_moquillo","label":"Test SNAP Moquillo/Adenovirus"},{"key":"snap_fiv","label":"Test SNAP FIV/FeLV"},{"key":"snap_ehrlichia","label":"Test SNAP Ehrlichia/Anaplasma"},{"key":"no_se_realizo","label":"No se realizó","exclusive":true}]},{"key":"muestras_tomadas","type":"multiselect","label":"Resumen de muestras tomadas","required":false,"allowOther":true,"options":[{"key":"sangre_morado","label":"Sangre (tubo morado)"},{"key":"sangre_rojo","label":"Sangre (tubo rojo/amarillo)"},{"key":"heces","label":"Heces"},{"key":"orina","label":"Orina"},{"key":"cultivo","label":"Cultivo"},{"key":"no_se_realizo","label":"No se realizó","exclusive":true}]}]},{"key":"resultado","title":"Resultado","fields":[{"key":"diagnostico_definitivo","type":"long_text","label":"Diagnóstico definitivo","required":false},{"key":"requirio_referencia","type":"boolean","label":"¿Paciente requirió referencia?","required":false,"detailWhenYes":{"label":"Especifique"}}]}]}'::jsonb, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+FROM "form_definitions" WHERE "scope" = 'CONSULTATION';
+
+INSERT INTO "form_field_keys" ("formId", "key", "type") VALUES
+  ((SELECT "id" FROM "form_definitions" WHERE "scope" = 'CONSULTATION'), 'examenes_consulta', 'multiselect'),
+  ((SELECT "id" FROM "form_definitions" WHERE "scope" = 'CONSULTATION'), 'examenes_referidos', 'multiselect'),
+  ((SELECT "id" FROM "form_definitions" WHERE "scope" = 'CONSULTATION'), 'muestras_tomadas', 'multiselect'),
+  ((SELECT "id" FROM "form_definitions" WHERE "scope" = 'CONSULTATION'), 'diagnostico_definitivo', 'long_text'),
+  ((SELECT "id" FROM "form_definitions" WHERE "scope" = 'CONSULTATION'), 'requirio_referencia', 'boolean');
+
+INSERT INTO "audit_logs" ("id", "action", "entityType", "entityId", "changes")
+SELECT gen_random_uuid()::text, 'CREATE', 'FormVersion', v."id", '{"Sección «Exámenes»":{"from":null,"to":"Sección «Exámenes»"},"Sección «Resultado»":{"from":null,"to":"Sección «Resultado»"},"Pregunta «Exámenes realizados durante la consulta»":{"from":null,"to":"«Exámenes realizados durante la consulta»; Casillas (varias); opcional; sección «Exámenes»; opciones: Examen general de heces · Raspado de piel (KOH) · Citología · Ultrasonografía (A-FAST) · Ultrasonografía (T-FAST) · No se realizó (excluye las demás) · Otro"},"Pregunta «Exámenes referidos»":{"from":null,"to":"«Exámenes referidos»; Casillas (varias); opcional; sección «Exámenes»; ayuda: «Exámenes que se hacen fuera de la clínica.»; opciones: Hemograma · Frotis · Químicas sanguíneas · Cultivo (secreciones varias) · Radiografía · Ultrasonografía · Ecocardiografía · General de orina · Biopsia / CAAF · Test SNAP Parvo/Corona · Test SNAP Moquillo/Adenovirus · Test SNAP FIV/FeLV · Test SNAP Ehrlichia/Anaplasma · No se realizó (excluye las demás) · Otro"},"Pregunta «Resumen de muestras tomadas»":{"from":null,"to":"«Resumen de muestras tomadas»; Casillas (varias); opcional; sección «Exámenes»; opciones: Sangre (tubo morado) · Sangre (tubo rojo/amarillo) · Heces · Orina · Cultivo · No se realizó (excluye las demás) · Otro"},"Pregunta «Diagnóstico definitivo»":{"from":null,"to":"«Diagnóstico definitivo»; Párrafo; opcional; sección «Resultado»"},"Pregunta «¿Paciente requirió referencia?»":{"from":null,"to":"«¿Paciente requirió referencia?»; Sí / No; opcional; sección «Resultado»; si es Sí pide «Especifique»"}}'::jsonb
+FROM "form_versions" v JOIN "form_definitions" f ON f."id" = v."formId"
+WHERE f."scope" = 'CONSULTATION' AND v."number" = 1;
+
+-- Datos del paciente (PATIENT)
+INSERT INTO "form_definitions" ("id", "scope", "name", "updatedAt")
+VALUES (gen_random_uuid()::text, 'PATIENT', 'Datos del paciente', CURRENT_TIMESTAMP);
+
+INSERT INTO "form_versions" ("id", "formId", "number", "status", "definition", "publishedAt", "updatedAt")
+SELECT gen_random_uuid()::text, "id", 1, 'PUBLISHED', '{"schemaVersion":1,"sections":[{"key":"datos","title":"Datos del paciente","fields":[{"key":"alergias","type":"long_text","label":"Alergias","help":"Medicamentos, alimentos u otros. Escriba «Ninguna conocida» si no tiene.","required":false},{"key":"estado_reproductivo","type":"select","label":"Estado reproductivo","required":false,"options":[{"key":"entero","label":"Entero"},{"key":"castrado","label":"Castrado / esterilizada"},{"key":"desconocido","label":"No se sabe"}]},{"key":"color","type":"short_text","label":"Color","required":false}]},{"key":"manejo","title":"Comportamiento y manejo","fields":[{"key":"comportamiento","type":"multiselect","label":"Comportamiento / manejo","help":"Como los collares de la clínica.","required":false,"options":[{"key":"precaucion","label":"Precaución"},{"key":"nervioso","label":"Nervioso"},{"key":"amistoso","label":"Amistoso"},{"key":"no_amistoso","label":"No amistoso"},{"key":"no_alimentar","label":"No alimentar"},{"key":"entrenado","label":"Entrenado"},{"key":"discapacidad","label":"Con discapacidad"}]},{"key":"requiere_bozal","type":"boolean","label":"Requiere bozal","required":false},{"key":"necesidades_especiales","type":"long_text","label":"Necesidades especiales","required":false},{"key":"observaciones","type":"long_text","label":"Observaciones","required":false}]}]}'::jsonb, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+FROM "form_definitions" WHERE "scope" = 'PATIENT';
+
+INSERT INTO "form_field_keys" ("formId", "key", "type") VALUES
+  ((SELECT "id" FROM "form_definitions" WHERE "scope" = 'PATIENT'), 'alergias', 'long_text'),
+  ((SELECT "id" FROM "form_definitions" WHERE "scope" = 'PATIENT'), 'estado_reproductivo', 'select'),
+  ((SELECT "id" FROM "form_definitions" WHERE "scope" = 'PATIENT'), 'color', 'short_text'),
+  ((SELECT "id" FROM "form_definitions" WHERE "scope" = 'PATIENT'), 'comportamiento', 'multiselect'),
+  ((SELECT "id" FROM "form_definitions" WHERE "scope" = 'PATIENT'), 'requiere_bozal', 'boolean'),
+  ((SELECT "id" FROM "form_definitions" WHERE "scope" = 'PATIENT'), 'necesidades_especiales', 'long_text'),
+  ((SELECT "id" FROM "form_definitions" WHERE "scope" = 'PATIENT'), 'observaciones', 'long_text');
+
+INSERT INTO "audit_logs" ("id", "action", "entityType", "entityId", "changes")
+SELECT gen_random_uuid()::text, 'CREATE', 'FormVersion', v."id", '{"Sección «Datos del paciente»":{"from":null,"to":"Sección «Datos del paciente»"},"Sección «Comportamiento y manejo»":{"from":null,"to":"Sección «Comportamiento y manejo»"},"Pregunta «Alergias»":{"from":null,"to":"«Alergias»; Párrafo; opcional; sección «Datos del paciente»; ayuda: «Medicamentos, alimentos u otros. Escriba «Ninguna conocida» si no tiene.»"},"Pregunta «Estado reproductivo»":{"from":null,"to":"«Estado reproductivo»; Opción única; opcional; sección «Datos del paciente»; opciones: Entero · Castrado / esterilizada · No se sabe"},"Pregunta «Color»":{"from":null,"to":"«Color»; Respuesta corta; opcional; sección «Datos del paciente»"},"Pregunta «Comportamiento / manejo»":{"from":null,"to":"«Comportamiento / manejo»; Casillas (varias); opcional; sección «Comportamiento y manejo»; ayuda: «Como los collares de la clínica.»; opciones: Precaución · Nervioso · Amistoso · No amistoso · No alimentar · Entrenado · Con discapacidad"},"Pregunta «Requiere bozal»":{"from":null,"to":"«Requiere bozal»; Sí / No; opcional; sección «Comportamiento y manejo»"},"Pregunta «Necesidades especiales»":{"from":null,"to":"«Necesidades especiales»; Párrafo; opcional; sección «Comportamiento y manejo»"},"Pregunta «Observaciones»":{"from":null,"to":"«Observaciones»; Párrafo; opcional; sección «Comportamiento y manejo»"}}'::jsonb
+FROM "form_versions" v JOIN "form_definitions" f ON f."id" = v."formId"
+WHERE f."scope" = 'PATIENT' AND v."number" = 1;

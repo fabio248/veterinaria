@@ -12,6 +12,8 @@ import { ConsultationStatusBadge } from "../clinical/ConsultationStatusBadge";
 import { PageMessage } from "../clinical/PageMessage";
 import { PatientClinicalHeaderCard } from "../clinical/PatientClinicalHeaderCard";
 import styles from "./detail.module.scss";
+import { DynamicFieldsView } from "@/modules/forms/components/DynamicFieldsView";
+import type { RecordFieldsData } from "@/modules/forms/service/form-render";
 
 const NOT_RECORDED = "Sin registrar";
 
@@ -54,11 +56,11 @@ export function ConsultationDetailView({ result }: { result: DetailLoadResult })
         </main>
       );
     case "ok":
-      return <DetailContent consultation={result.consultation} patient={result.patient} canEdit={result.canEdit} />;
+      return <DetailContent consultation={result.consultation} patient={result.patient} canEdit={result.canEdit} fields={result.fields} />;
   }
 }
 
-function DetailContent({ consultation, patient, canEdit }: Omit<Extract<DetailLoadResult, { kind: "ok" }>, "kind">) {
+function DetailContent({ consultation, patient, canEdit, fields }: Omit<Extract<DetailLoadResult, { kind: "ok" }>, "kind">) {
   const closed = consultation.status === "CLOSED";
   return (
     <main className={clinical.page}>
@@ -116,6 +118,8 @@ function DetailContent({ consultation, patient, canEdit }: Omit<Extract<DetailLo
       <PreventiveBlock consultation={consultation} />
       <SoapBlock consultation={consultation} />
       <PhysicalExamBlock stored={consultation.physicalExam} />
+      {fields && <ConfigurableFieldsBlock fields={fields} />}
+      <LegacyExtraDataBlock stored={consultation.extraData} />
     </main>
   );
 }
@@ -242,5 +246,38 @@ function PhysicalExamBlock({ stored }: { stored: unknown }) {
         </p>
       )}
     </PageSection>
+  );
+}
+
+/** Configurable fields, with the labels and options of the form version they were captured with. */
+function ConfigurableFieldsBlock({ fields }: { fields: RecordFieldsData }) {
+  if (!fields.definition && Object.keys(fields.values).length === 0) return null;
+  return (
+    <Card as="section" aria-labelledby="detalle-formulario">
+      <CardHeader titleId="detalle-formulario" title="Otros datos de la consulta" />
+      {Object.keys(fields.values).length === 0 ? (
+        notRecorded
+      ) : (
+        <DynamicFieldsView definition={fields.definition} values={fields.values} retiredDefinitions={fields.retired} answeredOnly headingLevel={3} />
+      )}
+    </Card>
+  );
+}
+
+/** `extraData` is deprecated (dynamic expediente); values written before are still shown, never dropped. */
+function LegacyExtraDataBlock({ stored }: { stored: unknown }) {
+  if (stored === null || typeof stored !== "object" || Array.isArray(stored) || Object.keys(stored).length === 0) return null;
+  return (
+    <Card as="section" aria-labelledby="detalle-legado">
+      <CardHeader titleId="detalle-legado" title="Datos clínicos adicionales (formato anterior)" />
+      <DescriptionList
+        layout="single"
+        items={Object.entries(stored as Record<string, unknown>).map(([key, value]) => ({
+          key,
+          term: key,
+          detail: typeof value === "string" ? value : JSON.stringify(value),
+        }))}
+      />
+    </Card>
   );
 }

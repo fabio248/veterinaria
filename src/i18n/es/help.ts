@@ -117,9 +117,10 @@ export const helpSections: HelpSection[] = [
         body: [
           'En computadora, el menú está a la izquierda y muestra solo las secciones que tu rol permite. El botón junto al logo contrae o expande el menú.',
           'En el teléfono, las mismas secciones están en la barra de abajo. «Más» abre el resto: tema, contraseña, esta ayuda y cerrar sesión.',
+          '«Expedientes» (si tu rol puede ver pacientes) busca un paciente y abre su expediente directamente, sin pasar por la llegada.',
         ],
         image: { name: '22-telefono-cola', alt: 'La cola en un teléfono, con la barra de navegación en la parte inferior', phone: true },
-        marks: ['Barra de navegación: «Llegada», «Cola» y «Más».', 'El botón principal de la pantalla queda fijo sobre la barra.'],
+        marks: ['Barra de navegación: «Llegada», «Cola», «Expedientes» y «Más».', 'El botón principal de la pantalla queda fijo sobre la barra.'],
         notes: [
           {
             tone: 'info',
@@ -306,6 +307,29 @@ export const helpSections: HelpSection[] = [
     ],
   },
   {
+    id: 'expedientes',
+    title: 'Consultar el expediente de un paciente',
+    intro: 'Para ver los datos y el historial de un paciente sin agregarlo a la cola.',
+    audience: 'Todo el personal',
+    anyPermission: ['patients:read'],
+    steps: [
+      {
+        title: 'Abre «Expedientes» y busca',
+        body: [
+          'Es el mismo buscador de «Llegada»: escribe el nombre de la mascota, el del propietario, el teléfono o el nº de expediente. El cursor ya está en la caja.',
+          'Toca la mascota y se abre su expediente: sus datos, la última consulta y el historial clínico. No se agrega a la cola.',
+        ],
+        notes: [
+          {
+            tone: 'info',
+            title: '¿Es un paciente nuevo?',
+            text: 'Aquí solo se consultan expedientes. Los pacientes nuevos se registran en «Llegada» con «Registrar nuevo paciente».',
+          },
+        ],
+      },
+    ],
+  },
+  {
     id: 'cola',
     title: 'Atender la cola',
     intro: 'La cola del día: quién espera, a quién llamar y cómo iniciar la atención.',
@@ -419,22 +443,22 @@ export const helpSections: HelpSection[] = [
         ],
         image: { name: '11-expediente', alt: 'Expediente del paciente con la atención de hoy, el propietario y la última consulta' },
         marks: [
-          '«Nueva consulta»: abre el formulario de la consulta clínica. Si ya empezaste una hoy, dice «Continuar borrador».',
+          '«Continuar borrador»: abre la consulta de esta atención. Se crea al presionar «Iniciar atención», así que lo que escribas ya tiene dónde guardarse.',
           '«Marcar como atendido», cuando termines con el paciente.',
           '«Devolver a la cola», si iniciaste la atención por error.',
         ],
         notes: [
           {
-            tone: 'warning',
-            title: 'Iniciar la atención no crea la consulta',
-            text: 'La consulta clínica se crea aparte: presiona «Nueva consulta» en la atención de hoy.',
+            tone: 'info',
+            title: 'Cada atención tiene su consulta',
+            text: '«Iniciar atención» crea la consulta en «Borrador». Si devuelves al paciente a la cola, el borrador se conserva y continúa cuando vuelvas a iniciar la atención.',
           },
         ],
       },
       {
         title: 'Crea la consulta',
         body: [
-          'Presiona «Nueva consulta» en el expediente. Si guardaste un borrador hoy, el botón dice «Continuar borrador» y te lleva a ese borrador.',
+          'Desde la cola no hace falta: la atención ya tiene su consulta («Continuar borrador»). «Nueva consulta» aparece en el expediente solo si la atención no tiene una, por ejemplo si la inició alguien sin permiso para escribir consultas (recepción). La consulta que crees mientras el paciente está en atención queda unida a esa atención, y «Marcar como atendido» la revisa y la cierra igual.',
           'También puedes crearla desde «Ver historial clínico»: lista las consultas del paciente, de la más reciente a la más antigua, y puedes filtrarlas por «Borradores» o «Cerradas».',
         ],
         image: { name: '12-historial-clinico', alt: 'Historial clínico del paciente con el botón Nueva consulta' },
@@ -448,6 +472,7 @@ export const helpSections: HelpSection[] = [
           'Las secciones poco usuales para el motivo aparecen cerradas al final, con «Opcional». Ábrelas si necesitas anotar algo en ellas. Puedes guardar el borrador incompleto y terminarlo después.',
           'En «Seguimiento» anota la fecha del «Próximo control o próxima dosis», si le diste una al propietario.',
           'En el examen físico ningún sistema viene marcado: elige «Normal», «Anormal» o «No evaluado» solo en los que revisaste. «Anormal» abre un cuadro para los hallazgos.',
+          'Al final están las preguntas que la clínica agregó al formulario (exámenes, resultado…). Las que dicen «Obligatorio para cerrar» también se piden para cerrar, sea cual sea el motivo.',
         ],
         image: { name: '13-consulta-formulario', alt: 'Formulario de consulta con los motivos de la visita, las notas SOAP, el seguimiento, los signos vitales y una sección cerrada' },
         marks: [
@@ -466,7 +491,8 @@ export const helpSections: HelpSection[] = [
       {
         title: 'Guarda el borrador',
         body: [
-          'Presiona «Guardar borrador» al final del formulario. La app confirma con la hora en que se guardó y te lleva al detalle de la consulta.',
+          'En la consulta de una atención («Continuar borrador») no hay que guardar: lo que escribes se guarda solo un momento después, al salir de un campo, al cambiar de pestaña y antes de ir a otra pantalla. La app muestra «Borrador guardado» con la hora. «Guardar cambios» guarda al instante.',
+          'En una consulta nueva creada desde el historial, presiona «Guardar borrador» al final del formulario. La app confirma con la hora en que se guardó y te lleva al detalle de la consulta.',
           'Si ya terminaste la consulta, no hace falta guardar el borrador primero: presiona «Cerrar consulta» en este mismo formulario (mira el paso «Cierra la consulta»).',
         ],
         image: { name: '14-consulta-guardar', alt: 'Final del formulario de consulta con los botones Guardar borrador y Cerrar consulta' },
@@ -474,8 +500,8 @@ export const helpSections: HelpSection[] = [
         notes: [
           {
             tone: 'warning',
-            title: 'No hay guardado automático',
-            text: 'Lo que escribes se guarda solo cuando presionas el botón. Si intentas salir con cambios pendientes, la app te pregunta antes de descartarlos; el botón «atrás» del navegador no pregunta.',
+            title: 'Una consulta nueva no se guarda sola',
+            text: 'Hasta que presionas «Guardar borrador» por primera vez, lo escrito solo está en la pantalla. Si intentas salir con cambios pendientes, la app te pregunta antes de descartarlos; el botón «atrás» del navegador no pregunta.',
           },
         ],
       },
@@ -493,13 +519,19 @@ export const helpSections: HelpSection[] = [
             title: '«Hay cambios más recientes»',
             text: 'Otra persona guardó la misma consulta antes que tú. Copia lo que necesites y presiona «Cargar versión actual»: los cambios de tu formulario se descartan.',
           },
+          {
+            tone: 'warning',
+            title: '«La consulta se cerró desde otra pantalla»',
+            text: 'Alguien la cerró (por ejemplo, con «Marcar como atendido» en la cola) con lo que estaba guardado. Lo que escribiste después sigue en el formulario pero no quedó en la consulta: cópialo antes de salir.',
+          },
         ],
       },
       {
         title: 'Cierra la consulta',
         body: [
           'En el formulario de la consulta (nueva o en edición), presiona «Cerrar consulta» y confirma con «Sí, cerrar consulta». Si falta algún campo que pide el motivo de la visita, la app te dice cuál y te devuelve al formulario.',
-          'Después vuelve al expediente y presiona «Marcar como atendido» para sacar al paciente de la cola. Si lo marcaste antes de tiempo, «Reabrir atención» lo devuelve a «En atención» el mismo día.',
+          'O, en la consulta de una atención, presiona «Marcar como atendido» (en el formulario, en el expediente o en la cola): guarda lo que falte, cierra la consulta y saca al paciente de la cola, todo junto. Si falta algún campo obligatorio, no cambia nada: la app te dice cuáles faltan y, en el formulario, te lleva al primero.',
+          'Si lo marcaste antes de tiempo, «Reabrir atención» lo devuelve a «En atención» el mismo día; su consulta ya cerrada no cambia.',
         ],
         image: { name: '16-cerrar-consulta', alt: 'Diálogo de confirmación para cerrar la consulta' },
         marks: ['«Sí, cerrar consulta». Los cambios sin guardar se guardan en el mismo cierre.'],
@@ -515,10 +547,10 @@ export const helpSections: HelpSection[] = [
   },
   {
     id: 'administracion',
-    title: 'Administración: usuarios y bitácora',
-    intro: 'Crear cuentas, cambiar roles, enviar enlaces de contraseña y revisar quién cambió qué.',
+    title: 'Administración: usuarios, formularios y bitácora',
+    intro: 'Crear cuentas, cambiar roles, enviar enlaces de contraseña, ajustar los formularios del expediente y revisar quién cambió qué.',
     audience: 'Administración',
-    anyPermission: ['users:read', 'audit:read'],
+    anyPermission: ['users:read', 'audit:read', 'forms:manage'],
     steps: [
       {
         title: 'Consulta la lista de usuarios',
@@ -568,6 +600,23 @@ export const helpSections: HelpSection[] = [
         ],
       },
       {
+        title: 'Ajusta los formularios del expediente',
+        anyPermission: ['forms:manage'],
+        body: [
+          'En «Formularios» eliges «Consulta» (las preguntas al final de cada consulta) o «Datos del paciente» (la tarjeta «Datos adicionales del paciente» del expediente) y presionas «Editar».',
+          'Con «Agregar pregunta» eliges el tipo de respuesta (opción única, casillas, número, fecha, sí/no, texto) y si es obligatoria. Puedes reordenar, duplicar y «Retirar» preguntas. Los cambios se guardan solos, pero nadie los ve hasta que presionas «Publicar» y confirmas con «Publicar versión».',
+          'Las consultas y los pacientes ya registrados conservan las preguntas y opciones con que se llenaron: cambiar el texto de una pregunta no cambia lo que ya está escrito.',
+          'Una consulta ya empezada sigue con el formulario que tenía al empezar, también para cerrarla: una pregunta nueva, aunque sea «Obligatorio para cerrar», se pide en las consultas que empiecen después de publicarla.',
+        ],
+        notes: [
+          {
+            tone: 'info',
+            title: 'Retirar no borra respuestas',
+            text: 'Una pregunta retirada deja de pedirse, pero sus respuestas anteriores se siguen viendo. La puedes volver a poner desde «Preguntas retiradas».',
+          },
+        ],
+      },
+      {
         title: 'Revisa la bitácora',
         anyPermission: ['audit:read'],
         body: [
@@ -576,7 +625,7 @@ export const helpSections: HelpSection[] = [
         image: { name: '21-bitacora', alt: 'Bitácora con filtros por usuario, tipo de registro y fechas' },
         marks: [
           'Filtra por usuario, tipo de registro, ID o fechas y presiona «Filtrar».',
-          '«Ver cambios» muestra el valor de antes y el de después de cada campo.',
+          '«Ver cambios» muestra el valor de antes y el de después de cada campo. Las preguntas de los formularios se leen con el texto que tenían cuando se respondieron.',
         ],
         notes: [
           {

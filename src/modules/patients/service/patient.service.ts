@@ -21,6 +21,8 @@ type Db = Prisma.TransactionClient | typeof prisma
 /** Visits that count as history: a cancelled one was only put back in the queue. */
 const RECORD_VISIT_INCLUDE = {
   queueEntry: { include: { broughtBy: true, attendingBy: { select: { id: true, name: true } }, clinicDay: true } },
+  // The visit's own consultation (created at «Iniciar atención»): only which one and whether it is open.
+  consultation: { select: { id: true, status: true, deletedAt: true } },
 } satisfies Prisma.VisitInclude
 
 export const LIVE_VISIT = { status: { not: VisitStatus.CANCELLED } } satisfies Prisma.VisitWhereInput

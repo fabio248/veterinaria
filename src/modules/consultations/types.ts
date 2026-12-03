@@ -40,6 +40,11 @@ export const consultationDetailSelect = {
   clinicalDataVersion: true,
   physicalExam: true,
   extraData: true,
+  // Dynamic expediente: configurable fields, read with the form version they were captured with.
+  fieldValues: true,
+  formVersionId: true,
+  visitId: true,
+  visit: { select: { id: true, status: true, queueEntry: { select: { id: true, reasons: true, isEmergency: true, turnNumber: true, status: true, attendingById: true } } } },
   veterinarian: { select: veterinarianSelect },
 } satisfies Prisma.ConsultationSelect;
 
@@ -95,6 +100,8 @@ export const consultationEditableSelect = {
   dehydration: true,
   physicalExam: true,
   extraData: true,
+  fieldValues: true,
+  formVersionId: true,
 } satisfies Prisma.ConsultationSelect;
 
 export type ConsultationEditableFields = Prisma.ConsultationGetPayload<{ select: typeof consultationEditableSelect }>;

@@ -18,8 +18,8 @@ Veterinary clinic management system. Tech stack decisions are documented in
    in with `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`.
 
 Checks: `npm run typecheck`, `npm run lint`, `npm test`; end-to-end against the seeded database:
-`npm run test:e2e` (first time: `npx playwright install chromium`). The e2e setup signs in as the
-seeded admin.
+`npm run test:e2e` (first time: `npx playwright install chromium`). It runs against a production build
+(`E2E_DEV=1` for the dev server) and signs in as the seeded admin; see [`docs/testing.md`](./docs/testing.md).
 
 ## Deployment
 

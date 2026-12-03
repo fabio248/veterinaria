@@ -23,7 +23,9 @@
 // The tabs give it back in height, so the bar stays $shell-tabbar-height tall.
 .tab-bar__list {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  // One equal column per tab (the main destinations this user may open, plus «Más»).
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
   padding: $focus-ring-extent;
   list-style: none;
 }
@@ -128,9 +130,10 @@
 }
 
 // While typing on a phone the keyboard leaves little room: give it to the content.
-:global(:root:has(:is(input:is([type='search'], [type='text'], [type='tel'], [type='email'], [type='number'], :not([type])), textarea):focus))
-  .tab-bar {
-  display: none;
+.tab-bar {
+  @include while-typing {
+    display: none;
+  }
 }
 
 @media (hover: hover) {

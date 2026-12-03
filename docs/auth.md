@@ -127,6 +127,9 @@ Better Auth's own `/request-password-reset` and `/reset-password` HTTP endpoints
 | `queue:supervise` | ✓ | |
 | `consultations:read` | ✓ | ✓ |
 | `consultations:write` | ✓ | ✓ |
+| `forms:manage` | ✓ | |
+
+`forms:manage` ("Diseñar los formularios del expediente") lets a user change the configurable forms (add, retire, reorder fields; publish). Admin-only by default; reading the forms needs no extra permission beyond the record's own.
 
 Owners (`/api/owners`) are part of the patient record, so they use `patients:read` / `patients:write`.
 

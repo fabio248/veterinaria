@@ -110,7 +110,7 @@
   padding: 12px 0;
   background: var(--surface-page);
 
-  :global(:root:has(input:focus)) & {
+  @include while-typing {
     bottom: 0;
   }
 

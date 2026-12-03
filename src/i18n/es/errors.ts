@@ -24,6 +24,7 @@ export const ERROR_COPY = {
   POSSIBLE_DUPLICATE_PERSON: 'Ese teléfono ya está registrado.',
   POSSIBLE_DUPLICATE_PATIENT: 'Parece que este paciente ya está registrado.',
   PATIENT_HAS_VISITS: 'Este paciente ya tiene consultas; no se puede eliminar.',
+  CONSULTATION_INCOMPLETE: 'Antes de marcarlo como atendido, completa la consulta.',
 } satisfies Record<ErrorCode, string>
 
 export const NETWORK_COPY = {
@@ -37,5 +38,17 @@ export function errorMessage(error: unknown): string {
   if (!(error instanceof ApiRequestError)) return NETWORK_COPY.unknown
   if (error.failure === API_FAILURE.NETWORK) return NETWORK_COPY.offline
   if (error.failure === API_FAILURE.TIMEOUT) return NETWORK_COPY.timeout
+  if (error.code === 'CONSULTATION_INCOMPLETE') {
+    const labels = missingFieldLabels(error)
+    if (labels.length > 0) return `${ERROR_COPY.CONSULTATION_INCOMPLETE} Falta: ${labels.join(', ')}.`
+  }
   return error.code ? ERROR_COPY[error.code] : NETWORK_COPY.unknown
+}
+
+/** The blank required fields a CONSULTATION_INCOMPLETE answer lists (labels, in form order). */
+export function missingFieldLabels(error: unknown): string[] {
+  if (!(error instanceof ApiRequestError) || error.code !== 'CONSULTATION_INCOMPLETE') return []
+  const missing = error.details?.missing
+  if (!Array.isArray(missing)) return []
+  return missing.flatMap((field) => (field && typeof field === 'object' && typeof field.label === 'string' ? [field.label] : []))
 }

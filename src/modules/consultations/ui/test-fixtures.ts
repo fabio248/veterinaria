@@ -33,6 +33,10 @@ export function consultationDetail(overrides: Partial<ConsultationDetail> = {}):
     clinicalDataVersion: 1,
     physicalExam: null,
     extraData: null,
+    fieldValues: null,
+    formVersionId: null,
+    visitId: null,
+    visit: null,
     veterinarian: { id: "vet-a", name: "Dra. A" },
     ...overrides,
   };

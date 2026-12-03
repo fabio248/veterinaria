@@ -7,3 +7,11 @@
 export function focusOnMount(element: HTMLElement | null) {
   element?.focus()
 }
+
+/**
+ * Whether the main pointer is fine and can hover (a mouse or trackpad). On touch devices
+ * focusing an input opens the keyboard over the screen, so «ready to type» focus is desktop-only.
+ */
+export function hasFinePointer(): boolean {
+  return typeof window !== 'undefined' && Boolean(window.matchMedia?.('(hover: hover) and (pointer: fine)').matches)
+}

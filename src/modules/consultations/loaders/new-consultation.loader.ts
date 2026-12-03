@@ -6,10 +6,15 @@ import { describeUnexpectedError } from "../actions/action-result";
 import { ConsultationPatientNotFoundError, ConsultationValidationError } from "../errors";
 import { consultationRepository } from "../repository/consultation.repository";
 import { getPatientClinicalHeader, type PatientClinicalHeader } from "../service/patient-header.service";
+import { FormScope } from "@/generated/prisma/enums";
+import { loadCurrentForm, type RenderedFormData } from "@/modules/forms/service/form-render";
 
 export type NewConsultationLoadResult =
-  /** `reasons`: the motivos of the attendance in progress, to prefill the form (empty when none). */
-  | { kind: "ok"; patient: PatientClinicalHeader; reasons: VisitReason[] }
+  /**
+   * `reasons`: the motivos of the attendance in progress, to prefill the form (empty when none).
+   * `form`: the dynamic expediente's current «Consulta» form; null when it couldn't be loaded.
+   */
+  | { kind: "ok"; patient: PatientClinicalHeader; reasons: VisitReason[]; form?: RenderedFormData | null }
   /** The patient exists but is deactivated: no usable form. */
   | { kind: "inactive"; patient: PatientClinicalHeader }
   | { kind: "forbidden" }
@@ -27,7 +32,8 @@ export async function loadNewConsultation(user: SessionUser, patientId: string):
     const patient = await getPatientClinicalHeader(user, patientId);
     if (!patient.active) return { kind: "inactive", patient };
     // Arrival data (patients:read, already checked by the header), never clinical content.
-    return { kind: "ok", patient, reasons: await consultationRepository.findOpenVisitReasons(patient.id) };
+    const [reasons, form] = await Promise.all([consultationRepository.findOpenVisitReasons(patient.id), loadCurrentForm(FormScope.CONSULTATION)]);
+    return { kind: "ok", patient, reasons, form };
   } catch (error) {
     if (error instanceof ForbiddenError) return { kind: "forbidden" };
     if (error instanceof ConsultationPatientNotFoundError || error instanceof ConsultationValidationError) {

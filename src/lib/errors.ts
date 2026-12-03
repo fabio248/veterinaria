@@ -25,6 +25,8 @@ export const ERROR_CODE = {
   POSSIBLE_DUPLICATE_PERSON: 'POSSIBLE_DUPLICATE_PERSON',
   POSSIBLE_DUPLICATE_PATIENT: 'POSSIBLE_DUPLICATE_PATIENT',
   PATIENT_HAS_VISITS: 'PATIENT_HAS_VISITS',
+  /** «Marcar como atendido» with required consultation fields still blank (details.missing). */
+  CONSULTATION_INCOMPLETE: 'CONSULTATION_INCOMPLETE',
 } as const
 
 export type ErrorCode = (typeof ERROR_CODE)[keyof typeof ERROR_CODE]
@@ -52,6 +54,7 @@ export const ERROR_STATUS = {
   [ERROR_CODE.POSSIBLE_DUPLICATE_PERSON]: 409,
   [ERROR_CODE.POSSIBLE_DUPLICATE_PATIENT]: 409,
   [ERROR_CODE.PATIENT_HAS_VISITS]: 409,
+  [ERROR_CODE.CONSULTATION_INCOMPLETE]: 409,
 } satisfies Record<ErrorCode, number>
 
 /** Body of every 4xx response. `message` is developer-facing English, never shown to users. */

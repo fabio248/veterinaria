@@ -4,10 +4,12 @@ import type { Prisma } from '@/generated/prisma/client'
 import { QueueCancelReason, QueueStatus, VisitReason, VisitStatus } from '@/generated/prisma/enums'
 import { auditedCreate, auditedDeactivate, auditedReactivate, auditedUpdate, runAudited } from '@/lib/audit/audited'
 import type { AuditContext, AuditTx } from '@/lib/audit/types'
+import { ForbiddenError } from '@/lib/auth/authorize'
 import { DomainError, ERROR_CODE } from '@/lib/errors'
 import { prisma, transaction } from '@/lib/prisma'
 import { ROUTES } from '@/lib/routes'
 import { clinicToday, dateOnly } from '@/lib/time/clinic-date'
+import { closeVisitDraftInTx, ensureVisitDraftInTx } from '@/modules/consultations/service/consultation.service'
 import { maskPhone } from '@/modules/people/phone'
 
 import { ACTIVE_STATUSES, WAITING_LIST_STATUSES } from '../constants'
@@ -164,6 +166,19 @@ async function requireLivePatient({ tx, entry }: ActionContext) {
   }
 }
 
+async function closeVisitConsultation(tx: AuditTx, audit: AuditContext, visitId: string) {
+  let result
+  try {
+    result = await closeVisitDraftInTx(tx, audit.actor, visitId)
+  } catch (error) {
+    if (error instanceof ForbiddenError) throw new DomainError(ERROR_CODE.FORBIDDEN)
+    throw error
+  }
+  if (result.kind === 'incomplete') {
+    throw new DomainError(ERROR_CODE.CONSULTATION_INCOMPLETE, { consultationId: result.consultationId, missing: result.missing })
+  }
+}
+
 /** Only whoever is attending the consultation, unless the actor has queue:supervise. */
 function attendingOnly({ actorId, canManage }: ActionContext): Prisma.QueueEntryWhereInput {
   return canManage ? {} : { attendingById: actorId }
@@ -189,10 +204,17 @@ const ACTIONS: Record<QueueAction, ActionDefinition> = {
     ownerOf: (entry) => entry.startedById,
     before: requireLivePatient,
     // One visit per entry: starting again after «Devolver a la cola» reopens the cancelled one.
+    // Its consultation draft is created now (or the existing one kept), so nothing typed in it
+    // depends on a first save.
     after: async ({ tx, audit, entry }) => {
       const existing = await tx.visit.findUnique({ where: { queueEntryId: entry.id } })
       if (existing) await auditedReactivate(tx, audit, 'Visit', existing.id)
-      else await auditedCreate(tx, audit, 'Visit', { patientId: entry.patientId, queueEntryId: entry.id })
+      const visit = existing ?? (await auditedCreate(tx, audit, 'Visit', { patientId: entry.patientId, queueEntryId: entry.id }))
+      await ensureVisitDraftInTx(tx, audit.actor, {
+        id: visit.id,
+        patientId: entry.patientId,
+        reasons: withEmergencyReason(entry.reasons, entry.isEmergency),
+      })
     },
   },
   [QUEUE_ACTION.RELEASE]: {
@@ -202,7 +224,7 @@ const ACTIONS: Record<QueueAction, ActionDefinition> = {
     // Only whoever is attending it (or a supervisor) may undo it. Checked in the swap itself, so
     // a stale screen can't release a consultation someone else took over meanwhile.
     guard: attendingOnly,
-    // The visit is still the empty hand-off stub; the consultation team adds a guard once it holds notes.
+    // The visit is cancelled; its consultation draft stays as it is and continues when it restarts.
     after: async ({ tx, audit, entry }) => {
       const visit = await tx.visit.findUnique({ where: { queueEntryId: entry.id } })
       if (visit) await auditedDeactivate(tx, audit, 'Visit', visit.id)
@@ -216,9 +238,13 @@ const ACTIONS: Record<QueueAction, ActionDefinition> = {
     // Another vet takes the consultation over first («Tomar la consulta»), so the bitácora shows
     // who was attending when it was closed.
     guard: attendingOnly,
+    // Attended = consultation closed: the visit's draft closes in the same transaction, or, with
+    // required fields blank, nothing happens and the blank fields are returned.
     after: async ({ tx, audit, entry }) => {
       const visit = await tx.visit.findUnique({ where: { queueEntryId: entry.id } })
-      if (visit) await auditedUpdate(tx, audit, 'Visit', visit.id, { status: VisitStatus.COMPLETED })
+      if (!visit) return
+      await closeVisitConsultation(tx, audit, visit.id)
+      await auditedUpdate(tx, audit, 'Visit', visit.id, { status: VisitStatus.COMPLETED })
     },
   },
   [QUEUE_ACTION.TAKE_OVER]: {

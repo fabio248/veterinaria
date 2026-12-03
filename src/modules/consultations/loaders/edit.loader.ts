@@ -1,11 +1,13 @@
 import "server-only";
-import { ForbiddenError } from "@/lib/auth/authorize";
+import { can, ForbiddenError } from "@/lib/auth/authorize";
 import type { SessionUser } from "@/lib/auth/types";
 import { describeUnexpectedError } from "../actions/action-result";
 import { ConsultationNotFoundError, ConsultationValidationError, isConsultationError } from "../errors";
 import { getConsultationById } from "../service/consultation.service";
 import { getPatientClinicalHeader, type PatientClinicalHeader } from "../service/patient-header.service";
 import type { ConsultationDetail } from "../types";
+import { FormScope, QueueStatus } from "@/generated/prisma/enums";
+import { loadRecordFields, loadRecordForm, type RecordFieldsData, type RenderedFormData } from "@/modules/forms/service/form-render";
 
 export type EditLoadResult =
   | {
@@ -14,6 +16,14 @@ export type EditLoadResult =
       consultation: ConsultationDetail;
       /** Null when the header can't be shown; the form still renders. Inactive patients' drafts stay editable. */
       patient: PatientClinicalHeader | null;
+      /** Dynamic expediente: the form the draft was started with (it keeps it) and its stored values. */
+      form?: RenderedFormData | null;
+      fields?: RecordFieldsData;
+      /**
+       * The visit the draft belongs to, when the user can finish it or put it back in the queue now
+       * (in consultation, and attended by the user or with queue:supervise, as the queue checks).
+       */
+      visit?: { entryId: string } | null;
     }
   /** Read-only: the page sends the user to the detail instead of a form. */
   | { kind: "closed"; consultationId: string }
@@ -48,5 +58,10 @@ export async function loadConsultationEdit(user: SessionUser, consultationId: st
       console.error("[consultations] unexpected error loading patient header", describeUnexpectedError(error));
     }
   }
-  return { kind: "ok", consultation, patient };
+  const form = await loadRecordForm(FormScope.CONSULTATION, consultation.formVersionId);
+  const fields = await loadRecordFields(FormScope.CONSULTATION, consultation.fieldValues, consultation.formVersionId, form?.definition);
+  const entry = consultation.visit?.queueEntry;
+  const attendsIt = entry?.attendingById === user.id || can(user, "queue:supervise");
+  const visit = entry && entry.status === QueueStatus.IN_CONSULTATION && attendsIt && can(user, "queue:manage") ? { entryId: entry.id } : null;
+  return { kind: "ok", consultation, patient, form, fields, visit };
 }

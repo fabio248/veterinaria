@@ -1,0 +1,282 @@
+// Form builder (dynamic expediente). Layout only: controls, colors and focus
+// come from the shared UI components (@/components/ui). Retire / discard are
+// ghost buttons, never red.
+@use '../../../../styles/variables' as *;
+
+.builder,
+.column,
+.previewWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+// Sticky action bar: floating UI → surface-raised + shadow-raised.
+.toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 12px 16px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-raised);
+}
+
+.status {
+  min-width: 0;
+}
+
+.toolbarActions,
+.sectionActions,
+.footerActions,
+.addBar,
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.grow {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.meta {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  font-size: 14px;
+  color: var(--content-secondary);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+
+  &[data-selected] {
+    border-color: var(--border-default);
+  }
+}
+
+.sectionHeader {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border-top: 4px solid var(--action-primary);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-left: 4px solid transparent;
+
+  &[data-selected] {
+    border-left-color: var(--action-primary);
+  }
+
+  &[data-invalid] {
+    border-left-color: var(--feedback-error);
+  }
+}
+
+.cardHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  min-height: $touch-target;
+  font-size: 20px;
+  color: var(--content-secondary);
+  cursor: grab;
+  user-select: none;
+}
+
+.cardSummary {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-height: $touch-target;
+  padding: 4px 8px;
+  font: inherit;
+  color: var(--content-primary);
+  text-align: left;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+}
+
+.cardLabel {
+  font-weight: 600;
+}
+
+.cardMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cardEditing {
+  font-size: 14px;
+  color: var(--content-secondary);
+}
+
+.issue {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 14px;
+  color: var(--feedback-error);
+}
+
+.cardBody {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.cardFooter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+.legend {
+  padding: 0;
+  margin-bottom: 4px;
+  font-weight: 600;
+  color: var(--content-primary);
+}
+
+.optionList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.optionRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.optionMark {
+  color: var(--content-secondary);
+}
+
+.retired summary {
+  min-height: $touch-target;
+  font-weight: 600;
+  color: var(--content-primary);
+  cursor: pointer;
+}
+
+.retiredList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0;
+  margin: 8px 0 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    color: var(--content-primary);
+  }
+}
+
+.preview {
+  width: 100%;
+  padding: 16px;
+  margin: 0 auto;
+  background: var(--surface-page);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+
+  &[data-size='phone'] {
+    max-width: 390px;
+  }
+
+  &[data-size='tablet'] {
+    max-width: 768px;
+  }
+}
+
+.changeList {
+  max-height: 40vh;
+  padding-left: 20px;
+  margin: 0 0 12px;
+  overflow: auto;
+  color: var(--content-primary);
+}
+
+// Form list page.
+.forms {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (hover: hover) {
+  .cardSummary:hover {
+    background: var(--surface-subtle);
+  }
+}

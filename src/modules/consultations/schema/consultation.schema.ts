@@ -254,6 +254,17 @@ const clinicalFieldsShape = {
   extraData: extraDataSchema.nullable().optional(),
   /** Required column: can be changed, never cleared. */
   attendedAt: attendedAtSchema.optional(),
+  /**
+   * Configurable fields (dynamic expediente): a patch keyed by field key,
+   * null clears a field. Validated by the service against the consultation's
+   * own form version (src/modules/forms/definition/values.ts).
+   */
+  fieldValues: z.record(z.string(), z.unknown(), { error: "Los campos del formulario deben ser un objeto." }).optional(),
+  /**
+   * Ignored by the service (accepted so a tab opened before the change still saves): a
+   * consultation keeps the version it was started with, and the server decides it.
+   */
+  formVersionId: uuid("La versión del formulario").optional(),
 };
 
 const CHANGE_KEYS = Object.keys(clinicalFieldsShape) as (keyof typeof clinicalFieldsShape)[];
@@ -262,9 +273,12 @@ const CHANGE_KEYS = Object.keys(clinicalFieldsShape) as (keyof typeof clinicalFi
 // Operation contracts
 // ---------------------------------------------------------------------------
 
-/** New DRAFT. veterinarianId, status, version… are set by the service. */
+/** New DRAFT. veterinarianId, status, version and the visit link are set by the service. */
 export const createConsultationDraftSchema = z.strictObject(
-  { patientId: uuid("El paciente"), ...clinicalFieldsShape },
+  {
+    patientId: uuid("El paciente"),
+    ...clinicalFieldsShape,
+  },
   { error: objectErrors("Los datos de la consulta") },
 );
 

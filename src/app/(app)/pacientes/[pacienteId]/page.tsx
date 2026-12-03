@@ -2,9 +2,14 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 
 import { can, requirePagePermission } from '@/lib/auth/authorize'
+import { DynamicFieldsView } from '@/modules/forms/components/DynamicFieldsView'
+import { toUiValues } from '@/modules/forms/definition/ui-values'
+import { retiredKeys } from '@/modules/forms/definition/values'
+import { loadCurrentForm, loadRecordFields } from '@/modules/forms/service/form-render'
+import { PatientProfileForm } from '@/modules/patients/components/PatientProfileForm'
 import { SpeciesIcon } from '@/components/SpeciesIcon'
 import { Card, CardHeader, DescriptionList, PageHeader } from '@/components/ui'
-import { ConsultationStatus, PatientSex, QueueStatus } from '@/generated/prisma/enums'
+import { ConsultationStatus, FormScope, PatientSex, QueueStatus } from '@/generated/prisma/enums'
 import { SEX_LABEL, SPECIES_LABEL, VISIT_REASON_LABEL } from '@/i18n/es/enums'
 import { formatAge } from '@/i18n/es/format'
 import { patientRecordCopy as recordText } from '@/i18n/es/patient-record'
@@ -47,6 +52,11 @@ export default async function PatientRecordPage({ params, searchParams }: PagePr
   if (!summary) notFound()
 
   const { patient, visit, isToday, isFirstVisit, openEntry } = summary
+  // «Datos del paciente» (dynamic expediente): edited with the current form; read with its own version otherwise.
+  const canEdit = can(user, 'patients:write')
+  const currentForm = await loadCurrentForm(FormScope.PATIENT)
+  const fields = await loadRecordFields(FormScope.PATIENT, patient.fieldValues, patient.formVersionId, canEdit ? currentForm?.definition : null)
+  const retired = currentForm && canEdit ? retiredKeys(currentForm.definition, fields.values) : []
   const entry = visit?.queueEntry ?? null
   const broughtBy = entry && entry.broughtById !== patient.ownerId ? displayName(entry.broughtBy) : null
 
@@ -68,8 +78,14 @@ export default async function PatientRecordPage({ params, searchParams }: PagePr
   const attendsIt =
     entry?.status === QueueStatus.IN_CONSULTATION && (entry.attendingBy?.id === user.id || can(user, 'queue:supervise'))
   const latest = latestConsultation?.kind === 'ok' ? latestConsultation.latest : null
+  // The visit's own draft (created at «Iniciar atención»); otherwise, for older visits, today's draft.
+  const visitDraft =
+    visit?.consultation && !visit.consultation.deletedAt && visit.consultation.status === ConsultationStatus.DRAFT
+      ? visit.consultation
+      : null
   const todaysDraft =
-    latest?.status === ConsultationStatus.DRAFT && clinicToday(latest.attendedAt) === clinicToday() ? latest : null
+    visitDraft ??
+    (latest?.status === ConsultationStatus.DRAFT && clinicToday(latest.attendedAt) === clinicToday() ? latest : null)
   const consultation =
     attendsIt && latestConsultation && can(user, CONSULTATION_PERMISSIONS.write)
       ? todaysDraft
@@ -129,6 +145,31 @@ export default async function PatientRecordPage({ params, searchParams }: PagePr
             ...(broughtBy ? [{ key: 'brought', term: recordText.broughtBy, detail: broughtBy }] : []),
           ]}
         />
+      </Card>
+
+      {/* «Datos del paciente» (dynamic expediente): autosaved with the current form, or read-only with its own version. */}
+      <Card as="section" padding="sm" aria-labelledby="datos-paciente-titulo">
+        <CardHeader size="sm" titleId="datos-paciente-titulo" title={copy.profileTitle} />
+        {canEdit && currentForm ? (
+          <PatientProfileForm
+            patientId={patient.id}
+            form={currentForm}
+            initialValues={toUiValues(currentForm.definition, fields.values)}
+            afterFields={
+              retired.length > 0 ? (
+                <DynamicFieldsView
+                  definition={currentForm.definition}
+                  values={Object.fromEntries(retired.map((key) => [key, fields.values[key]]))}
+                  retiredDefinitions={fields.retired}
+                  answeredOnly
+                  headingLevel={3}
+                />
+              ) : null
+            }
+          />
+        ) : (
+          <DynamicFieldsView definition={fields.definition} values={fields.values} retiredDefinitions={fields.retired} headingLevel={3} />
+        )}
       </Card>
 
       {latestConsultation ? <LatestConsultationCard result={latestConsultation} patientId={patient.id} /> : null}

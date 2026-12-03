@@ -7,6 +7,8 @@ import { ConsultationNotFoundError, ConsultationValidationError, isConsultationE
 import { getConsultationById } from "../service/consultation.service";
 import { getPatientClinicalHeader, type PatientClinicalHeader } from "../service/patient-header.service";
 import type { ConsultationDetail } from "../types";
+import { FormScope } from "@/generated/prisma/enums";
+import { loadRecordFields, type RecordFieldsData } from "@/modules/forms/service/form-render";
 
 export type DetailLoadResult =
   | {
@@ -16,6 +18,8 @@ export type DetailLoadResult =
       patient: PatientClinicalHeader | null;
       /** A DRAFT and a user with consultations:write: offer the edit screen (cosmetic; the page and action re-check). */
       canEdit: boolean;
+      /** Configurable fields, read with the form version they were captured with. */
+      fields?: RecordFieldsData;
     }
   | { kind: "forbidden" }
   /**
@@ -51,5 +55,6 @@ export async function loadConsultationDetail(user: SessionUser, consultationId: 
     }
   }
   const canEdit = consultation.status === "DRAFT" && can(user, CONSULTATION_PERMISSIONS.write);
-  return { kind: "ok", consultation, patient, canEdit };
+  const fields = await loadRecordFields(FormScope.CONSULTATION, consultation.fieldValues, consultation.formVersionId);
+  return { kind: "ok", consultation, patient, canEdit, fields };
 }

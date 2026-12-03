@@ -41,6 +41,8 @@ type ModelConfig = {
   auditKeepValues?: readonly string[];
   /** Fields never written to `changes` for this model. */
   auditOmit?: readonly string[];
+  /** JSON object fields logged per key (`field.key`), see DiffOptions.expand. */
+  auditExpand?: readonly string[];
   /**
    * Optimistic concurrency. `lock` runs SELECT … FOR UPDATE on the row, so
    * the check and the write are atomic within the transaction.
@@ -64,6 +66,8 @@ const MODEL_CONFIG: Record<AuditedModel, ModelConfig> = {
     // deletedById: only whoever deleted a patient may undo it.
     deactivated: (ctx) => ({ deletedAt: new Date(), deletedById: ctx.actor.id }),
     reactivated: () => ({ deletedAt: null, deletedById: null }),
+    // «Datos del paciente» (configurable fields): one bitácora entry per field, before -> after.
+    auditExpand: ["fieldValues"],
   },
   Visit: {
     delegate: (tx) => tx.visit as unknown as ModelDelegate,
@@ -81,7 +85,12 @@ const MODEL_CONFIG: Record<AuditedModel, ModelConfig> = {
     // (entityType + entityId, actorId, createdAt, ip, userAgent), so `id` is
     // omitted; patient and veterinarian are reachable through the record.
     // Only lifecycle fields keep their values.
-    auditKeepValues: ["status", "attendedAt", "closedAt", "deletedAt", "clinicalDataVersion"],
+    // Exception (Gustavo, round 3): the configurable fields of the dynamic
+    // expediente keep their values, one entry per field (`fieldValues.<key>`,
+    // before -> after), for a real trail. Readable only with audit:read.
+    // SOAP, vitals and the JSON sections stay redacted.
+    auditKeepValues: ["status", "attendedAt", "closedAt", "deletedAt", "clinicalDataVersion", "formVersionId", "visitId", "fieldValues.*"],
+    auditExpand: ["fieldValues"],
     auditOmit: ["id", "version"],
     versioned: {
       async lock(tx, id) {
@@ -92,11 +101,40 @@ const MODEL_CONFIG: Record<AuditedModel, ModelConfig> = {
       },
     },
   },
+  FormDefinition: {
+    delegate: (tx) => tx.formDefinition as unknown as ModelDelegate,
+    // A scope always has its form; fields are retired one by one instead.
+    deactivated: () => {
+      throw new Error("FormDefinition can't be deactivated.");
+    },
+    reactivated: () => {
+      throw new Error("FormDefinition can't be reactivated.");
+    },
+  },
+  FormVersion: {
+    delegate: (tx) => tx.formVersion as unknown as ModelDelegate,
+    // Only drafts are deactivated (discarded); published versions are immutable (DB trigger).
+    deactivated: () => ({ deletedAt: new Date() }),
+    reactivated: () => {
+      throw new Error("A discarded form draft can't be reactivated; start a new draft.");
+    },
+    // The definition JSON is summarized by the forms service (PUBLISH lists the changed questions).
+    auditOmit: ["version", "definition"],
+    versioned: {
+      async lock(tx, id) {
+        const rows = await tx.$queryRaw<{ version: number; deletedAt: Date | null }[]>`
+          SELECT "version", "deletedAt" FROM "form_versions" WHERE "id" = ${id} FOR UPDATE`;
+        const row = rows[0];
+        return row ? { version: row.version, deactivated: row.deletedAt !== null } : null;
+      },
+    },
+  },
 };
 
 function diffOptions(config: ModelConfig, extra: DiffOptions = {}): DiffOptions {
   return {
     omit: [...(config.auditOmit ?? []), ...(extra.omit ?? [])],
+    expand: [...(config.auditExpand ?? []), ...(extra.expand ?? [])],
     // A model's allow-list can't be widened by the caller.
     keepValues: config.auditKeepValues ?? extra.keepValues,
   };
@@ -218,7 +256,7 @@ export async function auditedUpdate<M extends AuditedModel>(
   });
   const changes = diff(before, after, diffOptions(config, options.diff));
   if (Object.keys(changes).length > 0) {
-    await insertAuditRow(tx, ctx, options.action ?? "UPDATE", model, id, changes);
+    await insertAuditRow(tx, ctx, options.action ?? "UPDATE", model, id, options.changes ?? changes);
   }
   return after as AuditedRecord<M>;
 }

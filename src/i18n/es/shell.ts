@@ -7,6 +7,7 @@ export const shellCopy = {
   nav: {
     arrival: 'Llegada',
     queue: 'Cola',
+    records: 'Expedientes',
   },
   /** «Más» tab on phones: opens the sheet with the other destinations and the account. */
   more: 'Más',
@@ -21,6 +22,7 @@ export const shellCopy = {
   admin: {
     users: 'Usuarios',
     auditLog: 'Bitácora',
+    forms: 'Formularios',
   },
   help: 'Ayuda',
   changePassword: 'Cambiar contraseña',

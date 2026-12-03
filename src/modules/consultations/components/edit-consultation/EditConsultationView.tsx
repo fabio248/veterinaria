@@ -8,6 +8,8 @@ import { ConsultationStatusBadge } from "../clinical/ConsultationStatusBadge";
 import { PageMessage } from "../clinical/PageMessage";
 import { PatientClinicalHeaderCard } from "../clinical/PatientClinicalHeaderCard";
 import { EditConsultationForm } from "./EditConsultationForm";
+import { DynamicFieldsView } from "@/modules/forms/components/DynamicFieldsView";
+import { retiredKeys } from "@/modules/forms/definition/values";
 
 function ConsultationFacts({ consultation }: { consultation: ConsultationDetail }) {
   return (
@@ -35,11 +37,20 @@ function ConsultationFacts({ consultation }: { consultation: ConsultationDetail 
  */
 export function EditConsultationView({ result }: { result: Exclude<EditLoadResult, { kind: "closed" }> }) {
   if (result.kind === "ok") {
-    const { consultation, patient } = result;
+    const { consultation, patient, form, fields, visit = null } = result;
+    // Values of fields retired from the current form: kept, shown read-only, never sent.
+    const retired = form && fields ? retiredKeys(form.definition, fields.values) : [];
     return (
       <main className={`${clinical.page} ${clinical.pageWide}`}>
         <EditConsultationForm
           detail={consultation}
+          form={form}
+          visit={visit}
+          afterFields={
+            retired.length > 0 && fields ? (
+              <DynamicFieldsView definition={form!.definition} values={Object.fromEntries(retired.map((key) => [key, fields.values[key]]))} retiredDefinitions={fields.retired} answeredOnly />
+            ) : null
+          }
           intro={
             <>
               <PageHeader title="Editar borrador" description="Guarda los cambios cuando termines. El veterinario responsable no cambia." />

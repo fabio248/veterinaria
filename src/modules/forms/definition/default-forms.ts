@@ -1,0 +1,155 @@
+/**
+ * Version 1 of the two forms, as seeded by the migration
+ * 20261204120100_seed_default_forms. They mirror the clinic's real Google Form
+ * and paper expediente (agent-os/specs/2026-11-30-expediente-form-builder/
+ * field-inventory.md). Admins change them in the builder; this file only
+ * documents (and tests) what the migration inserted. Never edit it to change
+ * the live forms.
+ *
+ * Mucosas, deshidratación and the follow-up date are fixed fields of the
+ * consultation (Consultation.mucousMembranes, dehydration, followUpDate), so
+ * they are not configurable questions here.
+ */
+import { FIELD_TYPE, FORM_SCHEMA_VERSION } from "../constants";
+import type { FormDefinitionV1 } from "./schema";
+
+const NOT_DONE = { key: "no_se_realizo", label: "No se realizó", exclusive: true } as const;
+
+export const DEFAULT_CONSULTATION_FORM_NAME = "Consulta";
+export const DEFAULT_PATIENT_FORM_NAME = "Datos del paciente";
+
+export const DEFAULT_CONSULTATION_FORM: FormDefinitionV1 = {
+  schemaVersion: FORM_SCHEMA_VERSION,
+  sections: [
+    {
+      key: "examenes",
+      title: "Exámenes",
+      fields: [
+        {
+          key: "examenes_consulta",
+          type: FIELD_TYPE.MULTISELECT,
+          label: "Exámenes realizados durante la consulta",
+          required: false,
+          allowOther: true,
+          options: [
+            { key: "heces", label: "Examen general de heces" },
+            { key: "raspado_piel", label: "Raspado de piel (KOH)" },
+            { key: "citologia", label: "Citología" },
+            { key: "us_afast", label: "Ultrasonografía (A-FAST)" },
+            { key: "us_tfast", label: "Ultrasonografía (T-FAST)" },
+            NOT_DONE,
+          ],
+        },
+        {
+          key: "examenes_referidos",
+          type: FIELD_TYPE.MULTISELECT,
+          label: "Exámenes referidos",
+          help: "Exámenes que se hacen fuera de la clínica.",
+          required: false,
+          allowOther: true,
+          options: [
+            { key: "hemograma", label: "Hemograma" },
+            { key: "frotis", label: "Frotis" },
+            { key: "quimicas", label: "Químicas sanguíneas" },
+            { key: "cultivo", label: "Cultivo (secreciones varias)" },
+            { key: "radiografia", label: "Radiografía" },
+            { key: "ultrasonografia", label: "Ultrasonografía" },
+            { key: "ecocardiografia", label: "Ecocardiografía" },
+            { key: "orina", label: "General de orina" },
+            { key: "biopsia", label: "Biopsia / CAAF" },
+            { key: "snap_parvo", label: "Test SNAP Parvo/Corona" },
+            { key: "snap_moquillo", label: "Test SNAP Moquillo/Adenovirus" },
+            { key: "snap_fiv", label: "Test SNAP FIV/FeLV" },
+            { key: "snap_ehrlichia", label: "Test SNAP Ehrlichia/Anaplasma" },
+            NOT_DONE,
+          ],
+        },
+        {
+          key: "muestras_tomadas",
+          type: FIELD_TYPE.MULTISELECT,
+          label: "Resumen de muestras tomadas",
+          required: false,
+          allowOther: true,
+          options: [
+            { key: "sangre_morado", label: "Sangre (tubo morado)" },
+            { key: "sangre_rojo", label: "Sangre (tubo rojo/amarillo)" },
+            { key: "heces", label: "Heces" },
+            { key: "orina", label: "Orina" },
+            { key: "cultivo", label: "Cultivo" },
+            NOT_DONE,
+          ],
+        },
+      ],
+    },
+    {
+      key: "resultado",
+      title: "Resultado",
+      fields: [
+        { key: "diagnostico_definitivo", type: FIELD_TYPE.LONG_TEXT, label: "Diagnóstico definitivo", required: false },
+        {
+          key: "requirio_referencia",
+          type: FIELD_TYPE.BOOLEAN,
+          label: "¿Paciente requirió referencia?",
+          required: false,
+          detailWhenYes: { label: "Especifique" },
+        },
+      ],
+    },
+  ],
+};
+
+export const DEFAULT_PATIENT_FORM: FormDefinitionV1 = {
+  schemaVersion: FORM_SCHEMA_VERSION,
+  sections: [
+    {
+      key: "datos",
+      title: "Datos del paciente",
+      fields: [
+        {
+          key: "alergias",
+          type: FIELD_TYPE.LONG_TEXT,
+          label: "Alergias",
+          help: "Medicamentos, alimentos u otros. Escriba «Ninguna conocida» si no tiene.",
+          required: false,
+        },
+        {
+          key: "estado_reproductivo",
+          type: FIELD_TYPE.SELECT,
+          label: "Estado reproductivo",
+          required: false,
+          options: [
+            { key: "entero", label: "Entero" },
+            { key: "castrado", label: "Castrado / esterilizada" },
+            { key: "desconocido", label: "No se sabe" },
+          ],
+        },
+        { key: "color", type: FIELD_TYPE.SHORT_TEXT, label: "Color", required: false },
+      ],
+    },
+    {
+      key: "manejo",
+      title: "Comportamiento y manejo",
+      fields: [
+        {
+          key: "comportamiento",
+          type: FIELD_TYPE.MULTISELECT,
+          label: "Comportamiento / manejo",
+          help: "Como los collares de la clínica.",
+          required: false,
+          options: [
+            { key: "precaucion", label: "Precaución" },
+            { key: "nervioso", label: "Nervioso" },
+            { key: "amistoso", label: "Amistoso" },
+            { key: "no_amistoso", label: "No amistoso" },
+            { key: "no_alimentar", label: "No alimentar" },
+            { key: "entrenado", label: "Entrenado" },
+            { key: "discapacidad", label: "Con discapacidad" },
+          ],
+        },
+        { key: "requiere_bozal", type: FIELD_TYPE.BOOLEAN, label: "Requiere bozal", required: false },
+        { key: "necesidades_especiales", type: FIELD_TYPE.LONG_TEXT, label: "Necesidades especiales", required: false },
+        { key: "observaciones", type: FIELD_TYPE.LONG_TEXT, label: "Observaciones", required: false },
+      ],
+    },
+  ],
+};

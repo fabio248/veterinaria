@@ -29,6 +29,15 @@
   min-width: 0;
 }
 
+// Configurable sections of the dynamic expediente: under SOAP and the side column.
+.extra {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  grid-column: 1 / -1;
+}
+
 @container (min-width: 56rem) {
   .fields {
     display: grid;

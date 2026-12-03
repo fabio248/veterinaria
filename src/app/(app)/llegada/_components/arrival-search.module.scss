@@ -297,14 +297,14 @@
   padding-top: 8px;
   margin-top: auto;
 
-  :global(:root:has(input:focus)) & {
+  @include while-typing {
     bottom: 8px;
   }
 
   @include from($bp-tablet) {
     bottom: 16px;
 
-    :global(:root:has(input:focus)) & {
+    @include while-typing {
       bottom: 16px;
     }
   }

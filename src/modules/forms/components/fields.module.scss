@@ -1,0 +1,83 @@
+// Configurable fields (dynamic expediente). Layout only: controls, colors and
+// focus come from the shared UI components (@/components/ui).
+@use '../../../styles/variables' as *;
+
+.sections {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.sectionHeader {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 16px;
+}
+
+.sectionTitle {
+  font-size: 20px;
+  color: var(--content-primary);
+}
+
+.count,
+.description,
+.empty {
+  font-size: 14px;
+  color: var(--content-secondary);
+}
+
+.sectionBody {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.dateField {
+  flex: 0 1 220px;
+}
+
+.today {
+  margin-bottom: 0;
+}
+
+.quickPicks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.clear {
+  align-self: flex-start;
+}
+
+.filter {
+  max-width: 320px;
+}
+
+// Read-only view.
+.viewSection {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.viewTitle {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--content-primary);
+}

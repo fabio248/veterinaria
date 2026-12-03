@@ -17,6 +17,7 @@ export const PERMISSIONS = {
   "queue:supervise": "Devolver a la cola consultas iniciadas por otra persona",
   "consultations:read": "Ver consultas e historial clínico",
   "consultations:write": "Crear y editar consultas",
+  "forms:manage": "Diseñar los formularios del expediente (agregar, retirar y ordenar campos; publicar)",
 } as const;
 
 export const PERMISSION_KEYS = Object.keys(PERMISSIONS) as PermissionKey[];
@@ -28,6 +29,7 @@ const ADMIN_ONLY_PERMISSIONS: readonly PermissionKey[] = [
   "users:manage",
   "audit:read",
   "queue:supervise",
+  "forms:manage",
 ];
 
 /**

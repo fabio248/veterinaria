@@ -52,6 +52,25 @@ export const consultationRepository = {
     return rows[0] ?? null;
   },
 
+  /**
+   * The patient's visit being attended (in progress, its queue entry in consultation), locked
+   * FOR UPDATE so concurrent links to it wait; null when there is none.
+   */
+  async lockOpenVisit(tx: AuditTx, patientId: string): Promise<string | null> {
+    const rows = await tx.$queryRaw<{ id: string }[]>`
+      SELECT v."id" FROM "visits" v
+      JOIN "queue_entries" q ON q."id" = v."queueEntryId"
+      WHERE v."patientId" = ${patientId} AND v."status" = 'IN_PROGRESS' AND q."status" = 'IN_CONSULTATION'
+      ORDER BY v."createdAt" DESC LIMIT 1
+      FOR UPDATE OF v`;
+    return rows[0]?.id ?? null;
+  },
+
+  /** Whether a consultation is already linked to the visit (at most one: unique visitId). */
+  async hasVisitConsultation(tx: AuditTx, visitId: string): Promise<boolean> {
+    return (await tx.consultation.count({ where: { visitId } })) > 0;
+  },
+
   /** The stored editable fields; call after lockForWrite so they can't change before the update. */
   findEditableFields(tx: AuditTx, id: string): Promise<ConsultationEditableFields> {
     return tx.consultation.findUniqueOrThrow({ where: { id }, select: consultationEditableSelect });

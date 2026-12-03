@@ -20,7 +20,7 @@ const { ACCOUNT_MENU_ID, ShellAccountButton, ShellAccountPanel } = await import(
 const USER = { name: 'Admin Dev', roleName: 'Administración' }
 const COOKIE = 'vet_sidebar_user-1'
 const everything = buildShellNav(() => true)
-const clinicalOnly = buildShellNav((permission: PermissionKey) => !['users:read', 'audit:read'].includes(permission))
+const clinicalOnly = buildShellNav((permission: PermissionKey) => !['users:read', 'audit:read', 'forms:manage'].includes(permission))
 
 function renderSidebar({ state = 'expanded', items = everything }: { state?: SidebarState; items?: ShellNavItem[] } = {}) {
   return render(
@@ -64,14 +64,20 @@ afterEach(() => {
 })
 
 describe('buildShellNav', () => {
-  it('adds Usuarios and Bitácora only with users:read and audit:read', () => {
-    expect(everything.map((item) => item.label)).toEqual(['Llegada', 'Cola', 'Usuarios', 'Bitácora'])
-    expect(clinicalOnly.map((item) => item.label)).toEqual(['Llegada', 'Cola'])
+  it('adds Usuarios, Bitácora and Formularios only with users:read, audit:read and forms:manage', () => {
+    expect(everything.map((item) => item.label)).toEqual(['Llegada', 'Cola', 'Expedientes', 'Usuarios', 'Bitácora', 'Formularios'])
+    expect(clinicalOnly.map((item) => item.label)).toEqual(['Llegada', 'Cola', 'Expedientes'])
     expect(buildShellNav((permission) => permission === 'audit:read').map((item) => item.label)).toEqual([
       'Llegada',
       'Cola',
       'Bitácora',
     ])
+  })
+
+  it('adds «Expedientes» third, right after «Cola», only with patients:read, as a main destination', () => {
+    const records = everything.find((item) => item.label === 'Expedientes')
+    expect(records).toEqual({ href: '/expedientes', label: 'Expedientes', icon: 'folder', group: 'main' })
+    expect(buildShellNav((permission) => permission !== 'patients:read').map((item) => item.label)).not.toContain('Expedientes')
   })
 })
 
@@ -117,7 +123,7 @@ describe('ShellSidebar', () => {
   it('shows the administration destinations only when the user may open them', () => {
     const { unmount } = renderSidebar({ items: clinicalOnly })
     const nav = screen.getByRole('navigation', { name: 'Navegación principal', ...HIDDEN })
-    expect(linkNames(nav)).toEqual(['Llegada', 'Cola'])
+    expect(linkNames(nav)).toEqual(['Llegada', 'Cola', 'Expedientes'])
     expect(screen.queryByRole('list', { name: 'Administración', ...HIDDEN })).not.toBeInTheDocument()
     unmount()
 
@@ -126,8 +132,10 @@ describe('ShellSidebar', () => {
     expect(linkNames(screen.getByRole('navigation', { name: 'Navegación principal', ...HIDDEN }))).toEqual([
       'Llegada',
       'Cola',
+      'Expedientes',
       'Usuarios',
       'Bitácora',
+      'Formularios',
     ])
   })
 
@@ -152,7 +160,8 @@ describe('ShellTabBar', () => {
     navigation.pathname = '/cola/historial'
     render(<ShellTabBar items={everything} account={account} />)
     const nav = screen.getByRole('navigation', { name: 'Navegación principal' })
-    expect(linkNames(nav)).toEqual(['Llegada', 'Cola'])
+    // «Expedientes» fits as a fourth bottom tab next to «Más» (one equal column each).
+    expect(linkNames(nav)).toEqual(['Llegada', 'Cola', 'Expedientes'])
     expect(within(nav).getByRole('link', { name: 'Cola' })).toHaveAttribute('aria-current', 'page')
     expect(within(nav).getByRole('button', { name: 'Más' })).toHaveAttribute('aria-expanded', 'false')
     expect(within(nav).getByRole('button', { name: 'Más' })).not.toHaveAccessibleDescription()
@@ -177,7 +186,7 @@ describe('ShellTabBar', () => {
 
     const sheet = screen.getByRole('dialog', { name: 'Más' })
     const destinations = within(sheet).getByRole('navigation', { name: 'Administración' })
-    expect(linkNames(destinations)).toEqual(['Usuarios', 'Bitácora'])
+    expect(linkNames(destinations)).toEqual(['Usuarios', 'Bitácora', 'Formularios'])
     expect(within(destinations).getByRole('link', { name: 'Bitácora' })).toHaveAttribute('aria-current', 'page')
     expect(within(sheet).getByRole('button', { name: 'Cerrar sesión' })).toBeInTheDocument()
 

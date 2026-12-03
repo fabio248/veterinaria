@@ -7,6 +7,16 @@ vi.mock("@/lib/auth/session", () => ({ getCurrentUser: async () => null }));
 
 const header = vi.hoisted(() => ({ getPatientClinicalHeader: vi.fn() }));
 vi.mock("../service/patient-header.service", () => ({ getPatientClinicalHeader: header.getPatientClinicalHeader }));
+// Dynamic expediente: the current form and the record's configurable fields.
+const forms = vi.hoisted(() => ({
+  form: { versionId: "0d4f2a6e-7b1c-4c8e-9a3d-5e6f7a8b9c0d", definition: { schemaVersion: 1, sections: [] } },
+  fields: { values: {}, definition: null, retired: new Map() },
+}));
+vi.mock("@/modules/forms/service/form-render", () => ({
+  loadCurrentForm: vi.fn(async () => forms.form),
+  loadRecordFields: vi.fn(async () => forms.fields),
+}));
+
 const repository = vi.hoisted(() => ({ findOpenVisitReasons: vi.fn() }));
 vi.mock("../repository/consultation.repository", () => ({ consultationRepository: repository }));
 
@@ -28,13 +38,13 @@ beforeEach(() => {
 
 describe("loadNewConsultation", () => {
   it("loads the patient header, with the session user, and no motivos when nobody is attending", async () => {
-    await expect(loadNewConsultation(user, PATIENT)).resolves.toEqual({ kind: "ok", patient, reasons: [] });
+    await expect(loadNewConsultation(user, PATIENT)).resolves.toEqual({ kind: "ok", patient, reasons: [], form: forms.form });
     expect(header.getPatientClinicalHeader).toHaveBeenCalledWith(user, PATIENT);
   });
 
   it("prefills the motivos of the attendance in progress", async () => {
     repository.findOpenVisitReasons.mockResolvedValue(["VACCINATION", "DEWORMING"]);
-    await expect(loadNewConsultation(user, PATIENT)).resolves.toEqual({ kind: "ok", patient, reasons: ["VACCINATION", "DEWORMING"] });
+    await expect(loadNewConsultation(user, PATIENT)).resolves.toEqual({ kind: "ok", patient, reasons: ["VACCINATION", "DEWORMING"], form: forms.form });
     expect(repository.findOpenVisitReasons).toHaveBeenCalledWith(PATIENT);
   });
 

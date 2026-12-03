@@ -12,6 +12,7 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   LOGIN_FAILED: "Inicio de sesión fallido",
   PASSWORD_LINK_SENT: "Envío de enlace de contraseña",
   PASSWORD_CHANGE: "Cambio de contraseña",
+  PUBLISH: "Publicación",
 };
 
 const ENTITY_LABELS: Record<string, string> = {
@@ -24,6 +25,8 @@ const ENTITY_LABELS: Record<string, string> = {
   Appointment: "Cita",
   MedicalRecord: "Expediente",
   Consultation: "Consulta clínica",
+  FormDefinition: "Formulario",
+  FormVersion: "Versión de formulario",
 };
 
 const FIELD_LABELS: Record<string, string> = {
@@ -84,6 +87,15 @@ const FIELD_LABELS: Record<string, string> = {
   clinicalDataVersion: "Versión de datos clínicos",
   physicalExam: "Examen físico",
   extraData: "Datos clínicos adicionales",
+  // Dynamic expediente (configurable fields are labelled from their form, see the bitácora page)
+  fieldValues: "Campos del formulario",
+  formVersionId: "Versión del formulario",
+  visitId: "Visita",
+  scope: "Formulario",
+  number: "Número de versión",
+  publishedAt: "Publicado",
+  publishedById: "Publicado por",
+  formId: "Formulario",
 };
 
 export function entityLabel(entityType: string): string {
