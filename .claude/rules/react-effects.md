@@ -37,6 +37,8 @@ Source: [You Might Not Need an Effect](https://react.dev/learn/you-might-not-nee
 | `useBrowserThemeColor` | the `<meta name="theme-color">` tags |
 | `useUnsavedChangesWarning` | `beforeunload` and capture-phase click/submit guards |
 | `useArrivalQueryPrefill` | `sessionStorage`, unreadable during the server render |
+| `useArrivalSearchRestore` | `sessionStorage` (the «Llegada» search kept for the tab) and DOM focus on fine-pointer devices |
+| `useQueueReturn` | `sessionStorage` and the History API (the queue's view and scroll kept across screens), plus a `scroll` listener |
 
 ## Before adding an effect
 

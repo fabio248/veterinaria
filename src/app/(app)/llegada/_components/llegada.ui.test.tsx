@@ -234,3 +234,39 @@ describe('ArrivalSearch when the summary failed to load', () => {
     expect(await screen.findByRole('link', { name: /Copito/ })).toBeInTheDocument()
   })
 })
+
+describe('ArrivalSearch kept for the tab', () => {
+  it('«Llegada» brings back the last search when the screen opens again, until it is cleared', async () => {
+    sessionStorage.clear()
+    const user = userEvent.setup()
+    const first = render(withQueryClient(<ArrivalSearch keepSearch />))
+    await user.type(screen.getByRole('searchbox'), 'copito')
+    first.unmount()
+
+    // Back from a result («Volver», browser Back): the same search, not an empty box.
+    const second = render(withQueryClient(<ArrivalSearch keepSearch />))
+    expect(await screen.findByRole('searchbox')).toHaveValue('copito')
+    expect(await screen.findByRole('link', { name: /Copito/ })).toBeInTheDocument()
+    await user.clear(screen.getByRole('searchbox'))
+    second.unmount()
+
+    render(withQueryClient(<ArrivalSearch keepSearch />))
+    expect(screen.getByRole('searchbox')).toHaveValue('')
+  })
+
+  it('a screen that reuses the search without opting in neither restores nor overwrites it', async () => {
+    sessionStorage.clear()
+    const user = userEvent.setup()
+    const llegada = render(withQueryClient(<ArrivalSearch keepSearch />))
+    await user.type(screen.getByRole('searchbox'), 'copito')
+    llegada.unmount()
+
+    const other = render(withQueryClient(<ArrivalSearch />))
+    expect(screen.getByRole('searchbox')).toHaveValue('')
+    await user.type(screen.getByRole('searchbox'), 'toby')
+    other.unmount()
+
+    render(withQueryClient(<ArrivalSearch keepSearch />))
+    expect(await screen.findByRole('searchbox')).toHaveValue('copito')
+  })
+})

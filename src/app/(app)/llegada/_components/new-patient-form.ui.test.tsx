@@ -343,3 +343,61 @@ describe('NewPatientForm steps', () => {
     expect(post).not.toHaveBeenCalled()
   })
 })
+
+describe('NewPatientForm unsaved changes', () => {
+  it('asks before «Cancelar» throws away what was typed, and stays when the answer is no', async () => {
+    const user = userEvent.setup()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    renderForm()
+    const cancel = screen.getByRole('link', { name: 'Cancelar' })
+
+    // Nothing typed: leaving is free.
+    cancel.addEventListener('click', (event) => event.preventDefault(), { once: true })
+    await user.click(cancel)
+    expect(confirm).not.toHaveBeenCalled()
+
+    await user.type(screen.getByLabelText('Nombre'), 'Kira')
+    await user.click(cancel)
+    expect(confirm).toHaveBeenCalledWith('Tienes datos sin guardar en este formulario. ¿Salir y perderlos?')
+    expect(screen.getByLabelText('Nombre')).toHaveValue('Kira')
+    confirm.mockRestore()
+  })
+
+  it('does not ask when the only data is the pet’s name brought from the search', async () => {
+    const user = userEvent.setup()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    // «Registrar nuevo paciente» after a search with no results hands the search over.
+    sessionStorage.setItem('arrival:query', 'kira')
+    renderForm()
+    expect(await screen.findByDisplayValue('Kira')).toBeInTheDocument()
+
+    const cancel = screen.getByRole('link', { name: 'Cancelar' })
+    cancel.addEventListener('click', (event) => event.preventDefault())
+    await user.click(cancel)
+    expect(confirm).not.toHaveBeenCalled()
+
+    // Changing it is a change.
+    await user.type(screen.getByLabelText('Nombre'), 'n')
+    await user.click(cancel)
+    expect(confirm).toHaveBeenCalledTimes(1)
+    confirm.mockRestore()
+  })
+
+  it('starts on the pet’s name and forgets the «Llegada» search once the arrival is saved', async () => {
+    const user = userEvent.setup()
+    sessionStorage.setItem('arrival:search', 'kira')
+    post.mockResolvedValue({ entry: { id: 'e1' } })
+    renderForm()
+    await screen.findByText('Sugerido')
+    expect(screen.getByLabelText('Nombre')).toHaveFocus()
+
+    await fillPet(user)
+    await user.click(next())
+    await fillOwner(user)
+    await user.click(next())
+    await user.click(screen.getByText('Vacunas'))
+    await save(user)
+    await vi.waitFor(() => expect(replace).toHaveBeenCalled())
+    expect(sessionStorage.getItem('arrival:search')).toBeNull()
+  })
+})

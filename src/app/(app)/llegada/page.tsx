@@ -38,6 +38,7 @@ export default async function ArrivalPage() {
   const summary = loadTodaySummary(user)
   return (
     <ArrivalSearch
+      keepSearch
       subtitle={
         <>
           {formatWeekdayDate(new Date().toISOString())}

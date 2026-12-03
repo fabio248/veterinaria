@@ -18,9 +18,10 @@ import { arrivalQueries } from '@/modules/arrival/query/arrival.query'
 import type { SearchResult } from '@/modules/arrival/schema/search.schema'
 
 import styles from './arrival-search.module.scss'
-import { rememberArrivalQuery } from './handoff'
+import { rememberArrivalQuery, saveArrivalSearch } from './handoff'
 import { SearchResultRow } from './SearchResultRow'
 import { RegisterNewPatientLink } from './RegisterNewPatientLink'
+import { useArrivalSearchRestore } from './useArrivalSearchRestore'
 
 const DEBOUNCE_MS = 250
 const SKELETON_AFTER_MS = 300
@@ -48,9 +49,14 @@ type ArrivalSearchProps = {
   subtitle?: ReactNode
   /** Shown under the search while the box is empty («today» dashboard); typing replaces it with results. */
   dashboard?: ReactNode
+  /**
+   * Keep the search for the tab and bring it back when the screen opens again (focused on desktop).
+   * Only «Llegada» opts in: other screens that reuse the search never read or overwrite it.
+   */
+  keepSearch?: boolean
 }
 
-export function ArrivalSearch({ subtitle, dashboard }: ArrivalSearchProps = {}) {
+export function ArrivalSearch({ subtitle, dashboard, keepSearch = false }: ArrivalSearchProps = {}) {
   const [query, setQuery] = useState('')
   const [focused, setFocused] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -58,6 +64,13 @@ export function ArrivalSearch({ subtitle, dashboard }: ArrivalSearchProps = {}) 
   const hintId = useId()
   const resultsId = useId()
   const online = useOnlineStatus()
+
+  // «Llegada»: back from a result, the same search is still there (and focused on desktop).
+  useArrivalSearchRestore(inputRef, setQuery, keepSearch)
+  const updateQuery = (next: string) => {
+    setQuery(next)
+    if (keepSearch) saveArrivalSearch(next.trim() ? next : '')
+  }
 
   const debounced = useDebouncedValue(query.trim(), DEBOUNCE_MS)
   const searchable = isSearchable(debounced)
@@ -92,12 +105,12 @@ export function ArrivalSearch({ subtitle, dashboard }: ArrivalSearchProps = {}) 
   const today = clinicToday()
 
   const clear = () => {
-    setQuery('')
+    updateQuery('')
     inputRef.current?.focus()
   }
 
   const cancel = () => {
-    setQuery('')
+    updateQuery('')
     inputRef.current?.blur()
   }
 
@@ -138,7 +151,7 @@ export function ArrivalSearch({ subtitle, dashboard }: ArrivalSearchProps = {}) 
             ref={inputRef}
             type="search"
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => updateQuery(event.target.value)}
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
             placeholder={copy.placeholder}

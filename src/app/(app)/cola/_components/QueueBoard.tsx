@@ -31,6 +31,7 @@ import { EntryDetail, type QueueViewer } from './EntryDetail'
 import styles from './queue-board.module.scss'
 import { QueueRow } from './QueueRow'
 import { ALL_VIEWS, allEntries, entriesFor, nextToCall, PRIMARY_VIEWS, SECONDARY_VIEWS } from './queue-views'
+import { useQueueReturn } from './useQueueReturn'
 
 /** Wait minutes only change once a minute: the board doesn't need a per-second clock. */
 const WAIT_TICK_MS = 30_000
@@ -65,6 +66,8 @@ export function QueueBoard({ viewer }: QueueBoardProps) {
   const viewParam = searchParams.get('ver')
   /** The filter on, or null for the whole day (the default): waiting, then in consultation, then done. */
   const view: QueueView | null = ALL_VIEWS.includes(viewParam as QueueView) ? (viewParam as QueueView) : null
+  // Coming back from another screen keeps the view and scroll the queue was left on.
+  useQueueReturn(pathname, searchParams.toString())
 
   // The page fetched the snapshot on the server and hydrated it: this never suspends on first load.
   const queue = useSuspenseQuery(queueQueries.today())

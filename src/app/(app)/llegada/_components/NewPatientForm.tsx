@@ -24,6 +24,7 @@ import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useElapsedFlag } from '@/hooks/useElapsedFlag'
 import { useFocusRequest } from '@/hooks/useFocusRequest'
 import { useRequestKey } from '@/hooks/useRequestKey'
+import { useUnsavedChangesWarning } from '@/hooks/useUnsavedChangesWarning'
 import { newPatientCopy as copy } from '@/i18n/es/arrival'
 import { SEX_OPTION_LABEL, SPECIES_LABEL } from '@/i18n/es/enums'
 import { errorMessage } from '@/i18n/es/errors'
@@ -59,6 +60,7 @@ import {
   validateVisitFields,
   type VisitFieldsValue,
 } from './TodayVisitFields'
+import { clearArrivalSearch } from './handoff'
 import { useArrivalQueryPrefill } from './useArrivalQueryPrefill'
 
 const AVAILABILITY_DEBOUNCE_MS = 400
@@ -206,6 +208,8 @@ export function NewPatientForm({ initialOwner }: { initialOwner: LinkedOwner | n
       void queryClient.invalidateQueries({ queryKey: patientKeys.all })
       void queryClient.invalidateQueries({ queryKey: arrivalKeys.all })
       void queryClient.invalidateQueries({ queryKey: queueKeys.all })
+      // Registered: «Siguiente llegada» starts with an empty search.
+      clearArrivalSearch()
       router.replace(ROUTES.arrivalTicket(result.entry.id))
     },
     onError: (error) => {
@@ -279,10 +283,14 @@ export function NewPatientForm({ initialOwner }: { initialOwner: LinkedOwner | n
     },
   })
   const { values, setFieldValue } = formik
+  // Typed data is lost on leaving: ask first (until the save succeeds and we move to the ticket).
+  const unsaved = formik.dirty && !mutation.isSuccess
+  useUnsavedChangesWarning(unsaved, unsaved ? formCopy.leavePrompt : null)
 
   // Start from what the user searched for, if it looked like a pet's name (no digits: those are
   // phones or file numbers).
-  useArrivalQueryPrefill((petName) => void setFieldValue('petName', petName, false))
+  // It becomes the form's starting point, not a change: leaving without typing anything doesn't ask.
+  useArrivalQueryPrefill((petName) => formik.resetForm({ values: { ...formik.values, petName } }))
 
   // «¿Ya está registrado?» while typing the owner: exact phone / DUI, only for complete values.
   const lookupPhone = useDebouncedValue(linkedOwner ? '' : (canonicalPhone(values.ownerPhone) ?? ''), AVAILABILITY_DEBOUNCE_MS)
@@ -449,7 +457,7 @@ export function NewPatientForm({ initialOwner }: { initialOwner: LinkedOwner | n
   )
 
   return (
-    <form ref={formRef} className={styles['new-patient-form']} onSubmit={submit} noValidate>
+    <form ref={formRef} className={styles['new-patient-form']} onSubmit={submit} noValidate data-unsaved-changes-scope="">
       <header className={styles['new-patient-form__header']}>
         <div className={styles['new-patient-form__title-row']}>
           <IconButtonLink href={ROUTES.arrival} icon="close" label={copy.cancel} />
@@ -510,6 +518,8 @@ export function NewPatientForm({ initialOwner }: { initialOwner: LinkedOwner | n
         <Field label={copy.petName} required error={errorFor('petName')}>
           <Input
             name="petName"
+            // The file number is pre-filled with a suggestion; the pet's name is the first thing to type.
+            autoFocus
             autoComplete="off"
             autoCapitalize="words"
             maxLength={60}

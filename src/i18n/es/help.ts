@@ -181,6 +181,7 @@ export const helpSections: HelpSection[] = [
           'Escribe el nombre de la mascota, el del propietario, el DUI, el teléfono o el nº de expediente. La búsqueda arranca sola al dejar de escribir y tolera errores de tipeo.',
           'Toca el resultado correcto para continuar. Si hay varias mascotas con el mismo nombre, confirma con el propietario o el teléfono.',
           'Si buscas por el propietario (nombre, teléfono o DUI), debajo de sus mascotas aparece «Nueva mascota para …». Úsalo cuando trae una mascota que todavía no está registrada: el registro empieza con ese propietario ya elegido.',
+          'Si abres un resultado equivocado y regresas, tu búsqueda sigue ahí. Se borra cuando registras la llegada o cierras sesión.',
         ],
         image: { name: '03-buscar-paciente', alt: 'Resultados de búsqueda para Canela, con cinco pacientes del mismo nombre' },
         marks: [
@@ -212,6 +213,11 @@ export const helpSections: HelpSection[] = [
           {
             tone: 'info',
             text: 'Si la mascota ya está en la cola de hoy, la app te avisa y el botón cambia a «Agregar otra vez». Úsalo solo si de verdad necesita un segundo turno.',
+          },
+          {
+            tone: 'warning',
+            title: 'Si sales sin guardar',
+            text: 'Si ya escribiste algo y sales del formulario (con la flecha de regreso, el menú o «Cerrar sesión»), la app te pregunta antes de descartarlo. Si recargas la página, el navegador también te avisa.',
           },
         ],
       },
@@ -259,6 +265,11 @@ export const helpSections: HelpSection[] = [
             tone: 'info',
             title: 'Sobre el nº de expediente',
             text: 'No se puede repetir, se guarda en mayúsculas y admite hasta 20 caracteres. El número de un paciente eliminado no se vuelve a usar.',
+          },
+          {
+            tone: 'warning',
+            title: 'Si sales sin guardar',
+            text: 'Si ya escribiste algo y tocas «Cancelar», el menú o «Cerrar sesión», la app te pregunta antes de descartar los datos. Si recargas la página, el navegador también te avisa.',
           },
         ],
       },
@@ -317,6 +328,7 @@ export const helpSections: HelpSection[] = [
         body: [
           'Al abrir la cola ves todo el día: primero los pacientes en espera (las emergencias arriba, después el orden de llegada), luego los que están en atención y al final los atendidos. La lista se actualiza sola cada pocos segundos, así que varias personas pueden trabajar en ella a la vez.',
           'Para ver solo un grupo, toca «En espera», «En atención» o «Atendidos». Tócalo otra vez para volver a ver todos.',
+          'Si vas a otra pantalla (por ejemplo, a registrar una llegada o a un expediente) y regresas a «Cola», la encuentras con el mismo grupo y en el mismo lugar de la lista.',
         ],
         image: { name: '09-cola', alt: 'Cola de hoy con una emergencia al inicio y cinco pacientes en espera' },
         marks: [

@@ -9,6 +9,7 @@ import { Alert, Button, Card, IconButtonLink, InlineMessage } from '@/components
 import type { PatientSex, PatientSpecies, QueueStatus } from '@/generated/prisma/enums'
 import { useElapsedFlag } from '@/hooks/useElapsedFlag'
 import { useRequestKey } from '@/hooks/useRequestKey'
+import { useUnsavedChangesWarning } from '@/hooks/useUnsavedChangesWarning'
 import { arrivalSearchCopy, attachCopy as copy, newPatientCopy } from '@/i18n/es/arrival'
 import { SPECIES_LABEL, TODAY_ENTRY_LABEL } from '@/i18n/es/enums'
 import { errorMessage } from '@/i18n/es/errors'
@@ -26,6 +27,7 @@ import { queueKeys } from '@/modules/queue/query/queue.query'
 import type { ArrivalResult } from '@/modules/queue/schema/queue.schema'
 
 import styles from './attach-form.module.scss'
+import { clearArrivalSearch } from './handoff'
 import {
   EMPTY_VISIT_FIELDS,
   TodayVisitFields,
@@ -72,6 +74,8 @@ export function AttachForm({ patient, owner, companions, activeEntries }: Attach
       // A new turn: the queue and searches (which show «en la cola») changed.
       void queryClient.invalidateQueries({ queryKey: queueKeys.all })
       void queryClient.invalidateQueries({ queryKey: arrivalKeys.searches() })
+      // Registered: «Siguiente llegada» starts with an empty search.
+      clearArrivalSearch()
       router.replace(ROUTES.arrivalTicket(result.entry.id))
     },
     onError: (error) => {
@@ -81,6 +85,9 @@ export function AttachForm({ patient, owner, companions, activeEntries }: Attach
     },
   })
   const isSlow = useElapsedFlag(mutation.isPending, SLOW_AFTER_MS)
+  // Typed data is lost on leaving: ask first (until the save succeeds and we move to the ticket).
+  const unsaved = JSON.stringify(fields) !== JSON.stringify(EMPTY_VISIT_FIELDS) && !mutation.isSuccess
+  useUnsavedChangesWarning(unsaved, unsaved ? formCopy.leavePrompt : null)
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault()
@@ -108,7 +115,7 @@ export function AttachForm({ patient, owner, companions, activeEntries }: Attach
   ].filter(Boolean)
 
   return (
-    <form className={styles['attach-form']} onSubmit={submit} noValidate>
+    <form className={styles['attach-form']} onSubmit={submit} noValidate data-unsaved-changes-scope="">
       <header className={styles['attach-form__header']}>
         <IconButtonLink href={ROUTES.arrival} icon="arrow-left" label={copy.back} />
         <h1 className={styles['attach-form__title']}>{copy.title}</h1>
