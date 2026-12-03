@@ -12,14 +12,15 @@ export function FieldsBlock({ view, columns = 2 }: { view: FieldsView; columns?:
     <View>
       {view.sections.map((section) => (
         <View key={section.title} style={{ marginBottom: 4 }}>
-          <SubHeading>{section.title}</SubHeading>
-          <Fields items={section.items} columns={columns} />
+          <Fields heading={section.title} items={section.items} columns={columns} />
         </View>
       ))}
       {view.retired.length > 0 ? (
         <View style={{ marginTop: 4 }}>
-          <SubHeading>{patientReportCopy.retired}</SubHeading>
-          <Muted>{patientReportCopy.retiredNote}</Muted>
+          <View wrap={false}>
+            <SubHeading>{patientReportCopy.retired}</SubHeading>
+            <Muted>{patientReportCopy.retiredNote}</Muted>
+          </View>
           <Fields items={view.retired} columns={columns} />
         </View>
       ) : null}
@@ -39,26 +40,26 @@ export function ConsultationBlock({ view }: { view: ConsultationView }) {
         <Note tone="info">{view.closed ? copy.closedNote : copy.draftNote}</Note>
       </View>
 
-      <SubHeading>{copy.vitals}</SubHeading>
-      <Fields items={view.vitals} columns={4} />
+      <Fields heading={copy.vitals} items={view.vitals} columns={4} />
 
       {view.preventive ? (
         <View style={{ marginTop: 4 }}>
-          <SubHeading>{copy.preventive}</SubHeading>
-          <Fields items={view.preventive} columns={3} />
+          <Fields heading={copy.preventive} items={view.preventive} columns={3} />
         </View>
       ) : null}
 
       <View style={{ marginTop: 4 }}>
-        <SubHeading>{copy.soap}</SubHeading>
-        <Blocks items={view.soap} />
+        <Blocks heading={copy.soap} items={view.soap} />
       </View>
 
-      <SubHeading>{view.exam.meta ? `${copy.exam} · ${view.exam.meta}` : copy.exam}</SubHeading>
       {view.exam.entries.length === 0 ? (
-        <Muted>{copy.examEmpty}</Muted>
+        <View wrap={false}>
+          <SubHeading>{copy.exam}</SubHeading>
+          <Muted>{copy.examEmpty}</Muted>
+        </View>
       ) : (
         <View style={{ marginBottom: 4 }}>
+          <SubHeading>{view.exam.meta ? `${copy.exam} · ${view.exam.meta}` : copy.exam}</SubHeading>
           <DataTable
             columns={[
               { header: "Sistema", width: 2 },
@@ -84,8 +85,7 @@ export function ConsultationBlock({ view }: { view: ConsultationView }) {
 
       {view.legacy ? (
         <View style={{ marginTop: 4 }}>
-          <SubHeading>{copy.legacy}</SubHeading>
-          <Blocks items={view.legacy} />
+          <Blocks heading={copy.legacy} items={view.legacy} />
         </View>
       ) : null}
     </View>

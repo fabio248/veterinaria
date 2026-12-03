@@ -78,6 +78,7 @@ const styles = StyleSheet.create({
   value: { fontSize: S.body },
   muted: { color: C.muted },
   block: { marginBottom: 6 },
+  subHeading: { fontFamily: F.bold, fontSize: S.label, color: C.muted, textTransform: "uppercase", marginTop: 4, marginBottom: 3 },
   blockValue: { fontSize: S.body },
   table: { borderTopWidth: 0.5, borderTopColor: C.ruleStrong },
   tableHeader: {
@@ -107,8 +108,22 @@ const NOTE_TONES = {
 } as const;
 
 /** Text that only ever holds characters the font can draw. */
-export function PdfText({ children, style, fixed }: { children: string | number | null | undefined; style?: TextProps["style"]; fixed?: boolean }) {
-  return <Text style={style} fixed={fixed}>{pdfText(children === null || children === undefined ? "" : String(children))}</Text>;
+export function PdfText({
+  children,
+  style,
+  fixed,
+  minPresenceAhead,
+}: {
+  children: string | number | null | undefined;
+  style?: TextProps["style"];
+  fixed?: boolean;
+  minPresenceAhead?: number;
+}) {
+  return (
+    <Text style={style} fixed={fixed} minPresenceAhead={minPresenceAhead}>
+      {pdfText(children === null || children === undefined ? "" : String(children))}
+    </Text>
+  );
 }
 
 export type ReportMeta = {
@@ -190,43 +205,88 @@ export function Section({ title, meta, children, breakBefore = false }: { title:
   );
 }
 
-/** A small uppercase heading inside a section (a form section, a block of the consultation). */
+/**
+ * A small uppercase heading inside a section (a form section, a block of the consultation). Before
+ * `Fields` or `Blocks`, pass it as their `heading` instead: they draw it inside their first
+ * unbreakable row, so it never ends a page alone (`minPresenceAhead` doesn't hold it to a row that
+ * can't split).
+ */
 export function SubHeading({ children }: { children: string }) {
   return (
-    <View minPresenceAhead={28} wrap={false}>
-      <PdfText style={[styles.label, { marginTop: 4, marginBottom: 3 }]}>{children}</PdfText>
-    </View>
+    <PdfText style={styles.subHeading} minPresenceAhead={60}>
+      {children}
+    </PdfText>
   );
 }
 
 export type FieldItem = { label: string; value: string | null; tone?: "alert" | "warning" };
 
-/** Short label/value pairs in a grid (`columns` per row). Empty values read «Sin registrar». */
-export function Fields({ items, columns = 3, empty = common.notRecorded }: { items: FieldItem[]; columns?: number; empty?: string }) {
-  const width = `${100 / columns}%`;
+function FieldCell({ item, width, empty }: { item: FieldItem; width: string; empty: string }) {
   return (
-    <View style={styles.fields}>
-      {items.map((item, index) => (
-        <View key={`${item.label}-${index}`} style={[styles.field, { width }]} wrap={false}>
-          <PdfText style={styles.label}>{item.label}</PdfText>
-          <PdfText style={[styles.value, item.value === null ? styles.muted : {}, item.tone ? { color: item.tone === "alert" ? C.alert : C.warning, fontFamily: F.bold } : {}]}>
-            {item.value ?? empty}
-          </PdfText>
-        </View>
-      ))}
+    <View style={[styles.field, { width }]} wrap={false}>
+      <PdfText style={styles.label}>{item.label}</PdfText>
+      <PdfText style={[styles.value, item.value === null ? styles.muted : {}, item.tone ? { color: item.tone === "alert" ? C.alert : C.warning, fontFamily: F.bold } : {}]}>
+        {item.value ?? empty}
+      </PdfText>
     </View>
   );
 }
 
-/** Long label/value pairs, one per line block (SOAP notes, long answers). Long text flows across pages. */
-export function Blocks({ items, empty = common.notRecorded }: { items: FieldItem[]; empty?: string }) {
+/**
+ * Short label/value pairs in a grid (`columns` per row). Empty values read «Sin registrar». A
+ * `heading` is kept on the same page as the first row.
+ */
+export function Fields({ items, columns = 3, empty = common.notRecorded, heading }: { items: FieldItem[]; columns?: number; empty?: string; heading?: string }) {
+  const width = `${100 / columns}%`;
+  const first = heading ? items.slice(0, columns) : [];
+  const rest = heading ? items.slice(columns) : items;
+  return (
+    <View>
+      {heading ? (
+        <View wrap={false}>
+          <PdfText style={styles.subHeading}>{heading}</PdfText>
+          <View style={styles.fields}>
+            {first.map((item, index) => (
+              <FieldCell key={`${item.label}-${index}`} item={item} width={width} empty={empty} />
+            ))}
+          </View>
+        </View>
+      ) : null}
+      {rest.length > 0 ? (
+        <View style={styles.fields}>
+          {rest.map((item, index) => (
+            <FieldCell key={`${item.label}-${index}`} item={item} width={width} empty={empty} />
+          ))}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** About a third of a page: a value this long may split across pages. */
+function isLongBlock(value: string | null) {
+  return value !== null && (value.length > 900 || value.split("\n").length > 12);
+}
+
+/**
+ * Long label/value pairs, one per line block (SOAP notes, long answers). A short block never splits;
+ * a long one flows across pages. A `heading` is drawn inside the first block, so they stay together.
+ */
+export function Blocks({ items, empty = common.notRecorded, heading }: { items: FieldItem[]; empty?: string; heading?: string }) {
   return (
     <View>
       {items.map((item, index) => (
-        <View key={`${item.label}-${index}`} style={styles.block}>
-          <View minPresenceAhead={20} wrap={false}>
-            <PdfText style={styles.label}>{item.label}</PdfText>
-          </View>
+        // The label is a plain Text with `minPresenceAhead`: a wrap={false} View around it overlaps
+        // the value when it is pushed to the next page.
+        <View key={`${item.label}-${index}`} style={styles.block} wrap={isLongBlock(item.value)}>
+          {heading && index === 0 ? (
+            <PdfText style={styles.subHeading} minPresenceAhead={40}>
+              {heading}
+            </PdfText>
+          ) : null}
+          <PdfText style={styles.label} minPresenceAhead={24}>
+            {item.label}
+          </PdfText>
           <PdfText style={[styles.blockValue, item.value === null ? styles.muted : {}]}>{item.value ?? empty}</PdfText>
         </View>
       ))}
