@@ -79,4 +79,12 @@ export const API_ROUTES = {
   queueEntryMove: (entryId: string) => `/api/queue/entries/${encodeURIComponent(entryId)}/move`,
   queueEntryAction: (entryId: string, action: string) =>
     `/api/queue/entries/${encodeURIComponent(entryId)}/${action}`,
+  /** PDF reports (downloads). Ids only: no names or filters in these URLs. */
+  reports: {
+    patientRecord: (patientId: string) => `/api/reports/patients/${encodeURIComponent(patientId)}`,
+    consultation: (consultationId: string) => `/api/reports/consultations/${encodeURIComponent(consultationId)}`,
+    /** POST: the bitácora filters travel in the body (the «ID del registro» filter may be an email). */
+    auditLog: '/api/reports/audit-log',
+    dailyQueue: '/api/reports/queue/today',
+  },
 } as const

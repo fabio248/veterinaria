@@ -38,6 +38,7 @@ import {
   encodeConsultationCursor,
   listPatientConsultationsSchema,
   parseConsultationInput,
+  patientIdSchema,
   pickConsultationChanges,
   updateConsultationDraftSchema,
   type ConsultationChanges,
@@ -110,6 +111,27 @@ export async function getConsultationById(actor: SessionUser, id: unknown): Prom
   const consultation = await consultationRepository.findActiveDetail(consultationId);
   if (!consultation) throw new ConsultationNotFoundError(consultationId);
   return consultation;
+}
+
+/**
+ * Every active consultation of a patient with its full clinical content, newest first, up to
+ * `limit` (one more is read to tell whether there were more). For the printed expediente;
+ * screens use the paginated summaries below. Missing patient: PATIENT_NOT_FOUND.
+ * Permission: CONSULTATION_PERMISSIONS.read.
+ */
+export async function listPatientConsultationDetails(
+  actor: SessionUser,
+  patientId: unknown,
+  { limit }: { limit: number },
+): Promise<{ consultations: ConsultationDetail[]; capped: boolean }> {
+  authorize(actor, CONSULTATION_PERMISSIONS.read);
+  const id = parseConsultationInput(patientIdSchema, patientId);
+  const [patient, rows] = await Promise.all([
+    consultationRepository.findPatientState(id),
+    consultationRepository.listActiveDetailsForPatient(id, limit + 1),
+  ]);
+  if (!patient) throw new ConsultationPatientNotFoundError(id);
+  return { consultations: rows.slice(0, limit), capped: rows.length > limit };
 }
 
 /**

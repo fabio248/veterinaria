@@ -105,6 +105,19 @@ export const consultationRepository = {
   },
 
   /**
+   * A patient's active consultations with every clinical field (the printed expediente), newest
+   * first like the history. `take` is a technical cap.
+   */
+  listActiveDetailsForPatient(patientId: string, take: number): Promise<ConsultationDetail[]> {
+    return prisma.consultation.findMany({
+      where: { patientId, deletedAt: null },
+      orderBy: [{ attendedAt: "desc" }, { id: "desc" }],
+      take,
+      select: consultationDetailSelect,
+    });
+  },
+
+  /**
    * Whether the patient exists and is active, deactivated patients included
    * (their history stays readable). Read-only access to the patients table;
    * the patients module's repository hides deactivated rows, so it can't

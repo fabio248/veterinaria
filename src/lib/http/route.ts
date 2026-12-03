@@ -62,6 +62,8 @@ export function route<TBody = undefined, TOut = unknown>(options: RouteOptions<T
         Object.entries(rawParams).map(([key, value]) => [key, Array.isArray(value) ? value.join('/') : value]),
       )
       const result = await options.handler({ user, body, params, request })
+      // A handler that builds its own response (a PDF download) sends it as is.
+      if (result instanceof Response) return result
       return NextResponse.json(result, { status: options.status ?? 200, headers: NO_STORE })
     } catch (error) {
       if (error instanceof z.ZodError) {
