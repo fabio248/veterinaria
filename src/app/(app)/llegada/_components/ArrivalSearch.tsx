@@ -2,13 +2,14 @@
 
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
-import { useId, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useId, useRef, useState, type ReactNode } from 'react'
 
 import { Alert, Button, ButtonLink, Icon, ListSkeleton } from '@/components/ui'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useElapsedFlag } from '@/hooks/useElapsedFlag'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 import { arrivalSearchCopy, recordSearchCopy } from '@/i18n/es/arrival'
+import { hasFinePointer } from '@/lib/dom/focus-on-mount'
 import { keepFocus } from '@/lib/dom/keep-focus'
 import { ROUTES } from '@/lib/routes'
 import { normalizeText } from '@/lib/text/normalize'
@@ -62,6 +63,15 @@ export function ArrivalSearch({ mode = 'arrival', subtitle, dashboard }: Arrival
   const [query, setQuery] = useState('')
   const [focused, setFocused] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
+  // «Expedientes» is only a search: on desktop it opens ready to type. Not on phones, where focus
+  // would pop the keyboard over the screen. A stable ref callback, so it runs once, on mount.
+  const setInput = useCallback(
+    (element: HTMLInputElement | null) => {
+      inputRef.current = element
+      if (element && records && hasFinePointer()) element.focus()
+    },
+    [records],
+  )
   const helperId = useId()
   const hintId = useId()
   const resultsId = useId()
@@ -144,7 +154,7 @@ export function ArrivalSearch({ mode = 'arrival', subtitle, dashboard }: Arrival
             <path d="m20 20-3.5-3.5" />
           </svg>
           <input
-            ref={inputRef}
+            ref={setInput}
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
@@ -155,8 +165,6 @@ export function ArrivalSearch({ mode = 'arrival', subtitle, dashboard }: Arrival
             autoComplete="off"
             autoCorrect="off"
             spellCheck={false}
-            // «Expedientes» is only a search: ready to type on open. (Llegada keeps its dashboard in view.)
-            autoFocus={records}
             aria-describedby={subtitle !== undefined && idle ? `${hintId} ${helperId}` : helperId}
             aria-controls={resultsId}
             className={styles['arrival-search__input']}
