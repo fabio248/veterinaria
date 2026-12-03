@@ -31,6 +31,13 @@
   gap: 2px;
 }
 
+// «Resumen del día (PDF)» after the lists: a quiet way out, not a main action.
+.queue-board__report {
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+}
+
 .queue-board__title {
   font-size: 26px;
 }

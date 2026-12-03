@@ -14,7 +14,8 @@ import { SEX_LABEL, SPECIES_LABEL, VISIT_REASON_LABEL } from '@/i18n/es/enums'
 import { formatAge } from '@/i18n/es/format'
 import { patientRecordCopy as recordText } from '@/i18n/es/patient-record'
 import { recordCopy as copy } from '@/i18n/es/queue'
-import { ROUTES } from '@/lib/routes'
+import { patientReportCopy, reportButtonCopy } from '@/i18n/es/reports'
+import { API_ROUTES, ROUTES } from '@/lib/routes'
 import { clinicToday } from '@/lib/time/clinic-date'
 import { CONSULTATION_PERMISSIONS } from '@/modules/consultations/constants'
 import { LatestConsultationCard } from '@/modules/consultations/components/latest/LatestConsultationCard'
@@ -22,6 +23,7 @@ import { loadLatestConsultation } from '@/modules/consultations/loaders/latest-c
 import { ageInMonths } from '@/modules/patients/age'
 import { maskPhone } from '@/modules/people/phone'
 import { patientService } from '@/modules/patients/service/patient.service'
+import { PdfDownloadButton } from '@/modules/reports/components/PdfDownloadButton'
 
 import { FileNumberEditor } from './_components/FileNumberEditor'
 import { RecordActions } from './_components/RecordActions'
@@ -111,6 +113,15 @@ export default async function PatientRecordPage({ params, searchParams }: PagePr
         eyebrow={<FileNumberEditor patientId={patient.id} fileNumber={patient.fileNumber} />}
         title={patient.name}
         description={patient.breed ? `${species} · ${patient.breed}` : species}
+        actions={
+          // The clinical history is added on the server only with consultations:read.
+          <PdfDownloadButton
+            path={API_ROUTES.reports.patientRecord(patient.id)}
+            label={reportButtonCopy.patientRecord}
+            fallbackFileName={patientReportCopy.fileName(patient.fileNumber)}
+            size="sm"
+          />
+        }
       />
 
       <DescriptionList

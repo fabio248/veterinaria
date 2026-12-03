@@ -1,5 +1,7 @@
 import { Alert, BackLink, ButtonLink, Card, CardHeader, DescriptionList, Icon, PageHeader, PageSection } from "@/components/ui";
-import { ROUTES } from "@/lib/routes";
+import { API_ROUTES, ROUTES } from "@/lib/routes";
+import { consultationReportCopy, reportButtonCopy } from "@/i18n/es/reports";
+import { PdfDownloadButton } from "@/modules/reports/components/PdfDownloadButton";
 import { PHYSICAL_EXAM_STATUS } from "../../constants";
 import type { DetailLoadResult } from "../../loaders/detail.loader";
 import type { ConsultationDetail } from "../../types";
@@ -75,11 +77,19 @@ function DetailContent({ consultation, patient, canEdit, fields }: Omit<Extract<
           </>
         }
         actions={
-          canEdit ? (
-            <ButtonLink href={ROUTES.clinical.edit(consultation.id)} iconStart="edit">
-              Editar borrador
-            </ButtonLink>
-          ) : undefined
+          <>
+            {canEdit ? (
+              <ButtonLink href={ROUTES.clinical.edit(consultation.id)} iconStart="edit">
+                Editar borrador
+              </ButtonLink>
+            ) : null}
+            <PdfDownloadButton
+              path={API_ROUTES.reports.consultation(consultation.id)}
+              label={reportButtonCopy.consultation}
+              fallbackFileName={consultationReportCopy.fileName(null, consultation.attendedAt.toISOString().slice(0, 10))}
+              icon="print"
+            />
+          </>
         }
       />
 

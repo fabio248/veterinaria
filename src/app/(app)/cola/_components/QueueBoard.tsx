@@ -18,6 +18,7 @@ import { deleteCopy } from '@/i18n/es/arrival'
 import { errorMessage } from '@/i18n/es/errors'
 import { formatTime } from '@/i18n/es/format'
 import { QUEUE_VIEW, QUEUE_VIEW_EMPTY, QUEUE_VIEW_LABEL, queueCopy as copy, type QueueView } from '@/i18n/es/queue'
+import { dailyQueueReportCopy, reportButtonCopy } from '@/i18n/es/reports'
 import { ERROR_CODE } from '@/lib/errors'
 import { api, ApiRequestError } from '@/lib/http/api-client'
 import { API_ROUTES, ROUTES } from '@/lib/routes'
@@ -26,6 +27,7 @@ import { arrivalKeys } from '@/modules/arrival/query/arrival.query'
 import { patientKeys } from '@/modules/patients/query/patient.query'
 import { queueKeys, queueQueries } from '@/modules/queue/query/queue.query'
 import type { QueueActionResult, QueueEntryView } from '@/modules/queue/schema/queue.schema'
+import { PdfDownloadButton } from '@/modules/reports/components/PdfDownloadButton'
 
 import { EntryDetail, type QueueViewer } from './EntryDetail'
 import styles from './queue-board.module.scss'
@@ -432,6 +434,17 @@ export function QueueBoard({ viewer }: QueueBoardProps) {
         ) : (
           renderList(entries)
         )}
+
+        {/* The day as a printable report: everything above, every state, with totals. */}
+        <div className={styles['queue-board__report']}>
+          <PdfDownloadButton
+            path={API_ROUTES.reports.dailyQueue}
+            label={reportButtonCopy.dailyQueue}
+            fallbackFileName={dailyQueueReportCopy.fileName(snapshot.clinicDate)}
+            variant="ghost"
+            size="sm"
+          />
+        </div>
       </div>
 
       {selected ? (

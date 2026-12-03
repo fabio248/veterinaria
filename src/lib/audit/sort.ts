@@ -19,6 +19,7 @@ export {
   AUDIT_SORT_KEYS,
   AUDIT_SORT_PARAMS,
   DEFAULT_AUDIT_SORT,
+  auditExportBody,
   auditLogHref,
   isDefaultAuditSort,
   type AuditSort,

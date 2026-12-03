@@ -5,10 +5,13 @@ import { CLINIC_TIME_ZONE, parseAuditLogFilters } from "@/lib/audit/filters";
 import { AUDIT_ACTION_LABELS, entityLabel } from "@/lib/audit/labels";
 import { listAuditActors, listAuditEntityTypes, listAuditLog, roleNamesById } from "@/lib/audit/queries";
 import { recordKey, resolveRecordLabels } from "@/lib/audit/record-labels";
-import { auditLogHref, parseAuditLogSort, type AuditSort } from "@/lib/audit/sort";
+import { auditExportBody, auditLogHref, parseAuditLogSort, type AuditSort } from "@/lib/audit/sort";
 import type { AuditAction, AuditChanges, AuditLogEntry } from "@/lib/audit/types";
 import { can, requirePagePermission } from "@/lib/auth/authorize";
-import { ROUTES } from "@/lib/routes";
+import { API_ROUTES, ROUTES } from "@/lib/routes";
+import { clinicToday } from "@/lib/time/clinic-date";
+import { auditReportCopy, reportButtonCopy } from "@/i18n/es/reports";
+import { PdfDownloadButton } from "@/modules/reports/components/PdfDownloadButton";
 import { activeFilterChips } from "./active-filters";
 import { AuditFilters } from "./AuditFilters";
 import { AuditPhoneToolbar } from "./AuditPhoneToolbar";
@@ -136,7 +139,20 @@ export default async function AuditLogPage({ searchParams }: PageProps<"/adminis
 
   return (
     <PageContainer width="lg">
-      <PageHeader title="Bitácora" description="Registro de cambios. Horas en hora de El Salvador." />
+      <PageHeader
+        title="Bitácora"
+        description="Registro de cambios. Horas en hora de El Salvador."
+        actions={
+          // Every page of these filters, not only the one on screen. The filters go in the body.
+          <PdfDownloadButton
+            path={API_ROUTES.reports.auditLog}
+            body={auditExportBody({ filters, sort })}
+            label={reportButtonCopy.auditLog}
+            fallbackFileName={auditReportCopy.fileName(clinicToday())}
+            size="sm"
+          />
+        }
+      />
 
       <AuditPhoneToolbar
         filters={filters}

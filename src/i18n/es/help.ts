@@ -327,6 +327,30 @@ export const helpSections: HelpSection[] = [
           },
         ],
       },
+      {
+        title: 'Descarga el expediente en PDF',
+        body: [
+          'En el expediente, presiona «Descargar expediente (PDF)». Mientras se prepara, el botón dice «Generando PDF…»; después el archivo se descarga y lo puedes imprimir o guardar.',
+          'Incluye los datos del paciente, el propietario (con el teléfono oculto, como en pantalla) y los «Datos adicionales del paciente» con las preguntas tal como se respondieron.',
+        ],
+        notes: [
+          {
+            tone: 'info',
+            anyPermission: ['consultations:read'],
+            text: 'También incluye todo el historial clínico, de la consulta más reciente a la más antigua: signos vitales, motivos, notas SOAP, examen físico y las preguntas del formulario. Los borradores aparecen marcados como «Borrador».',
+          },
+          {
+            tone: 'info',
+            nonePermission: ['consultations:read'],
+            text: 'El historial clínico no se incluye: tu usuario no tiene permiso para ver consultas. El PDF lo dice en su lugar.',
+          },
+          {
+            tone: 'warning',
+            title: 'Es un documento confidencial',
+            text: 'Tiene datos del paciente y de su propietario. Guárdalo y compártelo solo con quien deba verlo.',
+          },
+        ],
+      },
     ],
   },
   {
@@ -413,6 +437,13 @@ export const helpSections: HelpSection[] = [
           },
         ],
       },
+      {
+        title: 'Descarga el resumen del día',
+        body: [
+          'Al final de la cola, presiona «Resumen del día (PDF)». Descarga un PDF con los totales del día y una tabla por estado (atendidos, en atención, en espera, no se presentaron, cancelados): turno, hora de llegada, paciente, propietario, motivos y quién lo atendió. Las emergencias aparecen marcadas con la palabra «Emergencia».',
+          'Es el día de hoy tal como está en ese momento: si lo descargas antes del cierre, los que siguen en espera aparecen en espera.',
+        ],
+      },
     ],
     notes: [
       {
@@ -493,7 +524,7 @@ export const helpSections: HelpSection[] = [
         body: [
           'En la consulta de una atención («Continuar borrador») no hay que guardar: lo que escribes se guarda solo un momento después, al salir de un campo, al cambiar de pestaña y antes de ir a otra pantalla. La app muestra «Borrador guardado» con la hora. «Guardar cambios» guarda al instante.',
           'En una consulta nueva creada desde el historial, presiona «Guardar borrador» al final del formulario. La app confirma con la hora en que se guardó y te lleva al detalle de la consulta.',
-          'Si ya terminaste la consulta, no hace falta guardar el borrador primero: presiona «Cerrar consulta» en este mismo formulario (mira el paso «Cierra la consulta»).',
+          'Si ya terminaste la consulta, no hace falta guardar el borrador primero: presiona «Cerrar consulta» en este mismo formulario (mira el paso “Cierra la consulta”).',
         ],
         image: { name: '14-consulta-guardar', alt: 'Final del formulario de consulta con los botones Guardar borrador y Cerrar consulta' },
         marks: ['«Guardar borrador».', '«Cerrar consulta», si ya terminaste.'],
@@ -541,6 +572,13 @@ export const helpSections: HelpSection[] = [
             title: 'Cerrar es irreversible',
             text: 'Una consulta cerrada queda en solo lectura: no se puede editar, reabrir ni volver a borrador. Revisa antes de confirmar.',
           },
+        ],
+      },
+      {
+        title: 'Imprime una consulta',
+        body: [
+          'En el detalle de una consulta, presiona «Imprimir consulta». Descarga un PDF con el paciente, todo lo registrado en esa consulta y una línea para la firma y el sello del médico veterinario.',
+          'Para todo el historial a la vez, usa «Descargar expediente (PDF)» en el expediente.',
         ],
       },
     ],
@@ -621,6 +659,7 @@ export const helpSections: HelpSection[] = [
         anyPermission: ['audit:read'],
         body: [
           'La «Bitácora» registra cada creación, edición, desactivación, cambio de rol, inicio de sesión (también los fallidos) y cambio de contraseña, con quién lo hizo y cuándo. Las horas son de El Salvador.',
+          '«Descargar PDF» descarga lo que estás viendo, con los mismos filtros y el mismo orden, en todas sus páginas (hasta 1 000 registros; si hay más, el PDF te pide acotar las fechas). Muestra los cambios igual que la pantalla.',
         ],
         image: { name: '21-bitacora', alt: 'Bitácora con filtros por usuario, tipo de registro y fechas' },
         marks: [

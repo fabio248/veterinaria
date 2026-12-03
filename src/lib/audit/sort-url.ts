@@ -62,3 +62,20 @@ export function auditLogHref({
   const query = params.toString();
   return query ? `${ROUTES.admin.auditLog}?${query}` : ROUTES.admin.auditLog;
 }
+
+/**
+ * The same filters and sort as `auditLogHref`, as a plain object for a POST body (the PDF report):
+ * no page cursor, and nothing that ends up in a URL.
+ */
+export function auditExportBody({ filters, sort = DEFAULT_AUDIT_SORT }: { filters: AuditLogFilters; sort?: AuditSort }): Record<string, string> {
+  const body: Record<string, string> = {};
+  for (const key of FILTER_KEYS) {
+    const value = filters[key];
+    if (value) body[key] = value;
+  }
+  if (!isDefaultAuditSort(sort)) {
+    body[AUDIT_SORT_PARAMS.key] = sort.key;
+    body[AUDIT_SORT_PARAMS.direction] = sort.direction;
+  }
+  return body;
+}

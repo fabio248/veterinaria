@@ -33,6 +33,9 @@ const REPLACEMENTS: Record<string, string> = {
   "\t": "  ",
 };
 
+/** Emoji, their skin-tone modifiers, flags, joiners and variation selectors: dropped. */
+const EMOJI_PARTS = /[\p{M}\u200d\ufe0e\ufe0f]|\p{Extended_Pictographic}|\p{Emoji_Modifier}|\p{Regional_Indicator}/u;
+
 function drawable(char: string): boolean {
   const code = char.codePointAt(0) ?? 0;
   if (char === "\n") return true;
@@ -61,7 +64,7 @@ export function pdfText(value: string): string {
       continue;
     }
     // Emoji modifiers and joiners carry no text of their own.
-    if (/[\p{M}‍️︎]/u.test(char) || /\p{Extended_Pictographic}/u.test(char)) continue;
+    if (EMOJI_PARTS.test(char)) continue;
     out += "?";
   }
   return out;

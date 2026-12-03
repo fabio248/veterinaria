@@ -66,3 +66,20 @@ describe("auditLogHref", () => {
     );
   });
 });
+
+describe("auditExportBody", () => {
+  it("carries the same filters and sort as the page URL, never the page cursor", async () => {
+    const { auditExportBody } = await import("./sort");
+    const filters = { actorId: "u1", entityType: "Patient", entityId: "ana@example.com", from: "2026-12-01", to: "2026-12-02", cursor: "c1" };
+    expect(auditExportBody({ filters, sort: { key: "action", direction: "desc" } })).toEqual({
+      actorId: "u1",
+      entityType: "Patient",
+      entityId: "ana@example.com",
+      from: "2026-12-01",
+      to: "2026-12-02",
+      sort: "action",
+      dir: "desc",
+    });
+    expect(auditExportBody({ filters: {} })).toEqual({});
+  });
+});

@@ -23,6 +23,16 @@ const PATHS = {
   check: <path d="m5 12.5 4.5 4.5L19 7.5" />,
   plus: <path d="M12 5v14M5 12h14" />,
   edit: <path d="M4 20h4L19 9l-4-4L4 16v4Zm9-13 4 4" />,
+  /** A file going down to a tray: downloads (PDF reports). */
+  download: <path d="M12 4v11m-5-5 5 5 5-5M5 20h14" />,
+  /** A printer: «Imprimir consulta». */
+  print: (
+    <>
+      <path d="M7 9V4h10v5" />
+      <rect x="4" y="9" width="16" height="7.5" rx="1.5" />
+      <path d="M7 13.5h10V20H7z" />
+    </>
+  ),
   trash: <path d="M4 7h16M9 7V4h6v3m-9 0 1 13h10l1-13M10 11v6m4-6v6" />,
   warning: (
     <>

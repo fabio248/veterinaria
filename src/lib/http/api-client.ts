@@ -53,7 +53,25 @@ function withTimeout(signal: AbortSignal | undefined, timeoutMs: number) {
   }
 }
 
+/** A file the server answered (a PDF report), with the name from its Content-Disposition. */
+export type DownloadedFile = { blob: Blob; fileName: string | null }
+
+function fileNameOf(response: Response): string | null {
+  const match = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') ?? '')
+  return match ? match[1] : null
+}
+
 async function request<T>(method: string, path: string, body: unknown, options: RequestOptions): Promise<T> {
+  return send(method, path, body, options, async (response) => (await response.json()) as T)
+}
+
+async function send<T>(
+  method: string,
+  path: string,
+  body: unknown,
+  options: RequestOptions,
+  read: (response: Response) => Promise<T>,
+): Promise<T> {
   const guard = withTimeout(options.signal, options.timeoutMs ?? REQUEST_TIMEOUT_MS)
   let response: Response
   try {
@@ -79,7 +97,7 @@ async function request<T>(method: string, path: string, body: unknown, options: 
       (response.status === 401 ? ERROR_CODE.UNAUTHENTICATED : response.status === 403 ? ERROR_CODE.FORBIDDEN : undefined)
     throw new ApiRequestError(API_FAILURE.HTTP, response.status, code, structured?.details)
   }
-  return (await response.json()) as T
+  return read(response)
 }
 
 export const api = {
@@ -87,4 +105,10 @@ export const api = {
   post: <T>(path: string, body: unknown, options: RequestOptions = {}) => request<T>('POST', path, body, options),
   patch: <T>(path: string, body: unknown, options: RequestOptions = {}) => request<T>('PATCH', path, body, options),
   delete: <T>(path: string, options: RequestOptions = {}) => request<T>('DELETE', path, undefined, options),
+  /** A file download (GET, or POST when `body` is given); errors are the same ApiRequestError. */
+  download: (path: string, body?: unknown, options: RequestOptions = {}) =>
+    send<DownloadedFile>(body === undefined ? 'GET' : 'POST', path, body, options, async (response) => ({
+      blob: await response.blob(),
+      fileName: fileNameOf(response),
+    })),
 }
