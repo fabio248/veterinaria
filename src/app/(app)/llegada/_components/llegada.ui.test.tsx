@@ -240,11 +240,25 @@ describe('ArrivalSearch when the summary failed to load', () => {
 describe('ArrivalSearch as «Expedientes» (records mode)', () => {
   const PERSON = { id: 'o2', displayName: 'Rosa Alvarado', phoneMasked: '7•••-••12', duiMasked: null, petCount: 0 }
 
-  it('is focused on open and has no arrival actions or dashboard', () => {
+  /** A mouse/trackpad (desktop) or a touch screen (phone): what `(hover: hover) and (pointer: fine)` answers. */
+  function pointer(fine: boolean) {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: fine, media: query, addEventListener() {}, removeEventListener() {} }))
+  }
+
+  it('is focused on open on desktop and has no arrival actions or dashboard', () => {
+    pointer(true)
     render(withQueryClient(<ArrivalSearch mode="records" />))
     expect(screen.getByRole('heading', { level: 1, name: 'Expedientes' })).toBeInTheDocument()
     expect(screen.getByRole('searchbox')).toHaveFocus()
     expect(screen.queryByRole('link', { name: 'Registrar nuevo paciente', hidden: true })).not.toBeInTheDocument()
+    vi.unstubAllGlobals()
+  })
+
+  it('is not focused on open on a phone (no keyboard over the screen)', () => {
+    pointer(false)
+    render(withQueryClient(<ArrivalSearch mode="records" />))
+    expect(screen.getByRole('searchbox')).not.toHaveFocus()
+    vi.unstubAllGlobals()
   })
 
   it('opens the expediente straight from a result; owners without the pet are not offered', async () => {

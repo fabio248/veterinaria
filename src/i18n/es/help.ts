@@ -120,7 +120,7 @@ export const helpSections: HelpSection[] = [
           '«Expedientes» (si tu rol puede ver pacientes) busca un paciente y abre su expediente directamente, sin pasar por la llegada.',
         ],
         image: { name: '22-telefono-cola', alt: 'La cola en un teléfono, con la barra de navegación en la parte inferior', phone: true },
-        marks: ['Barra de navegación: «Llegada», «Cola» y «Más».', 'El botón principal de la pantalla queda fijo sobre la barra.'],
+        marks: ['Barra de navegación: «Llegada», «Cola», «Expedientes» y «Más».', 'El botón principal de la pantalla queda fijo sobre la barra.'],
         notes: [
           {
             tone: 'info',
