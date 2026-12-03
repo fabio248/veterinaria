@@ -4,7 +4,7 @@ import { formatAge } from "@/i18n/es/format";
 import { patientReportCopy as copy } from "@/i18n/es/reports";
 import { clinicToday } from "@/lib/time/clinic-date";
 import { ageInMonths } from "@/modules/patients/age";
-import { maskPhone } from "@/modules/people/phone";
+import { formatPhone } from "@/modules/people/phone";
 import type { FieldItem } from "../pdf/components";
 import { toFieldsView, type FieldsSource, type FieldsView } from "./fields-view";
 
@@ -37,8 +37,8 @@ function displayName(person: { firstNames: string; lastNames: string }): string 
 }
 
 /**
- * Same data as the expediente screen: species, breed, sex, age, and the owner with the phone
- * masked (`••••-5512`) as the screen shows it. Pure; `today` is the clinic day (YYYY-MM-DD).
+ * Same data as the expediente screen: species, breed, sex, age, and the owner. The phone is printed
+ * in full (`7123-5512`), unlike the screen. Pure; `today` is the clinic day (YYYY-MM-DD).
  */
 export function toPatientView(patient: PatientSource, today: string = clinicToday()): PatientView {
   const species = patient.speciesOther ?? SPECIES_LABEL[patient.species];
@@ -58,7 +58,8 @@ export function toPatientView(patient: PatientSource, today: string = clinicToda
     ],
     owner: [
       { label: copy.ownerName, value: displayName(patient.owner) },
-      { label: copy.phone, value: patient.owner.phone ? maskPhone(patient.owner.phone) : null },
+      // In full: the printed expediente is the clinic's document (Gustavo, 2026-12-03); screens stay masked.
+      { label: copy.phone, value: patient.owner.phone ? formatPhone(patient.owner.phone) : null },
     ],
   };
 }

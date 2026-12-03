@@ -2,6 +2,7 @@ import "server-only";
 
 import { FormScope } from "@/generated/prisma/enums";
 import { can } from "@/lib/auth/authorize";
+import { DomainError, ERROR_CODE } from "@/lib/errors";
 import type { SessionUser } from "@/lib/auth/types";
 import { clinicToday } from "@/lib/time/clinic-date";
 import { PATIENT_HEADER_PERMISSION } from "@/modules/consultations/constants";
@@ -18,6 +19,8 @@ import { loadFieldsForRecords } from "./record-fields";
  * «Imprimir consulta». The consultation service checks `consultations:read`; the patient block
  * needs `patients:read` too, as the detail screen's header. Null when the consultation doesn't
  * exist, was deactivated or the id is malformed (the detail screen can't tell them apart either).
+ * Only closed consultations are printed: a draft is CONSULTATION_NOT_CLOSED (the detail screen
+ * hides the button on drafts; this covers a stale page or a direct link).
  */
 export async function buildConsultationReport(
   user: SessionUser,
@@ -31,6 +34,7 @@ export async function buildConsultationReport(
     if (error instanceof ConsultationNotFoundError || error instanceof ConsultationValidationError) return null;
     throw error;
   }
+  if (consultation.status !== "CLOSED") throw new DomainError(ERROR_CODE.CONSULTATION_NOT_CLOSED);
   const [[fields], patient] = await Promise.all([
     loadFieldsForRecords(FormScope.CONSULTATION, [consultation]),
     can(user, PATIENT_HEADER_PERMISSION) ? findReportPatient(consultation.patientId, { includeDeleted: true }) : Promise.resolve(null),

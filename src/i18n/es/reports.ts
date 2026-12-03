@@ -41,10 +41,10 @@ export const patientReportCopy = {
   retired: 'Campos retirados del formulario',
   retiredNote: 'Se registraron con una versión anterior del formulario. Se conservan como estaban.',
   history: 'Historial clínico',
-  historyCount: (count: number) => (count === 1 ? '1 consulta' : `${count} consultas`),
-  historyEmpty: 'El paciente no tiene consultas registradas.',
+  historyCount: (count: number) => (count === 1 ? '1 consulta cerrada' : `${count} consultas cerradas`),
+  historyEmpty: 'El paciente no tiene consultas cerradas.',
   historyHidden: 'El historial clínico no se incluye: tu usuario no tiene permiso para ver consultas.',
-  historyCapped: (shown: number) => `Se incluyen las ${shown} consultas más recientes.`,
+  historyCapped: (shown: number) => `Se incluyen las ${shown} consultas cerradas más recientes.`,
 } as const
 
 export const consultationReportCopy = {
@@ -56,8 +56,6 @@ export const consultationReportCopy = {
   closedAt: 'Fecha de cierre',
   veterinarian: 'Veterinario responsable',
   reasons: 'Motivo de la visita',
-  closedNote: 'Consulta cerrada: solo lectura.',
-  draftNote: 'Borrador: la consulta aún no está cerrada y puede completarse.',
   vitals: 'Signos vitales',
   mucousMembranes: 'Mucosas',
   dehydration: 'Deshidratación',

@@ -1,9 +1,10 @@
 import { renderToBuffer, type DocumentProps } from "@react-pdf/renderer";
 import { createElement, type ReactElement } from "react";
 import { describe, expect, it } from "vitest";
-import { pdfPageCount, pdfText } from "@/test/pdf-text";
-import { auditLogReport, dailyQueueReport, FIXTURE_META, FIXTURE_PATIENT, fullConsultation, patientRecordReport } from "../test-fixtures";
-import { toPatientView } from "../view/patient-view";
+import { overlappingRuns, pdfPageCount, pdfText, pdfTextRuns } from "@/test/pdf-text";
+import { auditLogReport, dailyQueueReport, FIXTURE_META, FIXTURE_PATIENT, fullConsultation, PATIENT_FORM, patientRecordReport } from "../test-fixtures";
+import { PDF_PAGE } from "../pdf/theme";
+import { toPatientView, toProfileView } from "../view/patient-view";
 import { AuditLogPdf } from "./AuditLogPdf";
 import { ConsultationPdf } from "./ConsultationPdf";
 import { DailyQueuePdf } from "./DailyQueuePdf";
@@ -25,7 +26,7 @@ describe("PDF reports", () => {
       "Expediente del paciente",
       "N.º de expediente 2026-0012",
       "Ana María Pérez",
-      "••••-4567",
+      "7123-4567",
       "Datos adicionales del paciente",
       "Penicilina",
       "Campos retirados del formulario",
@@ -41,7 +42,6 @@ describe("PDF reports", () => {
     ]) {
       expect(text).toContain(expected.toLowerCase());
     }
-    expect(text).not.toContain("71234567");
     // Characters the font can't draw were replaced, never printed as garbage.
     expect(text).toContain("derecho -> desde ayer");
   });
@@ -82,5 +82,44 @@ describe("PDF reports", () => {
     for (const expected of ["Atenciones del día", "Turnos del día", "Atendidos", "Emergencia", "Sin turnos.", "Canino · N.º 2026-0012"]) {
       expect(text).toContain(expected.toLowerCase());
     }
+  });
+
+  // Regression: at a page break the SOAP labels were drawn on top of their notes and a block was
+  // dropped. The allergy text pushes the consultation down line by line, so the SOAP block meets the
+  // page break at every offset; a long note must flow across pages the same way.
+  describe("page breaks never draw text over text nor drop a block", () => {
+    const longNote = Array.from({ length: 40 }, (_, line) => `Línea ${line + 1} de la anamnesis.`).join("\n");
+    const cases = [
+      ...Array.from({ length: 36 }, (_, shift) => ({ shift, subjective: undefined as string | undefined })),
+      ...[0, 7, 14, 21].map((shift) => ({ shift, subjective: longNote })),
+    ];
+    it.each(cases)("allergy lines $shift, long note: $subjective", async ({ shift, subjective }) => {
+      const base = patientRecordReport(0);
+      const report = {
+        ...base,
+        profile: toProfileView({
+          definition: PATIENT_FORM,
+          values: { alergias: Array.from({ length: shift + 1 }, (_, line) => `Alergia ${line + 1}`).join("\n") },
+          retired: new Map(),
+        }),
+        history: { kind: "ok" as const, consultations: [fullConsultation(1, subjective ? { subjective } : {})], capped: false },
+      };
+      const bytes = await renderToBuffer(createElement(PatientRecordPdf, { report }) as ReactElement<DocumentProps>);
+      const runs = pdfTextRuns(bytes);
+      const overlaps = overlappingRuns(runs).map(([a, b]) => `p${a.page} «${a.text}» / «${b.text}»`);
+      expect(overlaps).toEqual([]);
+      // Nothing drawn below the content area (it would be cut off or land on the footer).
+      const footerY = PDF_PAGE.height.portrait - PDF_PAGE.footerFromBottom;
+      const contentBottom = PDF_PAGE.height.portrait - PDF_PAGE.padding.bottom;
+      const isFooter = (run: { y: number; text: string }) => run.y >= footerY && run.y <= footerY + 10 && /^Página \d+ de \d+$|Generado el/.test(run.text);
+      expect(runs.filter((run) => run.y > contentBottom + 2 && !isFooter(run)).map((run) => `p${run.page} «${run.text}» y=${run.y.toFixed(0)}`)).toEqual([]);
+      const text = pdfText(bytes).replace(/\s+/g, " ").toLowerCase();
+      for (const label of ["motivo de consulta", "s — anamnesis", "o — hallazgos objetivos", "a — diagnóstico", "p — plan"]) {
+        expect(text.split(label).length - 1, label).toBe(1);
+      }
+      for (const value of ["dolor a la palpación de la rodilla derecha.", "esguince leve (presuntivo).", subjective ? "línea 40 de la anamnesis." : "sin vómitos ni diarrea."]) {
+        expect(text).toContain(value);
+      }
+    });
   });
 });

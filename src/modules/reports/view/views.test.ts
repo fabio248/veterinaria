@@ -13,8 +13,8 @@ describe("toPatientView", () => {
     expect(value(view.facts, "Edad")).toBe("3 años");
     expect(value(view.facts, "Sexo")).toBe("Macho");
     expect(value(view.owner, "Nombre")).toBe("Ana María Pérez");
-    expect(value(view.owner, "Teléfono")).toBe("••••-4567");
-    expect(JSON.stringify(view)).not.toContain("71234567");
+    // In full on paper (the screen masks it).
+    expect(value(view.owner, "Teléfono")).toBe("7123-4567");
   });
 
   it("leaves unknown sex, breed and birth date as not recorded, and marks an estimated date", () => {

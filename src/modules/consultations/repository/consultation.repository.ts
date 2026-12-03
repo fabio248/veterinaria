@@ -105,12 +105,12 @@ export const consultationRepository = {
   },
 
   /**
-   * A patient's active consultations with every clinical field (the printed expediente), newest
-   * first like the history. `take` is a technical cap.
+   * A patient's active CLOSED consultations with every clinical field (the printed expediente:
+   * drafts aren't part of the record yet), newest first like the history. `take` is a technical cap.
    */
-  listActiveDetailsForPatient(patientId: string, take: number): Promise<ConsultationDetail[]> {
+  listClosedDetailsForPatient(patientId: string, take: number): Promise<ConsultationDetail[]> {
     return prisma.consultation.findMany({
-      where: { patientId, deletedAt: null },
+      where: { patientId, deletedAt: null, status: "CLOSED" },
       orderBy: [{ attendedAt: "desc" }, { id: "desc" }],
       take,
       select: consultationDetailSelect,

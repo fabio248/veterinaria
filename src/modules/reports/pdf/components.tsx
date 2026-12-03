@@ -5,7 +5,7 @@
  * Server-only in practice (rendered by the report routes), but free of server imports so tests can
  * render it. Every string goes through `pdfText` (see ./text).
  */
-import { Document, Font, Page, StyleSheet, Text, View, type TextProps } from "@react-pdf/renderer";
+import { Document, Font, Page, StyleSheet, Text, View, type TextProps, type ViewProps } from "@react-pdf/renderer";
 import type { ReactNode } from "react";
 
 import { reportCommonCopy as common } from "@/i18n/es/reports";
@@ -79,7 +79,10 @@ const styles = StyleSheet.create({
   muted: { color: C.muted },
   block: { marginBottom: 6 },
   subHeading: { fontFamily: F.bold, fontSize: S.label, color: C.muted, textTransform: "uppercase", marginTop: 4, marginBottom: 3 },
-  blockValue: { fontSize: S.body },
+  blockValue: { fontSize: S.body, lineHeight: 1.35 },
+  // Runs inside a block's Text: smaller bold uppercase lines above the value.
+  blockLabelRun: { fontFamily: F.bold, fontSize: S.label, color: C.muted },
+  blockHeadingRun: { fontFamily: F.bold, fontSize: S.label, color: C.muted, letterSpacing: 0.2 },
   table: { borderTopWidth: 0.5, borderTopColor: C.ruleStrong },
   tableHeader: {
     flexDirection: "row",
@@ -233,34 +236,50 @@ function FieldCell({ item, width, empty }: { item: FieldItem; width: string; emp
 }
 
 /**
+ * The pagination rule every container here follows: react-pdf 4 can't split a breakable View whose
+ * FIRST child is itself a breakable View. When that child doesn't fit, it keeps both on the page,
+ * squeezed onto themselves (text over text) or drawn past its edge (text lost). So a breakable View
+ * always starts with an unbreakable child or a Text, wrappers that only add a margin don't exist
+ * (pass `style`), and composite blocks return fragments. Covered by the page-break tests in
+ * documents.test.ts.
+ */
+type BoxStyle = ViewProps["style"];
+
+/**
  * Short label/value pairs in a grid (`columns` per row). Empty values read «Sin registrar». A
  * `heading` is kept on the same page as the first row.
  */
-export function Fields({ items, columns = 3, empty = common.notRecorded, heading }: { items: FieldItem[]; columns?: number; empty?: string; heading?: string }) {
+export function Fields({
+  items,
+  columns = 3,
+  empty = common.notRecorded,
+  heading,
+  style,
+}: {
+  items: FieldItem[];
+  columns?: number;
+  empty?: string;
+  heading?: string;
+  style?: BoxStyle;
+}) {
   const width = `${100 / columns}%`;
-  const first = heading ? items.slice(0, columns) : [];
-  const rest = heading ? items.slice(columns) : items;
+  const cells = (list: FieldItem[]) => list.map((item, index) => <FieldCell key={`${item.label}-${index}`} item={item} width={width} empty={empty} />);
+  // Without a heading the grid is the container itself: it starts with unbreakable cells.
+  if (!heading) return <View style={[styles.fields, ...asArray(style)]}>{cells(items)}</View>;
+  const rest = items.slice(columns);
   return (
-    <View>
-      {heading ? (
-        <View wrap={false}>
-          <PdfText style={styles.subHeading}>{heading}</PdfText>
-          <View style={styles.fields}>
-            {first.map((item, index) => (
-              <FieldCell key={`${item.label}-${index}`} item={item} width={width} empty={empty} />
-            ))}
-          </View>
-        </View>
-      ) : null}
-      {rest.length > 0 ? (
-        <View style={styles.fields}>
-          {rest.map((item, index) => (
-            <FieldCell key={`${item.label}-${index}`} item={item} width={width} empty={empty} />
-          ))}
-        </View>
-      ) : null}
+    <View style={style}>
+      <View wrap={false}>
+        <PdfText style={styles.subHeading}>{heading}</PdfText>
+        <View style={styles.fields}>{cells(items.slice(0, columns))}</View>
+      </View>
+      {rest.length > 0 ? <View style={[styles.fields, { marginTop: 6 }]}>{cells(rest)}</View> : null}
     </View>
   );
+}
+
+function asArray(style: BoxStyle) {
+  return style === undefined ? [] : Array.isArray(style) ? style : [style];
 }
 
 /** About a third of a page: a value this long may split across pages. */
@@ -269,27 +288,30 @@ function isLongBlock(value: string | null) {
 }
 
 /**
- * Long label/value pairs, one per line block (SOAP notes, long answers). A short block never splits;
- * a long one flows across pages. A `heading` is drawn inside the first block, so they stay together.
+ * Long label/value pairs, one per block (SOAP notes, long answers). A short block never splits; a
+ * long one flows across pages. Each block is ONE Text with styled runs (heading, label, value), so
+ * its lines can't be drawn over each other and `orphans` keeps the label with the value's first
+ * line. (`minPresenceAhead` on a label made react-pdf stack the labels over the values at a page
+ * break and drop a block: never use it here.) A `heading` goes into the first block.
  */
-export function Blocks({ items, empty = common.notRecorded, heading }: { items: FieldItem[]; empty?: string; heading?: string }) {
+export function Blocks({ items, empty = common.notRecorded, heading, style }: { items: FieldItem[]; empty?: string; heading?: string; style?: BoxStyle }) {
   return (
-    <View>
-      {items.map((item, index) => (
-        // The label is a plain Text with `minPresenceAhead`: a wrap={false} View around it overlaps
-        // the value when it is pushed to the next page.
-        <View key={`${item.label}-${index}`} style={styles.block} wrap={isLongBlock(item.value)}>
-          {heading && index === 0 ? (
-            <PdfText style={styles.subHeading} minPresenceAhead={40}>
-              {heading}
-            </PdfText>
-          ) : null}
-          <PdfText style={styles.label} minPresenceAhead={24}>
-            {item.label}
-          </PdfText>
-          <PdfText style={[styles.blockValue, item.value === null ? styles.muted : {}]}>{item.value ?? empty}</PdfText>
-        </View>
-      ))}
+    <View style={style}>
+      {items.map((item, index) => {
+        const leading = [heading && index === 0 ? heading : null, item.label].filter((line): line is string => line !== null);
+        return (
+          <View key={`${item.label}-${index}`} style={styles.block} wrap={isLongBlock(item.value)}>
+            <Text orphans={leading.length + 1} widows={2} style={styles.blockValue}>
+              {leading.map((line, lineIndex) => (
+                <Text key={lineIndex} style={lineIndex === 0 && leading.length === 2 ? styles.blockHeadingRun : styles.blockLabelRun}>
+                  {`${pdfText(line.toLocaleUpperCase("es"))}\n`}
+                </Text>
+              ))}
+              <Text style={item.value === null ? styles.muted : {}}>{pdfText(item.value ?? empty)}</Text>
+            </Text>
+          </View>
+        );
+      })}
     </View>
   );
 }

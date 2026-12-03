@@ -64,7 +64,7 @@ export const FIXTURE_PATIENT = {
 };
 
 /** A closed consultation with every block filled, plus configurable answers. */
-export function fullConsultation(index = 0) {
+export function fullConsultation(index = 0, overrides: Parameters<typeof consultationDetail>[0] = {}) {
   const attendedAt = new Date(Date.UTC(2026, 10, 30 - index, 15, 0));
   return toConsultationView(
     consultationDetail({
@@ -93,6 +93,7 @@ export function fullConsultation(index = 0) {
       fieldValues: { pulso_femoral: 96 },
       formVersionId: "v-consulta-2",
       veterinarian: { id: "vet", name: "Médico Dev" },
+      ...overrides,
     }),
     { definition: CONSULTATION_FORM, values: { pulso_femoral: 96 }, retired: new Map() },
   );
@@ -142,7 +143,7 @@ export function dailyQueueReport(): DailyQueueReport {
     patient: "Max",
     patientLine: "Canino · N.º 2026-0012",
     owner: "Ana María Pérez",
-    ownerLine: "••••-4567",
+    ownerLine: "7123-4567",
     reasons: "Consulta, Vacunas",
     emergency,
     attendedBy: turn % 2 ? "Médico Dev" : null,

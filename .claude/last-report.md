@@ -1,0 +1,11 @@
+# feat/pdf-reports — done (HEAD 1e24f48, pushed; base feat/expediente-form-builder)
+- Built 4 PDF reports (server-rendered, @react-pdf/renderer ^4.9.2): «Descargar expediente (PDF)» on the expediente (history only with consultations:read), «Imprimir consulta» on the consultation detail, «Descargar PDF» on the Bitácora (screen filters/order, POST body, ≤1 000 rows), «Resumen del día (PDF)» at the end of the Cola.
+- Shared blocks in src/modules/reports/pdf (header, running header, «Página X de Y» footer, tables, pdfText sanitizer); copy in src/i18n/es/reports.ts; spec in agent-os/specs/2026-12-03-pdf-reports/spec.md.
+- Guide: 3 new steps + a bitácora paragraph, gated; also fixed the base branch's failing control-names test («Cierra la consulta» → “…”).
+- Proposals not built: owner sheet/receta, vaccination card (needs schema), patient list, date-range summary (permission), constancia de atención, EXPORT audit event (needs migration).
+- Verified: tsc, lint, build clean; npm test 897; test:ui 475; isolated DB 10 + clinical 134 (container removed).
+- e2e (prod build :3500, fresh veterinaria_e2e_pdf_1, bridge): reports.spec 10/10; full suite 64 passed, 6 failed = the 3 known base failures × 2 projects, 9 skipped.
+- Evidence: ~/Development/veterinaria-review/pr-feat-pdf-reports/ (4 PDFs + 26 page PNGs, 17 screenshots light/dark × desktop/phone, webm video, index.md, pr.md); demo seed only (DB veterinaria_e2e_pdf_2).
+- Not done: video is .webm (no mp4 encoder available); guide screenshots not regenerated.
+- Open questions: full owner phone vs masked (masked); drafts in expediente (included, «Borrador»); log exports as EXPORT?; which proposal next.
+- Left behind: DBs veterinaria_e2e_pdf_1 / _2 on :5433 (drop when no longer needed); no servers running.

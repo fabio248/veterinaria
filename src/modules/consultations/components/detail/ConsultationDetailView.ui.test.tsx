@@ -142,6 +142,8 @@ describe("draft and partial data", () => {
     expect(meta).toHaveTextContent("Borrador");
     expect(meta).not.toHaveTextContent("Fecha de cierre");
     expect(screen.getByText(/Borrador: la consulta aún no está cerrada/)).toBeInTheDocument();
+    // Only closed consultations are printed.
+    expect(screen.queryByRole("button", { name: "Imprimir consulta" })).not.toBeInTheDocument();
   });
 
   it("handles an empty draft: Sin registrar everywhere, no exam", () => {

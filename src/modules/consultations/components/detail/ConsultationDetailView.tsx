@@ -83,12 +83,15 @@ function DetailContent({ consultation, patient, canEdit, fields }: Omit<Extract<
                 Editar borrador
               </ButtonLink>
             ) : null}
-            <PdfDownloadButton
-              path={API_ROUTES.reports.consultation(consultation.id)}
-              label={reportButtonCopy.consultation}
-              fallbackFileName={consultationReportCopy.fileName(null, consultation.attendedAt.toISOString().slice(0, 10))}
-              icon="print"
-            />
+            {/* Only closed consultations are printed (the report route refuses drafts too). */}
+            {consultation.status === "CLOSED" ? (
+              <PdfDownloadButton
+                path={API_ROUTES.reports.consultation(consultation.id)}
+                label={reportButtonCopy.consultation}
+                fallbackFileName={consultationReportCopy.fileName(null, consultation.attendedAt.toISOString().slice(0, 10))}
+                icon="print"
+              />
+            ) : null}
           </>
         }
       />

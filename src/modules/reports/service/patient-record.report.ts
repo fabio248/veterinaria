@@ -8,7 +8,7 @@ import type { SessionUser } from "@/lib/auth/types";
 import { prisma } from "@/lib/prisma";
 import { clinicToday } from "@/lib/time/clinic-date";
 import { CONSULTATION_PERMISSIONS } from "@/modules/consultations/constants";
-import { listPatientConsultationDetails } from "@/modules/consultations/service/consultation.service";
+import { listClosedConsultationDetails } from "@/modules/consultations/service/consultation.service";
 import type { PatientRecordReport } from "../documents/PatientRecordPdf";
 import { toConsultationView } from "../view/consultation-view";
 import { toPatientView, toProfileView } from "../view/patient-view";
@@ -54,7 +54,7 @@ export async function buildPatientRecordReport(user: SessionUser, patientId: str
   const [[profileFields], history] = await Promise.all([
     loadFieldsForRecords(FormScope.PATIENT, [patient]),
     can(user, CONSULTATION_PERMISSIONS.read)
-      ? listPatientConsultationDetails(user, patient.id, { limit: PATIENT_REPORT_MAX_CONSULTATIONS })
+      ? listClosedConsultationDetails(user, patient.id, { limit: PATIENT_REPORT_MAX_CONSULTATIONS })
       : Promise.resolve(null),
   ]);
 

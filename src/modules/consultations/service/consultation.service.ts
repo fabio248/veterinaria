@@ -114,12 +114,13 @@ export async function getConsultationById(actor: SessionUser, id: unknown): Prom
 }
 
 /**
- * Every active consultation of a patient with its full clinical content, newest first, up to
- * `limit` (one more is read to tell whether there were more). For the printed expediente;
+ * Every active CLOSED consultation of a patient with its full clinical content, newest first, up
+ * to `limit` (one more is read to tell whether there were more). For the printed expediente, which
+ * leaves drafts out;
  * screens use the paginated summaries below. Missing patient: PATIENT_NOT_FOUND.
  * Permission: CONSULTATION_PERMISSIONS.read.
  */
-export async function listPatientConsultationDetails(
+export async function listClosedConsultationDetails(
   actor: SessionUser,
   patientId: unknown,
   { limit }: { limit: number },
@@ -128,7 +129,7 @@ export async function listPatientConsultationDetails(
   const id = parseConsultationInput(patientIdSchema, patientId);
   const [patient, rows] = await Promise.all([
     consultationRepository.findPatientState(id),
-    consultationRepository.listActiveDetailsForPatient(id, limit + 1),
+    consultationRepository.listClosedDetailsForPatient(id, limit + 1),
   ]);
   if (!patient) throw new ConsultationPatientNotFoundError(id);
   return { consultations: rows.slice(0, limit), capped: rows.length > limit };

@@ -331,13 +331,13 @@ export const helpSections: HelpSection[] = [
         title: 'Descarga el expediente en PDF',
         body: [
           'En el expediente, presiona «Descargar expediente (PDF)». Mientras se prepara, el botón dice «Generando PDF…»; después el archivo se descarga y lo puedes imprimir o guardar.',
-          'Incluye los datos del paciente, el propietario (con el teléfono oculto, como en pantalla) y los «Datos adicionales del paciente» con las preguntas tal como se respondieron.',
+          'Incluye los datos del paciente, el propietario con su teléfono completo (en pantalla se ve oculto) y los «Datos adicionales del paciente» con las preguntas tal como se respondieron.',
         ],
         notes: [
           {
             tone: 'info',
             anyPermission: ['consultations:read'],
-            text: 'También incluye todo el historial clínico, de la consulta más reciente a la más antigua: signos vitales, motivos, notas SOAP, examen físico y las preguntas del formulario. Los borradores aparecen marcados como «Borrador».',
+            text: 'También incluye el historial clínico, de la consulta más reciente a la más antigua: signos vitales, motivos, notas SOAP, examen físico y las preguntas del formulario. Solo entran las consultas cerradas: un borrador aparece cuando lo cierras.',
           },
           {
             tone: 'info',
@@ -347,7 +347,7 @@ export const helpSections: HelpSection[] = [
           {
             tone: 'warning',
             title: 'Es un documento confidencial',
-            text: 'Tiene datos del paciente y de su propietario. Guárdalo y compártelo solo con quien deba verlo.',
+            text: 'Tiene datos del paciente y de su propietario, con su teléfono completo. Guárdalo y compártelo solo con quien deba verlo.',
           },
         ],
       },
@@ -577,7 +577,8 @@ export const helpSections: HelpSection[] = [
       {
         title: 'Imprime una consulta',
         body: [
-          'En el detalle de una consulta, presiona «Imprimir consulta». Descarga un PDF con el paciente, todo lo registrado en esa consulta y una línea para la firma y el sello del médico veterinario.',
+          'En el detalle de una consulta cerrada, presiona «Imprimir consulta». Descarga un PDF con el paciente, todo lo registrado en esa consulta y una línea para la firma y el sello del médico veterinario.',
+          'Un borrador no se imprime: el botón aparece cuando cierras la consulta.',
           'Para todo el historial a la vez, usa «Descargar expediente (PDF)» en el expediente.',
         ],
       },

@@ -47,7 +47,7 @@ const { prisma } = await import("@/lib/prisma");
 type Router = ReturnType<typeof import("@/test/prisma-test-transaction").createTransactionRouter<typeof prisma>>;
 const router = routing.router as Router;
 const { ForbiddenError } = await import("@/lib/auth/authorize");
-const { getConsultationById, listPatientConsultationDetails, listPatientConsultations } = await import("./consultation.service");
+const { getConsultationById, listClosedConsultationDetails, listPatientConsultations } = await import("./consultation.service");
 
 afterAll(() => prisma.$disconnect());
 
@@ -400,22 +400,25 @@ describe("listPatientConsultations (veterinaria_test)", () => {
   });
 });
 
-describe("listPatientConsultationDetails (veterinaria_test, printed expediente)", () => {
-  it("returns full active consultations newest first, capped, and says when there were more", async () => {
+describe("listClosedConsultationDetails (veterinaria_test, printed expediente)", () => {
+  it("returns full CLOSED consultations newest first, without drafts or deactivated rows, capped", async () => {
     await withRollback(async (tx, f) => {
-      const newest = await addConsultation(tx, f, { patientId: f.activePatient, attendedAt: day("2026-03-01"), status: ConsultationStatus.CLOSED });
-      const middle = await addConsultation(tx, f, { patientId: f.activePatient, attendedAt: day("2026-02-01") });
-      await addConsultation(tx, f, { patientId: f.activePatient, attendedAt: day("2026-01-01") });
-      await addConsultation(tx, f, { patientId: f.activePatient, attendedAt: day("2026-04-01"), deleted: true });
-      await addConsultation(tx, f, { patientId: f.otherPatient, attendedAt: day("2026-05-01") });
+      const CLOSED = ConsultationStatus.CLOSED;
+      const newest = await addConsultation(tx, f, { patientId: f.activePatient, attendedAt: day("2026-03-01"), status: CLOSED });
+      const middle = await addConsultation(tx, f, { patientId: f.activePatient, attendedAt: day("2026-02-01"), status: CLOSED });
+      const draft = await addConsultation(tx, f, { patientId: f.activePatient, attendedAt: day("2026-02-15") });
+      const oldest = await addConsultation(tx, f, { patientId: f.activePatient, attendedAt: day("2026-01-01"), status: CLOSED });
+      await addConsultation(tx, f, { patientId: f.activePatient, attendedAt: day("2026-04-01"), status: CLOSED, deleted: true });
+      await addConsultation(tx, f, { patientId: f.otherPatient, attendedAt: day("2026-05-01"), status: CLOSED });
 
-      const all = await listPatientConsultationDetails(f.reader, f.activePatient, { limit: 10 });
+      const all = await listClosedConsultationDetails(f.reader, f.activePatient, { limit: 10 });
+      expect(all.consultations.map((c) => c.id)).toEqual([newest, middle, oldest]);
+      expect(all.consultations.map((c) => c.id)).not.toContain(draft);
       expect(all.capped).toBe(false);
-      expect(all.consultations).toHaveLength(3);
       // Full detail rows (SOAP included), not history previews.
       expect(all.consultations[0]).toHaveProperty("subjective");
 
-      const capped = await listPatientConsultationDetails(f.reader, f.activePatient, { limit: 2 });
+      const capped = await listClosedConsultationDetails(f.reader, f.activePatient, { limit: 2 });
       expect(capped.consultations.map((c) => c.id)).toEqual([newest, middle]);
       expect(capped.capped).toBe(true);
     });
@@ -424,8 +427,8 @@ describe("listPatientConsultationDetails (veterinaria_test, printed expediente)"
   it("needs consultations:read and an existing patient", async () => {
     await withRollback(async (_tx, f) => {
       const patientsOnly = sessionUser(f.vet.id, f.vet.name, ["patients:read"]);
-      await expect(listPatientConsultationDetails(patientsOnly, f.activePatient, { limit: 10 })).rejects.toBeInstanceOf(ForbiddenError);
-      await expect(listPatientConsultationDetails(f.reader, randomUUID(), { limit: 10 })).rejects.toBeInstanceOf(ConsultationPatientNotFoundError);
+      await expect(listClosedConsultationDetails(patientsOnly, f.activePatient, { limit: 10 })).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(listClosedConsultationDetails(f.reader, randomUUID(), { limit: 10 })).rejects.toBeInstanceOf(ConsultationPatientNotFoundError);
     });
   });
 });

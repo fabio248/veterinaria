@@ -25,6 +25,7 @@ export const ERROR_COPY = {
   POSSIBLE_DUPLICATE_PATIENT: 'Parece que este paciente ya está registrado.',
   PATIENT_HAS_VISITS: 'Este paciente ya tiene consultas; no se puede eliminar.',
   CONSULTATION_INCOMPLETE: 'Antes de marcarlo como atendido, completa la consulta.',
+  CONSULTATION_NOT_CLOSED: 'Solo se pueden imprimir consultas cerradas. Cierra la consulta primero.',
 } satisfies Record<ErrorCode, string>
 
 export const NETWORK_COPY = {

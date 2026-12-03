@@ -2,55 +2,45 @@ import { View } from "@react-pdf/renderer";
 
 import { consultationReportCopy as copy, patientReportCopy } from "@/i18n/es/reports";
 
-import { Blocks, DataTable, Fields, Muted, Note, SubHeading } from "../pdf/components";
+import { Blocks, DataTable, Fields, Muted, SubHeading } from "../pdf/components";
 import type { ConsultationView } from "../view/consultation-view";
 import type { FieldsView } from "../view/fields-view";
 
-/** Configurable answers: one heading per form section, retired fields last. */
+/**
+ * Configurable answers: one heading per form section, retired fields last. A fragment, and no
+ * margin-only wrappers: see the pagination rule above `Fields`.
+ */
 export function FieldsBlock({ view, columns = 2 }: { view: FieldsView; columns?: number }) {
   return (
-    <View>
+    <>
       {view.sections.map((section) => (
-        <View key={section.title} style={{ marginBottom: 4 }}>
-          <Fields heading={section.title} items={section.items} columns={columns} />
-        </View>
+        <Fields key={section.title} heading={section.title} items={section.items} columns={columns} style={{ marginBottom: 4 }} />
       ))}
       {view.retired.length > 0 ? (
-        <View style={{ marginTop: 4 }}>
-          <View wrap={false}>
+        <>
+          <View wrap={false} style={{ marginTop: 4 }}>
             <SubHeading>{patientReportCopy.retired}</SubHeading>
             <Muted>{patientReportCopy.retiredNote}</Muted>
           </View>
           <Fields items={view.retired} columns={columns} />
-        </View>
+        </>
       ) : null}
-    </View>
+    </>
   );
 }
 
 /**
  * One consultation, block by block as the detail screen shows it. «Anormal» findings are bold red
- * with the word «Anormal», never color alone.
+ * with the word «Anormal», never color alone. A fragment of page-level blocks (see the pagination
+ * rule above `Fields`). The state is in the heading and «Estado»: no screen banners on paper.
  */
 export function ConsultationBlock({ view }: { view: ConsultationView }) {
   return (
-    <View>
-      <Fields items={view.facts} columns={3} />
-      <View style={{ marginTop: 6 }}>
-        <Note tone="info">{view.closed ? copy.closedNote : copy.draftNote}</Note>
-      </View>
-
+    <>
+      <Fields items={view.facts} columns={3} style={{ marginBottom: 8 }} />
       <Fields heading={copy.vitals} items={view.vitals} columns={4} />
-
-      {view.preventive ? (
-        <View style={{ marginTop: 4 }}>
-          <Fields heading={copy.preventive} items={view.preventive} columns={3} />
-        </View>
-      ) : null}
-
-      <View style={{ marginTop: 4 }}>
-        <Blocks heading={copy.soap} items={view.soap} />
-      </View>
+      {view.preventive ? <Fields heading={copy.preventive} items={view.preventive} columns={3} style={{ marginTop: 4 }} /> : null}
+      <Blocks heading={copy.soap} items={view.soap} style={{ marginTop: 4 }} />
 
       {view.exam.entries.length === 0 ? (
         <View wrap={false}>
@@ -77,17 +67,13 @@ export function ConsultationBlock({ view }: { view: ConsultationView }) {
       )}
 
       {view.fields ? (
-        <View style={{ marginTop: 4 }}>
+        <>
           <SubHeading>{copy.fields}</SubHeading>
           <FieldsBlock view={view.fields} />
-        </View>
+        </>
       ) : null}
 
-      {view.legacy ? (
-        <View style={{ marginTop: 4 }}>
-          <Blocks heading={copy.legacy} items={view.legacy} />
-        </View>
-      ) : null}
-    </View>
+      {view.legacy ? <Blocks heading={copy.legacy} items={view.legacy} style={{ marginTop: 4 }} /> : null}
+    </>
   );
 }
