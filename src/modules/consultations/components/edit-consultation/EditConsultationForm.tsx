@@ -143,7 +143,7 @@ export type EditConsultationFormProps = {
   detail: ConsultationDetail;
   /** Heading, patient card and consultation facts, rendered by the server between the back link and the form. */
   intro?: ReactNode;
-  /** Dynamic expediente: the current «Consulta» form (a draft moves to it on its next save). */
+  /** Dynamic expediente: the «Consulta» form version the draft was started with (it keeps it). */
   form?: RenderedForm | null;
   /** Read-only values of retired configurable fields, rendered after the fields. */
   afterFields?: ReactNode;
