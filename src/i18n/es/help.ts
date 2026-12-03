@@ -181,7 +181,7 @@ export const helpSections: HelpSection[] = [
           'Escribe el nombre de la mascota, el del propietario, el DUI, el teléfono o el nº de expediente. La búsqueda arranca sola al dejar de escribir y tolera errores de tipeo.',
           'Toca el resultado correcto para continuar. Si hay varias mascotas con el mismo nombre, confirma con el propietario o el teléfono.',
           'Si buscas por el propietario (nombre, teléfono o DUI), debajo de sus mascotas aparece «Nueva mascota para …». Úsalo cuando trae una mascota que todavía no está registrada: el registro empieza con ese propietario ya elegido.',
-          'Si abres un resultado equivocado y regresas, tu búsqueda sigue ahí. Se borra cuando registras la llegada.',
+          'Si abres un resultado equivocado y regresas, tu búsqueda sigue ahí. Se borra cuando registras la llegada o cierras sesión.',
         ],
         image: { name: '03-buscar-paciente', alt: 'Resultados de búsqueda para Canela, con cinco pacientes del mismo nombre' },
         marks: [

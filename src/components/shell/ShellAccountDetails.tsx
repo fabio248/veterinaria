@@ -1,10 +1,10 @@
 import { ThemeToggle } from '@/components/ThemeToggle/ThemeToggle'
-import { Button, ButtonLink } from '@/components/ui'
+import { ButtonLink } from '@/components/ui'
 import { cx } from '@/components/ui/cx'
 import { shellCopy } from '@/i18n/es/shell'
-import { logout } from '@/lib/auth/actions'
 import { ROUTES } from '@/lib/routes'
 
+import { LogoutForm } from './LogoutForm'
 import styles from './shell-account.module.scss'
 
 type ShellAccountDetailsProps = {
@@ -34,11 +34,7 @@ export function ShellAccountDetails({ user }: ShellAccountDetailsProps) {
         <ButtonLink href={ROUTES.accountPassword} variant="ghost" fullWidth>
           {shellCopy.changePassword}
         </ButtonLink>
-        <form action={logout}>
-          <Button type="submit" variant="ghost" fullWidth>
-            {shellCopy.logout}
-          </Button>
-        </form>
+        <LogoutForm />
       </div>
     </>
   )

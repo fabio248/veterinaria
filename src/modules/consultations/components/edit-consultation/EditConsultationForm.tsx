@@ -15,7 +15,7 @@ import { CONSULTATION_ERROR_MESSAGES } from "../../error-codes";
 import type { ConsultationDetail } from "../../types";
 import { ConsultationForm } from "../consultation-form/ConsultationForm";
 import { useConsultationForm, type PreparedSave } from "../consultation-form/useConsultationForm";
-import { useUnsavedChangesWarning } from "@/hooks/useUnsavedChangesWarning";
+import { useUnsavedChangesWarning } from "../consultation-form/useUnsavedChangesWarning";
 import styles from "../new-consultation/new-consultation.module.scss";
 import { CloseConsultationDialog, missingClosingFields } from "./CloseConsultationDialog";
 

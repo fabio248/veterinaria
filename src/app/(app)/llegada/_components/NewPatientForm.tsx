@@ -289,7 +289,8 @@ export function NewPatientForm({ initialOwner }: { initialOwner: LinkedOwner | n
 
   // Start from what the user searched for, if it looked like a pet's name (no digits: those are
   // phones or file numbers).
-  useArrivalQueryPrefill((petName) => void setFieldValue('petName', petName, false))
+  // It becomes the form's starting point, not a change: leaving without typing anything doesn't ask.
+  useArrivalQueryPrefill((petName) => formik.resetForm({ values: { ...formik.values, petName } }))
 
   // «¿Ya está registrado?» while typing the owner: exact phone / DUI, only for complete values.
   const lookupPhone = useDebouncedValue(linkedOwner ? '' : (canonicalPhone(values.ownerPhone) ?? ''), AVAILABILITY_DEBOUNCE_MS)

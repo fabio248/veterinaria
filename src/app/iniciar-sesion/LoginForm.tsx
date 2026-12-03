@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { Alert, Button, Field, Input, PasswordInput } from "@/components/ui";
 import { authFormClassName } from "@/components/auth/AuthScreen";
 import { authCopy } from "@/i18n/es/auth";
+import { clearUserTabState } from "@/lib/navigation/tab-state";
 import { login } from "./actions";
 import type { LoginFormState } from "./types";
 
@@ -17,7 +18,9 @@ export function LoginForm() {
   const errorProps = state.error ? { "aria-invalid": true, "aria-describedby": ERROR_ID } : {};
 
   return (
-    <form action={formAction} className={authFormClassName} noValidate>
+    // Safety net: whatever a previous session left in this tab (its «Llegada» search, the queue's
+    // view) is gone before anyone signs in.
+    <form action={formAction} onSubmit={clearUserTabState} className={authFormClassName} noValidate>
       <Field id="email" label={copy.email} required>
         <Input name="email" type="email" autoComplete="username" defaultValue={state.email} {...errorProps} />
       </Field>

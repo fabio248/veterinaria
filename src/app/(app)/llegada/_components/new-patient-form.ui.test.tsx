@@ -363,6 +363,26 @@ describe('NewPatientForm unsaved changes', () => {
     confirm.mockRestore()
   })
 
+  it('does not ask when the only data is the pet’s name brought from the search', async () => {
+    const user = userEvent.setup()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    // «Registrar nuevo paciente» after a search with no results hands the search over.
+    sessionStorage.setItem('arrival:query', 'kira')
+    renderForm()
+    expect(await screen.findByDisplayValue('Kira')).toBeInTheDocument()
+
+    const cancel = screen.getByRole('link', { name: 'Cancelar' })
+    cancel.addEventListener('click', (event) => event.preventDefault())
+    await user.click(cancel)
+    expect(confirm).not.toHaveBeenCalled()
+
+    // Changing it is a change.
+    await user.type(screen.getByLabelText('Nombre'), 'n')
+    await user.click(cancel)
+    expect(confirm).toHaveBeenCalledTimes(1)
+    confirm.mockRestore()
+  })
+
   it('starts on the pet’s name and forgets the «Llegada» search once the arrival is saved', async () => {
     const user = userEvent.setup()
     sessionStorage.setItem('arrival:search', 'kira')

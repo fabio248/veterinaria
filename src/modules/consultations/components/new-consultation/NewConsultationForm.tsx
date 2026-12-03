@@ -13,7 +13,7 @@ import type { createConsultationDraftAction } from "../../actions/consultation.a
 import { consultationKeys, consultationMutations } from "../../query/consultation.query";
 import { ConsultationForm } from "../consultation-form/ConsultationForm";
 import { useConsultationForm } from "../consultation-form/useConsultationForm";
-import { useUnsavedChangesWarning } from "@/hooks/useUnsavedChangesWarning";
+import { useUnsavedChangesWarning } from "../consultation-form/useUnsavedChangesWarning";
 import { CloseConsultationDialog, missingClosingFields } from "../edit-consultation/CloseConsultationDialog";
 import styles from "./new-consultation.module.scss";
 
