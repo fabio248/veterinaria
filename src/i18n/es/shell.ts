@@ -7,6 +7,7 @@ export const shellCopy = {
   nav: {
     arrival: 'Llegada',
     queue: 'Cola',
+    records: 'Expedientes',
   },
   /** «Más» tab on phones: opens the sheet with the other destinations and the account. */
   more: 'Más',

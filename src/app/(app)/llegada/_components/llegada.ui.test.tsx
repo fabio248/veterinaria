@@ -9,6 +9,8 @@ import { ROUTES } from '@/lib/routes'
 import type { TodaySummary } from '@/modules/arrival/schema/today.schema'
 import { createTestQueryClient } from '@/test/query-client'
 
+import { api } from '@/lib/http/api-client'
+
 import { ArrivalSearch } from './ArrivalSearch'
 import { TodayDashboard, TodaySection } from './TodayDashboard'
 
@@ -232,5 +234,49 @@ describe('ArrivalSearch when the summary failed to load', () => {
 
     await user.type(screen.getByRole('searchbox'), 'copito')
     expect(await screen.findByRole('link', { name: /Copito/ })).toBeInTheDocument()
+  })
+})
+
+describe('ArrivalSearch as «Expedientes» (records mode)', () => {
+  const PERSON = { id: 'o2', displayName: 'Rosa Alvarado', phoneMasked: '7•••-••12', duiMasked: null, petCount: 0 }
+
+  /** A mouse/trackpad (desktop) or a touch screen (phone): what `(hover: hover) and (pointer: fine)` answers. */
+  function pointer(fine: boolean) {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: fine, media: query, addEventListener() {}, removeEventListener() {} }))
+  }
+
+  it('is focused on open on desktop and has no arrival actions or dashboard', () => {
+    pointer(true)
+    render(withQueryClient(<ArrivalSearch mode="records" />))
+    expect(screen.getByRole('heading', { level: 1, name: 'Expedientes' })).toBeInTheDocument()
+    expect(screen.getByRole('searchbox')).toHaveFocus()
+    expect(screen.queryByRole('link', { name: 'Registrar nuevo paciente', hidden: true })).not.toBeInTheDocument()
+    vi.unstubAllGlobals()
+  })
+
+  it('is not focused on open on a phone (no keyboard over the screen)', () => {
+    pointer(false)
+    render(withQueryClient(<ArrivalSearch mode="records" />))
+    expect(screen.getByRole('searchbox')).not.toHaveFocus()
+    vi.unstubAllGlobals()
+  })
+
+  it('opens the expediente straight from a result; owners without the pet are not offered', async () => {
+    vi.mocked(api.post).mockResolvedValueOnce({ patients: [HIT], people: [PERSON] })
+    const user = userEvent.setup()
+    render(withQueryClient(<ArrivalSearch mode="records" />))
+    await user.type(screen.getByRole('searchbox'), 'copito')
+
+    expect(await screen.findByRole('link', { name: /Copito/ })).toHaveAttribute('href', ROUTES.patientRecord('p-hit'))
+    expect(screen.getByText(/1 resultado/)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Nueva mascota para/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Registrar nuevo paciente', hidden: true })).not.toBeInTheDocument()
+  })
+
+  it('«Llegada» keeps opening the arrival screen', async () => {
+    const user = userEvent.setup()
+    render(withQueryClient(<ArrivalSearch />))
+    await user.type(screen.getByRole('searchbox'), 'copito')
+    expect(await screen.findByRole('link', { name: /Copito/ })).toHaveAttribute('href', ROUTES.arrivalPatient('p-hit'))
   })
 })
