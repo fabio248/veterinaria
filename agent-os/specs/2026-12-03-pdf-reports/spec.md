@@ -27,26 +27,34 @@ New dependency (approved): `@react-pdf/renderer` ^4 (same major as planilla-sv).
    (user name).
 2. **Paciente:** name, N.º de expediente, especie (or «otra»), raza, sexo, edad (as the screen formats it), fecha de
    nacimiento (estimada), estado (activo / eliminado).
-3. **Propietario:** name, teléfono **masked as on the screen** (`••••-5512`). No DUI, email or address (the screen doesn't
-   show them).
+3. **Propietario:** name, teléfono **in full** (`7123-5512`: Gustavo's call, the clinic keeps the document; the screens
+   stay masked). No DUI, email or address (the screen doesn't show them).
 4. **Datos adicionales del paciente** (configurable fields, incl. «Alergias», «Comportamiento y manejo», «Requiere
    bozal»): read with the form version they were captured with (`loadRecordFields`), answered fields only, retired fields
    in their own block with their last known label — same as `DynamicFieldsView`.
-5. **Historial clínico** (with `consultations:read` only): every active consultation, newest first (as the history
-   screen), each one exactly as the detail screen shows it:
-   status (Borrador / Cerrada), fecha de atención / cierre, veterinario responsable, motivos de la visita; signos vitales
+5. **Historial clínico** (with `consultations:read` only): **closed consultations only** (Gustavo's call; drafts are
+   left out until they are closed), newest first, counted as «N consultas cerradas», each one as the detail screen shows
+   it: status, fecha de atención / cierre, veterinario responsable, motivos de la visita; signos vitales
    (peso, temperatura, Fr. C., Fr. R., T.LL.C., mucosas, deshidratación, with units); aplicaciones y seguimiento;
    motivo y notas SOAP; examen físico por sistemas (Anormal with its findings, marked with text not color); «Otros datos
    de la consulta» (configurable answers with the labels of the consultation's own form version); legacy `extraData`.
+   Screen-only copy (the «Consulta cerrada: solo lectura.» banner) is not printed: the header and «Estado» say it.
    Capped at 300 consultations (technical cap; the PDF says so if reached).
    Without `consultations:read`: a line «El historial clínico no se incluye: tu usuario no tiene permiso para ver
    consultas.»
 6. Long histories: each consultation starts with a header that is never left alone at the bottom of a page
    (`minPresenceAhead`); key/value rows and table rows don't split (`wrap={false}`); long SOAP text flows across pages.
+   Each SOAP block (heading, label and text) is one Text with styled runs, so a page break can't draw a label over its
+   text, and `orphans` keeps the label with the first line. react-pdf 4 can't paginate a breakable View whose first child
+   is another breakable View (it squeezes or drops text), so composite blocks return fragments and a breakable View
+   starts with an unbreakable child or a Text. A unit test shifts the content line by line across the page break and
+   checks that no text is drawn over text or below the footer.
 
 ### A2. Consulta
-The patient block (name, N.º, species, owner masked) + the same consultation block as in A, plus a signature line
-«Médico veterinario responsable». File name `consulta-<N.º expediente>-<fecha>.pdf`.
+The patient block (name, N.º, species, owner with the full phone) + the same consultation block as in A, plus a
+signature line «Médico veterinario responsable». File name `consulta-<N.º expediente>-<fecha>.pdf`.
+**Closed consultations only:** a draft has no «Imprimir consulta» button, and the route answers 409
+`CONSULTATION_NOT_CLOSED` («Solo se pueden imprimir consultas cerradas. Cierra la consulta primero.») if called anyway.
 
 ### B. Bitácora
 The filters and sort of the screen (usuario, tipo de registro, ID del registro, desde, hasta; orden) are printed at the
@@ -61,8 +69,8 @@ The filters go in a **POST body**, never in the export URL (the «ID del registr
 
 ### C. Atenciones del día
 From `queueService.snapshot()`: date, counts (atendidos, en consulta, en espera, no se presentaron, cancelados) as summary
-boxes (planilla-sv's totals), then one table per status: turno, llegada, paciente (N.º), especie, propietario (masked
-phone as the queue shows), motivos, emergencia (text), atendió. Today only (the snapshot's day).
+boxes (planilla-sv's totals), then one table per status: turno, llegada, paciente (N.º), especie, propietario (full
+phone with `patients:read`, the snapshot's masked one otherwise), motivos, emergencia (text), atendió. Today only (the snapshot's day).
 
 ## 2. Rendering: server-side
 planilla-sv renders in the browser with `PDFDownloadLink`. Here we render **on the server** in route handlers
@@ -103,8 +111,11 @@ tsc, lint, build, `npm test`, `test:ui`, isolated DB suites; unit tests render e
 (inflate the PDF streams with `node:zlib`, no new deps); e2e on a fresh `veterinaria_e2e_pdf_*` DB, production build,
 port 3500: each button downloads a file starting with `%PDF` with its key text, recepción gets no clinical history.
 
-## Open questions (built with the default in bold)
-1. Owner phone in the expediente PDF: **masked as on the screen** — or full number (it is a document the clinic keeps)?
-2. Drafts in the expediente PDF: **included, marked «Borrador»** — or closed consultations only?
-3. P1 (owner sheet): which fields an owner may receive.
-4. Export logging (§4): add `EXPORT` to the bitácora?
+## Decided (Gustavo, 2026-12-03)
+- Owner phone: **in full** in every PDF; the screens stay masked.
+- Expediente PDF: **closed consultations only**. «Imprimir consulta» on a draft: the button is hidden **and** the route
+  refuses it (409), so a direct link can't print a draft either.
+
+## Open questions
+1. Export logging (§4): add `EXPORT` to the bitácora (needs a migration)?
+2. Which proposal comes next, and for P1 which fields an owner may receive.

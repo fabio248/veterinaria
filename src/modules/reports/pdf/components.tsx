@@ -82,7 +82,8 @@ const styles = StyleSheet.create({
   blockValue: { fontSize: S.body, lineHeight: 1.35 },
   // Runs inside a block's Text: smaller bold uppercase lines above the value.
   blockLabelRun: { fontFamily: F.bold, fontSize: S.label, color: C.muted },
-  blockHeadingRun: { fontFamily: F.bold, fontSize: S.label, color: C.muted, letterSpacing: 0.2 },
+  // A taller line under the section heading: the same gap as a SubHeading before its first label.
+  blockHeadingRun: { fontFamily: F.bold, fontSize: S.label, color: C.muted, letterSpacing: 0.2, lineHeight: 2.3 },
   table: { borderTopWidth: 0.5, borderTopColor: C.ruleStrong },
   tableHeader: {
     flexDirection: "row",

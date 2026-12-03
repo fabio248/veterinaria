@@ -40,7 +40,7 @@ export function ConsultationBlock({ view }: { view: ConsultationView }) {
       <Fields items={view.facts} columns={3} style={{ marginBottom: 8 }} />
       <Fields heading={copy.vitals} items={view.vitals} columns={4} />
       {view.preventive ? <Fields heading={copy.preventive} items={view.preventive} columns={3} style={{ marginTop: 4 }} /> : null}
-      <Blocks heading={copy.soap} items={view.soap} style={{ marginTop: 4 }} />
+      <Blocks heading={copy.soap} items={view.soap} style={{ marginTop: 8 }} />
 
       {view.exam.entries.length === 0 ? (
         <View wrap={false}>
@@ -73,7 +73,7 @@ export function ConsultationBlock({ view }: { view: ConsultationView }) {
         </>
       ) : null}
 
-      {view.legacy ? <Blocks heading={copy.legacy} items={view.legacy} style={{ marginTop: 4 }} /> : null}
+      {view.legacy ? <Blocks heading={copy.legacy} items={view.legacy} style={{ marginTop: 8 }} /> : null}
     </>
   );
 }
