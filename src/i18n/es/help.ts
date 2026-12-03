@@ -458,7 +458,7 @@ export const helpSections: HelpSection[] = [
       {
         title: 'Crea la consulta',
         body: [
-          'Desde la cola no hace falta: la atención ya tiene su consulta («Continuar borrador»). «Nueva consulta» aparece en el expediente solo si la atención no tiene una, por ejemplo si empezó antes de este cambio.',
+          'Desde la cola no hace falta: la atención ya tiene su consulta («Continuar borrador»). «Nueva consulta» aparece en el expediente solo si la atención no tiene una, por ejemplo si la inició alguien sin permiso para escribir consultas (recepción). La consulta que crees mientras el paciente está en atención queda unida a esa atención, y «Marcar como atendido» la revisa y la cierra igual.',
           'También puedes crearla desde «Ver historial clínico»: lista las consultas del paciente, de la más reciente a la más antigua, y puedes filtrarlas por «Borradores» o «Cerradas».',
         ],
         image: { name: '12-historial-clinico', alt: 'Historial clínico del paciente con el botón Nueva consulta' },
@@ -518,6 +518,11 @@ export const helpSections: HelpSection[] = [
             tone: 'info',
             title: '«Hay cambios más recientes»',
             text: 'Otra persona guardó la misma consulta antes que tú. Copia lo que necesites y presiona «Cargar versión actual»: los cambios de tu formulario se descartan.',
+          },
+          {
+            tone: 'warning',
+            title: '«La consulta se cerró desde otra pantalla»',
+            text: 'Alguien la cerró (por ejemplo, con «Marcar como atendido» en la cola) con lo que estaba guardado. Lo que escribiste después sigue en el formulario pero no quedó en la consulta: cópialo antes de salir.',
           },
         ],
       },
@@ -601,6 +606,7 @@ export const helpSections: HelpSection[] = [
           'En «Formularios» eliges «Consulta» (las preguntas al final de cada consulta) o «Datos del paciente» (la tarjeta «Datos adicionales del paciente» del expediente) y presionas «Editar».',
           'Con «Agregar pregunta» eliges el tipo de respuesta (opción única, casillas, número, fecha, sí/no, texto) y si es obligatoria. Puedes reordenar, duplicar y «Retirar» preguntas. Los cambios se guardan solos, pero nadie los ve hasta que presionas «Publicar» y confirmas con «Publicar versión».',
           'Las consultas y los pacientes ya registrados conservan las preguntas y opciones con que se llenaron: cambiar el texto de una pregunta no cambia lo que ya está escrito.',
+          'Una consulta ya empezada sigue con el formulario que tenía al empezar, también para cerrarla: una pregunta nueva, aunque sea «Obligatorio para cerrar», se pide en las consultas que empiecen después de publicarla.',
         ],
         notes: [
           {

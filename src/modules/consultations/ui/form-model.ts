@@ -217,7 +217,6 @@ export function formChanges(values: ConsultationFormValues, baseline: Consultati
     const patch = uiPatch(baseline.values.custom ?? {}, values.custom);
     if (Object.keys(patch).length > 0) {
       changes.fieldValues = patch;
-      if (baseline.formVersionId) changes.formVersionId = baseline.formVersionId;
     }
   }
   return changes;
@@ -229,12 +228,11 @@ export function hasPendingChanges(values: ConsultationFormValues, baseline: Cons
 
 /**
  * Input of createConsultationDraftAction: the patient plus whatever was filled
- * in, and the form version it was rendered with.
+ * in (the server records the form version).
  */
 export function buildCreateInput(patientId: string, values: ConsultationFormValues, context: { form?: RenderedForm | null } = {}) {
   return {
     patientId,
-    ...(context.form && { formVersionId: context.form.versionId }),
     ...formChanges(values, emptyBaseline([], context.form)),
   };
 }

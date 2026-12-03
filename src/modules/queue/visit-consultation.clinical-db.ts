@@ -201,3 +201,90 @@ describe("«Marcar como atendido» closes the consultation too, atomically", () 
     });
   });
 });
+
+describe("the visit's consultation when «Iniciar atención» was pressed by someone without consultation permissions", () => {
+  // Recepción (queue:manage only) starts the visit: no draft. The vet writes the notes later.
+  const reception = (f: { vet: SessionUser }) => sessionUser(f.vet.id, ["queue:manage"]);
+  const startAsReception = (f: { vet: SessionUser; entryId: string }) =>
+    queueService.act(f.entryId, "start", { actor: reception(f) }, {}, NOW);
+
+  it("the vet's «Nueva consulta» belongs to the visit, and «Marcar como atendido» checks and closes it", async () => {
+    await inRollback(async (tx, f) => {
+      await startAsReception(f);
+      const created = await consultations.createConsultationDraft(f.vet, { patientId: f.patientId, chiefComplaint: "Vómitos" });
+      const { visit, consultation } = await visitDraft(tx, f.entryId);
+      expect(consultation).toMatchObject({ id: created.id, status: "DRAFT", visitId: visit.id });
+
+      const refused = await act(f, "finish").catch((error: unknown) => error);
+      expect(refused).toMatchObject({ code: "CONSULTATION_INCOMPLETE", details: { consultationId: created.id } });
+    });
+    await inRollback(async (tx, f) => {
+      await startAsReception(f);
+      const created = await consultations.createConsultationDraft(f.vet, {
+        patientId: f.patientId,
+        chiefComplaint: "Vómitos",
+        diagnosis: "Gastritis",
+        plan: "Dieta blanda",
+      });
+      expect((await act(f, "finish")).entry.status).toBe("DONE");
+      expect(await tx.consultation.findUniqueOrThrow({ where: { id: created.id } })).toMatchObject({ status: "CLOSED" });
+    });
+  });
+
+  it("a consultation closed in one step («Cerrar consulta») belongs to the visit; finishing then just completes it", async () => {
+    await inRollback(async (tx, f) => {
+      await startAsReception(f);
+      const closed = await consultations.createClosedConsultation(f.vet, {
+        patientId: f.patientId,
+        chiefComplaint: "Control",
+        diagnosis: "Sano",
+        plan: "Nada",
+      });
+      expect((await visitDraft(tx, f.entryId)).consultation).toMatchObject({ id: closed.id, status: "CLOSED" });
+      expect((await act(f, "finish")).entry.status).toBe("DONE");
+    });
+  });
+
+  it("only one consultation per visit: a second «Nueva consulta» is not linked", async () => {
+    await inRollback(async (tx, f) => {
+      await startAsReception(f);
+      const first = await consultations.createConsultationDraft(f.vet, { patientId: f.patientId });
+      const second = await consultations.createConsultationDraft(f.vet, { patientId: f.patientId });
+      expect((await visitDraft(tx, f.entryId)).consultation!.id).toBe(first.id);
+      expect(await tx.consultation.findUniqueOrThrow({ where: { id: second.id } })).toMatchObject({ visitId: null });
+    });
+  });
+
+  it("a draft written while the visit was back in the queue is adopted when it restarts, and checked on finish", async () => {
+    await inRollback(async (tx, f) => {
+      await startAsReception(f);
+      await queueService.act(f.entryId, "release", { actor: reception(f) }, {}, NOW);
+      // No visit in progress: the draft is not linked yet.
+      const draft = await consultations.createConsultationDraft(f.vet, { patientId: f.patientId, chiefComplaint: "Cojera" });
+      expect(draft.visitId).toBeNull();
+
+      await startAsReception(f);
+      const { visit, consultation } = await visitDraft(tx, f.entryId);
+      expect(consultation).toMatchObject({ id: draft.id, visitId: visit.id });
+      const linked = await tx.auditLog.findFirstOrThrow({ where: { entityType: "Consultation", entityId: draft.id, action: "UPDATE" } });
+      expect(linked).toMatchObject({ actorId: f.vet.id, changes: { visitId: { from: null, to: visit.id } } });
+
+      const refused = await act(f, "finish").catch((error: unknown) => error);
+      expect(refused).toMatchObject({ code: "CONSULTATION_INCOMPLETE", details: { consultationId: draft.id } });
+    });
+  });
+
+  it("«Marcar como atendido» adopts an unlinked draft of the visit too (written before this rule existed)", async () => {
+    await inRollback(async (tx, f) => {
+      await startAsReception(f);
+      const { visit } = await visitDraft(tx, f.entryId);
+      // As if created before the link existed: the visit has no consultation, the draft no visit.
+      const draft = await tx.consultation.create({
+        data: { patientId: f.patientId, veterinarianId: f.vet.id, createdById: f.vet.id, updatedById: f.vet.id, chiefComplaint: "Tos", clinicalDataVersion: 1 },
+      });
+      const refused = await act(f, "finish").catch((error: unknown) => error);
+      expect(refused).toMatchObject({ code: "CONSULTATION_INCOMPLETE", details: { consultationId: draft.id } });
+      expect(visit.status).toBe("IN_PROGRESS");
+    });
+  });
+});

@@ -306,7 +306,8 @@ describe("uncertain and blocking results", () => {
   });
 
   it.each([
-    ["CLOSED", "La consulta está cerrada y es de solo lectura."],
+    // Closed elsewhere: says so, and that the typing after the last save isn't in the record.
+    ["CLOSED", "La consulta se cerró desde otra pantalla"],
     ["DEACTIVATED", "La consulta está desactivada y no se puede modificar."],
     ["NOT_FOUND", "La consulta no existe."],
     ["FORBIDDEN", "No tienes permiso para realizar esta acción con consultas."],
@@ -652,6 +653,22 @@ describe("FIX-01: signing out from the app shell", () => {
     expect(confirm).not.toHaveBeenCalled();
   });
 
+  it("unsaved changes and a slow save: the resubmitted sign-out is not intercepted again (one save, one sign-out)", async () => {
+    const logout = vi.fn();
+    const slow = deferred<Result>();
+    actions.update.mockReturnValueOnce(slow.promise).mockResolvedValue(saved(5));
+    renderWithLogout(logout);
+    await userEvent.type(textbox("P — Plan"), "Plan local");
+    await userEvent.click(logoutButton());
+    expect(logout).not.toHaveBeenCalled();
+    await act(async () => slow.resolve(saved(4)));
+    await waitFor(() => expect(logout).toHaveBeenCalledTimes(1));
+    // Give any re-interception time to show up: still one save and one sign-out.
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(actions.update).toHaveBeenCalledTimes(1);
+    expect(logout).toHaveBeenCalledTimes(1);
+  });
+
   it("the form's own save is never asked about, and after it signing out doesn't ask", async () => {
     const logout = vi.fn();
     const confirm = vi.spyOn(window, "confirm");
@@ -662,6 +679,27 @@ describe("FIX-01: signing out from the app shell", () => {
     await userEvent.click(logoutButton());
     expect(confirm).not.toHaveBeenCalled();
     expect(logout).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("closed from another screen while typing (reviewer: «Marcar como atendido» in the queue)", () => {
+  it("the autosave finds it CLOSED: the typing stays on screen, locked, with a message to copy it; leaving asks", async () => {
+    actions.update.mockResolvedValue({ ok: false, code: "CLOSED", message: "La consulta está cerrada y es de solo lectura." });
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    renderForm();
+    await userEvent.type(textbox("P — Plan"), "Reposo tres días");
+    // No click: the debounced autosave runs and the server says it is closed.
+    await waitFor(() => expect(actions.update).toHaveBeenCalledTimes(1), { timeout: 3000 });
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("La consulta se cerró desde otra pantalla");
+    expect(alert).toHaveTextContent("lo que escribiste aquí después no quedó en la consulta");
+    expect(textbox("P — Plan")).toHaveValue("Reposo tres días");
+    expect(textbox("P — Plan")).toBeDisabled();
+    // Nothing more is sent, and leaving asks before the typing is discarded.
+    await userEvent.click(screen.getByRole("link", { name: "Ver la consulta" }));
+    expect(confirm).toHaveBeenCalledWith(EDIT_LEAVE_PROMPTS.blocked);
+    expect(navigation.visited).toEqual([]);
+    expect(actions.update).toHaveBeenCalledTimes(1);
   });
 });
 

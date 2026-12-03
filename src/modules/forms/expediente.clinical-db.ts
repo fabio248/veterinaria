@@ -148,7 +148,7 @@ describe("consultations with configurable fields", () => {
     });
   });
 
-  it("rejects invalid values, unknown keys, an unknown patient and a foreign form version", async () => {
+  it("rejects invalid values, unknown keys and an unknown patient; ignores a client-sent form version", async () => {
     await inRollback(async (_tx, f) => {
       const invalid = await consultations
         .createConsultationDraft(f.vet, { patientId: f.patientId, fieldValues: { examenes_consulta: ["heces", "no_se_realizo"], nope: 1 } })
@@ -157,10 +157,11 @@ describe("consultations with configurable fields", () => {
       const fieldErrors = (invalid as InstanceType<typeof consultationErrors.ConsultationValidationError>).fieldErrors;
       expect(Object.keys(fieldErrors).sort()).toEqual(["fieldValues", "fieldValues.examenes_consulta"]);
 
+      // The server decides the version: a client-sent one (even another form's) is ignored.
       const patientForm = await forms.getPublishedForm(FormScope.PATIENT);
-      await expect(
-        consultations.createConsultationDraft(f.vet, { patientId: f.patientId, formVersionId: patientForm.id }),
-      ).rejects.toBeInstanceOf(consultationErrors.ConsultationValidationError);
+      const current = await forms.getPublishedForm(FormScope.CONSULTATION);
+      const created = await consultations.createConsultationDraft(f.vet, { patientId: f.patientId, formVersionId: patientForm.id });
+      expect(created.formVersionId).toBe(current.id);
 
       await expect(consultations.createConsultationDraft(f.vet, { patientId: randomUUID() })).rejects.toBeInstanceOf(
         consultationErrors.ConsultationPatientNotFoundError,
@@ -192,46 +193,57 @@ describe("consultations with configurable fields", () => {
     });
   });
 
-  it("required fields block closing; a draft moves to the new form; retired values are kept", async () => {
+  it("a draft is checked against the form it was started with; new drafts get the new form", async () => {
     await inRollback(async (_tx, f) => {
       const oldForm = await forms.getPublishedForm(FormScope.CONSULTATION);
       const draft = await consultations.createConsultationDraft(f.vet, {
         patientId: f.patientId,
-        formVersionId: oldForm.id,
         chiefComplaint: "Vómito",
         diagnosis: "Gastritis",
         plan: "Dieta",
         fieldValues: { diagnostico_definitivo: "Gastritis aguda" },
       });
+      expect(draft.formVersionId).toBe(oldForm.id);
+      // Mucosas becomes required, «Diagnóstico definitivo» is retired, «Pronóstico» is added.
       const newForm = await publishStricterForm(f.admin);
 
-      // Saving with the new form: the retired field's value stays stored.
-      const moved = await consultations.updateConsultationDraft(f.vet, {
+      // The started draft keeps its form, even when a (stale) client names the new one.
+      const kept = await consultations.updateConsultationDraft(f.vet, {
         id: draft.id,
         expectedVersion: draft.version,
         formVersionId: newForm.id,
+        fieldValues: { diagnostico_definitivo: "Gastritis crónica" },
+      });
+      expect(kept.formVersionId).toBe(oldForm.id);
+      expect(kept.fieldValues).toEqual({ diagnostico_definitivo: "Gastritis crónica" });
+      // A question its form doesn't have can't be written.
+      await expect(
+        consultations.updateConsultationDraft(f.vet, { id: draft.id, expectedVersion: kept.version, fieldValues: { pronostico: "Bueno" } }),
+      ).rejects.toBeInstanceOf(consultationErrors.ConsultationValidationError);
+      // Closes with its own form's rules: the new required question doesn't apply.
+      const closed = await consultations.closeConsultation(f.vet, { id: draft.id, expectedVersion: kept.version, formVersionId: newForm.id });
+      expect(closed).toMatchObject({ status: "CLOSED", formVersionId: oldForm.id });
+
+      // A draft started now gets the new form and its rules.
+      const fresh = await consultations.createConsultationDraft(f.vet, {
+        patientId: f.patientId,
+        chiefComplaint: "Tos",
+        diagnosis: "Traqueítis",
+        plan: "Reposo",
         fieldValues: { pronostico: "Bueno" },
       });
-      expect(moved.formVersionId).toBe(newForm.id);
-      expect(moved.fieldValues).toEqual({ diagnostico_definitivo: "Gastritis aguda", pronostico: "Bueno" });
-
-      // A retired key can't be written with the new form.
-      await expect(
-        consultations.updateConsultationDraft(f.vet, { id: draft.id, expectedVersion: moved.version, fieldValues: { diagnostico_definitivo: "x" } }),
-      ).rejects.toBeInstanceOf(consultationErrors.ConsultationValidationError);
-
-      const blocked = await consultations.closeConsultation(f.vet, { id: draft.id, expectedVersion: moved.version }).catch((error: unknown) => error);
+      expect(fresh.formVersionId).toBe(newForm.id);
+      const blocked = await consultations.closeConsultation(f.vet, { id: fresh.id, expectedVersion: fresh.version }).catch((error: unknown) => error);
       expect(blocked).toBeInstanceOf(consultationErrors.ConsultationValidationError);
       expect((blocked as InstanceType<typeof consultationErrors.ConsultationValidationError>).fieldErrors).toEqual({
         "fieldValues.coloracion_mucosas": ["Responde «Mucosas (color)» para cerrar la consulta."],
       });
-
-      const closed = await consultations.closeConsultation(f.vet, {
-        id: draft.id,
-        expectedVersion: moved.version,
+      const freshClosed = await consultations.closeConsultation(f.vet, {
+        id: fresh.id,
+        expectedVersion: fresh.version,
         fieldValues: { coloracion_mucosas: "rosadas" },
       });
-      expect(closed.status).toBe("CLOSED");
+      expect(freshClosed.status).toBe("CLOSED");
 
       // The old version still renders its own labels.
       const old = await forms.getFormVersion(oldForm.id);
@@ -298,28 +310,31 @@ describe("bitácora labels: the form version a value was captured with", () => {
       const withPulse = await publishWith(f.admin, (definition) => {
         definition.sections[0].fields.push({ key: "pulso", type: FIELD_TYPE.NUMBER, label: "Pulso", required: false, unit: "lpm" });
       });
-      const draft = await consultations.createConsultationDraft(f.vet, { patientId: f.patientId, formVersionId: withPulse.id, fieldValues: { pulso: 80 } });
+      const draft = await consultations.createConsultationDraft(f.vet, { patientId: f.patientId, fieldValues: { pulso: 80 } });
+      expect(draft.formVersionId).toBe(withPulse.id);
       const renamed = await publishWith(f.admin, (definition) => {
         definition.sections[0].fields.find((field) => field.key === "pulso")!.label = "Pulso femoral";
       });
-      // Same version (no formVersionId sent): still read with «Pulso».
-      const sameVersion = await consultations.updateConsultationDraft(f.vet, { id: draft.id, expectedVersion: draft.version, fieldValues: { pulso: 90 } });
-      // Moves to the renamed version: old value read with «Pulso», new one with «Pulso femoral».
-      await consultations.updateConsultationDraft(f.vet, { id: draft.id, expectedVersion: sameVersion.version, formVersionId: renamed.id, fieldValues: { pulso: 96 } });
+      // Started before the rename: it keeps its form, so every row reads «Pulso».
+      await consultations.updateConsultationDraft(f.vet, { id: draft.id, expectedVersion: draft.version, fieldValues: { pulso: 90 } });
+      // Started after it: «Pulso femoral».
+      const later = await consultations.createConsultationDraft(f.vet, { patientId: f.patientId, fieldValues: { pulso: 96 } });
+      expect(later.formVersionId).toBe(renamed.id);
 
       const rows = await tx.auditLog.findMany({
-        where: { entityType: "Consultation", entityId: draft.id },
+        where: { entityType: "Consultation", entityId: { in: [draft.id, later.id] } },
         orderBy: { createdAt: "asc" },
         select: { id: true, entityType: true, entityId: true, changes: true },
       });
       expect(rows).toHaveLength(3);
       const captured = await auditLabels.loadCapturedFields(rows);
       const label = (rowId: string, side: "before" | "after") => captured.get(rowId)?.[side]?.get("pulso")?.label;
-      expect(label(rows[0].id, "after")).toBe("Pulso");
-      expect(label(rows[1].id, "before")).toBe("Pulso");
-      expect(label(rows[1].id, "after")).toBe("Pulso");
-      expect(label(rows[2].id, "before")).toBe("Pulso");
-      expect(label(rows[2].id, "after")).toBe("Pulso femoral");
+      const [created, updated] = rows.filter((row) => row.entityId === draft.id);
+      const laterCreated = rows.find((row) => row.entityId === later.id)!;
+      expect(label(created.id, "after")).toBe("Pulso");
+      expect(label(updated.id, "before")).toBe("Pulso");
+      expect(label(updated.id, "after")).toBe("Pulso");
+      expect(label(laterCreated.id, "after")).toBe("Pulso femoral");
     });
   });
 

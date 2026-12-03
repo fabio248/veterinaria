@@ -41,21 +41,20 @@ describe("ui values", () => {
 });
 
 describe("consultation form model with configurable fields", () => {
-  it("create sends the form version and only answered fields", () => {
+  it("create sends only answered fields (the server records the form version)", () => {
     const values = { ...emptyBaseline([], form).values, custom: { peso: "3", nota: "" } };
     expect(buildCreateInput("p1", values, { form })).toEqual({
       patientId: "p1",
-      formVersionId: form.versionId,
       fieldValues: { peso: "3" },
     });
   });
 
-  it("update sends a patch with the rendered version; nothing when unchanged", () => {
+  it("update sends a patch, never a form version (the draft keeps its own); nothing when unchanged", () => {
     const baseline = baselineFromDetail(consultationDetail({ fieldValues: { peso: 4, nota: "x" } }), form);
     expect(baseline.values.custom).toEqual({ peso: "4", nota: "x" });
     expect(formChanges(baseline.values, baseline)).toEqual({});
     const values = { ...baseline.values, custom: { ...baseline.values.custom, nota: "y" } };
-    expect(buildUpdateInput("c1", 3, values, baseline)).toEqual({ id: "c1", expectedVersion: 3, fieldValues: { nota: "y" }, formVersionId: form.versionId });
+    expect(buildUpdateInput("c1", 3, values, baseline)).toEqual({ id: "c1", expectedVersion: 3, fieldValues: { nota: "y" } });
   });
 
   it("without a rendered form nothing changes (screens and tests that don't pass one)", () => {

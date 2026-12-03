@@ -19,6 +19,8 @@ const repository = vi.hoisted(() => ({
   findPatientState: vi.fn(),
   listActiveForPatient: vi.fn(),
   lockPatientForShare: vi.fn(),
+  lockOpenVisit: vi.fn(),
+  hasVisitConsultation: vi.fn(),
   lockForWrite: vi.fn(),
   findEditableFields: vi.fn(),
   findDetailInTx: vi.fn(),
@@ -86,6 +88,8 @@ beforeEach(() => {
   repository.findPatientState.mockResolvedValue({ id: PATIENT, deletedAt: null });
   repository.listActiveForPatient.mockResolvedValue([]);
   repository.lockPatientForShare.mockResolvedValue({ id: PATIENT, deletedAt: null });
+  repository.lockOpenVisit.mockResolvedValue(null);
+  repository.hasVisitConsultation.mockResolvedValue(false);
   repository.lockForWrite.mockResolvedValue(lockedRow());
   repository.findEditableFields.mockResolvedValue(storedFields());
   repository.findDetailInTx.mockResolvedValue(DETAIL);
@@ -437,6 +441,7 @@ describe("createConsultationDraft", () => {
     expect(repository.lockPatientForShare).toHaveBeenCalledWith(audit.tx, PATIENT);
     expect(audit.auditedCreate).toHaveBeenCalledWith(audit.tx, { actor: writer }, "Consultation", {
       patientId: PATIENT,
+      visitId: null,
       veterinarianId: writer.id,
       status: "DRAFT",
       clinicalDataVersion: 1,

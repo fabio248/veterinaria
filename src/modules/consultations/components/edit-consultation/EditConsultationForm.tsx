@@ -106,6 +106,18 @@ export const CHECK_FOUND_CLOSED_STATUS = {
     "Ya no se puede modificar. Los datos que ves son los de este formulario y pueden diferir de los guardados; consulta el detalle para ver la versión guardada.",
 } as const;
 
+/**
+ * A save found the consultation already closed: someone closed it from another screen («Marcar como
+ * atendido» in the queue or the expediente, another tab) with what was stored then. What this form
+ * typed after its last save is not in the record, so the user is told to copy it.
+ */
+export const CLOSED_ELSEWHERE_STATUS = {
+  tone: "error",
+  title: "La consulta se cerró desde otra pantalla",
+  message:
+    "Por ejemplo, con «Marcar como atendido» en la cola. Se cerró con lo que estaba guardado: lo que escribiste aquí después no quedó en la consulta. Sigue en el formulario para que lo copies.",
+} as const;
+
 export const CHECK_STILL_DRAFT_STATUS = {
   tone: "warning",
   title: "La consulta todavía aparece en borrador",
@@ -282,6 +294,8 @@ export function EditConsultationForm({ detail, intro, form: renderedForm = null,
       return false;
     } else if (BLOCKING_CODES.has(result.code)) {
       setPhase("blocked"); // the guard stays closed: nothing more can be saved from this form
+      // Closed elsewhere (e.g. «Marcar como atendido» from the queue) with this typing unsaved: say so.
+      if (result.code === "CLOSED") form.showStatus(CLOSED_ELSEWHERE_STATUS);
       return false;
     } else if (result.code === "STALE_VERSION" && saveUncertain.current) {
       form.showStatus(UNCERTAIN_CONFLICT_STATUS);

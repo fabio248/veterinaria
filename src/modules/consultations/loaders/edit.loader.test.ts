@@ -15,6 +15,7 @@ const forms = vi.hoisted(() => ({
 }));
 vi.mock("@/modules/forms/service/form-render", () => ({
   loadCurrentForm: vi.fn(async () => forms.form),
+  loadRecordForm: vi.fn(async () => forms.form),
   loadRecordFields: vi.fn(async () => forms.fields),
 }));
 

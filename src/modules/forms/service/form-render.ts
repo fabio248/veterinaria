@@ -32,6 +32,22 @@ export async function loadCurrentForm(scope: FormScope): Promise<RenderedFormDat
 }
 
 /**
+ * The form an existing record is edited with: the version it was started with (Gustavo: a
+ * draft keeps its form, like its captured labels, and is checked against it to close), or the
+ * current one when it recorded none. null when it can't be loaded.
+ */
+export async function loadRecordForm(scope: FormScope, versionId: string | null): Promise<RenderedFormData | null> {
+  if (!versionId) return loadCurrentForm(scope);
+  try {
+    const version = await getFormVersion(versionId);
+    return version ? { versionId: version.id, definition: version.definition } : loadCurrentForm(scope);
+  } catch (error) {
+    console.error("[forms] couldn't load the record's form", { scope, ...describeUnexpectedError(error) });
+    return null;
+  }
+}
+
+/**
  * A record's values with the definition to read them with: `versionId` (the
  * record's own version) or, when given, `readWith` (e.g. the current form an
  * open draft is edited with). Retired keys get their last known label.

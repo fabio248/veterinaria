@@ -36,6 +36,8 @@ const repository = vi.hoisted(() => ({
   findPatientState: vi.fn(),
   listActiveForPatient: vi.fn(),
   lockPatientForShare: vi.fn(),
+  lockOpenVisit: vi.fn(),
+  hasVisitConsultation: vi.fn(),
   lockForWrite: vi.fn(),
   findEditableFields: vi.fn(),
   findDetailInTx: vi.fn(),
@@ -116,6 +118,8 @@ beforeEach(() => {
   consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
   auth.requirePermission.mockResolvedValue(vet);
   repository.lockPatientForShare.mockResolvedValue({ id: PATIENT, deletedAt: null });
+  repository.lockOpenVisit.mockResolvedValue(null);
+  repository.hasVisitConsultation.mockResolvedValue(false);
   repository.lockForWrite.mockResolvedValue(lockedRow());
   repository.findEditableFields.mockResolvedValue(storedFields);
   repository.findDetailInTx.mockResolvedValue(detail());

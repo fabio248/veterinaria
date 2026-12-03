@@ -113,6 +113,7 @@ export function useDraftAutosave({ handlers, active, dirty, values, savesBeforeL
   // like useUnsavedChangesWarning (which asks only in states autosave doesn't cover).
   useEffect(() => {
     if (!savesBeforeLeaving) return;
+    let resubmitting: HTMLFormElement | null = null;
     async function flushLatest() {
       await afterSave(tracking.current);
       return latest.current.save();
@@ -136,13 +137,25 @@ export function useDraftAutosave({ handlers, active, dirty, values, savesBeforeL
       if (event.defaultPrevented) return;
       const other = event.target;
       if (!(other instanceof HTMLFormElement) || other.closest(`[${UNSAVED_CHANGES_SCOPE_ATTRIBUTE}]`)) return;
+      // Our own resubmission after the save: let it through. requestSubmit dispatches synchronously,
+      // before React re-renders and removes this listener, so without this it would be caught again.
+      if (resubmitting === other) {
+        resubmitting = null;
+        return;
+      }
       const method = (event.submitter?.getAttribute("formmethod") ?? other.getAttribute("method") ?? "").toLowerCase();
       if (method === "dialog") return;
       event.preventDefault();
       event.stopPropagation();
       const submitter = event.submitter instanceof HTMLElement ? event.submitter : null;
       void flushLatest().then((saved) => {
-        if (saved) other.requestSubmit(submitter as HTMLButtonElement | null);
+        if (!saved) return;
+        resubmitting = other;
+        try {
+          other.requestSubmit(submitter as HTMLButtonElement | null);
+        } finally {
+          resubmitting = null;
+        }
       });
     }
     window.addEventListener("click", saveThenFollow, true);

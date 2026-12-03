@@ -251,9 +251,14 @@ async function lockEditableDraft(tx: AuditTx, id: string, expectedVersion: numbe
 
 const INVALID_FORM_VERSION = { formVersionId: ["La versión del formulario no es válida. Recarga la página."] };
 
-/** The published «Consulta» version to validate against: requested, else stored, else current. */
-async function consultationForm(tx: AuditTx, requested: string | undefined, stored: string | null): Promise<FormVersionView> {
-  const version = await resolvePublishedVersion(tx, FormScope.CONSULTATION, requested ?? stored);
+/**
+ * The published «Consulta» version a consultation is validated and closed against: the one it
+ * was started with (stored), else the current one (a new consultation, or one that recorded
+ * none). Never a version the client sends (Gustavo: a draft is checked against the form it was
+ * started with, like its captured labels; a stale tab can't pick another).
+ */
+async function consultationForm(tx: AuditTx, stored: string | null): Promise<FormVersionView> {
+  const version = await resolvePublishedVersion(tx, FormScope.CONSULTATION, stored);
   if (!version) throw new ConsultationValidationError(INVALID_FORM_VERSION);
   return version;
 }
@@ -271,18 +276,24 @@ function storedJson(values: FieldValues): FieldValues | null {
   return Object.keys(values).length > 0 ? values : null;
 }
 
+/** The sent clinical changes, without `formVersionId`: the server decides the version (consultationForm). */
+function clientChanges(fields: ConsultationChanges): ConsultationChanges {
+  const changes = pickConsultationChanges(fields);
+  delete changes.formVersionId;
+  return changes;
+}
+
 /**
- * Replaces the client's `fieldValues` patch and `formVersionId` with what is
- * written: the merged values and the version they were validated with. Only
- * when the request touched the configurable fields, so a save of other fields
- * doesn't move the record to another form version.
+ * Replaces the client's `fieldValues` patch with what is written: the merged
+ * values and the version they were validated with (the record's own, see
+ * consultationForm). Only when the request touched the configurable fields.
  */
 function withFieldValues(
   changes: ConsultationChanges,
   version: FormVersionView,
   stored: unknown,
 ): WriteChanges {
-  if (changes.fieldValues === undefined && changes.formVersionId === undefined) return changes;
+  if (changes.fieldValues === undefined) return changes;
   const merged = mergedFieldValues(version, stored, changes.fieldValues);
   return { ...changes, fieldValues: storedJson(merged), formVersionId: version.id };
 }
@@ -303,13 +314,14 @@ export async function createConsultationDraft(actor: SessionUser, input: unknown
     if (patient.deletedAt) throw new ConsultationPatientInactiveError(patientId);
 
     // Every consultation records the form version it is captured with.
-    const version = await consultationForm(tx, fields.formVersionId, null);
-    const picked = { ...pickConsultationChanges(fields), formVersionId: version.id };
+    const version = await consultationForm(tx, null);
+    const picked = { ...clientChanges(fields), formVersionId: version.id };
     const changes = picked.fieldValues === undefined ? picked : withFieldValues(picked, version, null);
 
     const created = await auditedCreate(tx, { actor }, "Consultation", {
       ...toWriteData(changes),
       patientId,
+      visitId: await freeOpenVisitIdInTx(tx, patientId),
       veterinarianId: actor.id,
       status: ConsultationStatus.DRAFT,
       clinicalDataVersion: CLINICAL_DATA_VERSION,
@@ -329,7 +341,7 @@ export async function createConsultationDraft(actor: SessionUser, input: unknown
 export async function createClosedConsultation(actor: SessionUser, input: unknown): Promise<ConsultationDetail> {
   authorizeWrite(actor);
   const { patientId, ...fields } = parseConsultationInput(createConsultationDraftSchema, input);
-  assertClosable(EMPTY_CLOSING_SNAPSHOT, pickConsultationChanges(fields));
+  assertClosable(EMPTY_CLOSING_SNAPSHOT, clientChanges(fields));
 
   return runConsultationWrite(async (tx) => {
     const patient = await consultationRepository.lockPatientForShare(tx, patientId);
@@ -337,8 +349,8 @@ export async function createClosedConsultation(actor: SessionUser, input: unknow
     if (patient.deletedAt) throw new ConsultationPatientInactiveError(patientId);
 
     // Same as a draft (form version recorded), plus the form's «Obligatorio para cerrar» fields.
-    const version = await consultationForm(tx, fields.formVersionId, null);
-    const picked = { ...pickConsultationChanges(fields), formVersionId: version.id };
+    const version = await consultationForm(tx, null);
+    const picked = { ...clientChanges(fields), formVersionId: version.id };
     const changes = picked.fieldValues === undefined ? picked : withFieldValues(picked, version, null);
     const missing = missingRequired(version.definition, asFieldValues(changes.fieldValues ?? null));
     if (missing.length > 0) throw new ConsultationValidationError(missingRequiredErrors(missing, "para cerrar la consulta"));
@@ -346,6 +358,7 @@ export async function createClosedConsultation(actor: SessionUser, input: unknow
     const created = await auditedCreate(tx, { actor }, "Consultation", {
       ...toWriteData(changes),
       patientId,
+      visitId: await freeOpenVisitIdInTx(tx, patientId),
       veterinarianId: actor.id,
       status: ConsultationStatus.CLOSED,
       closedAt: new Date(),
@@ -371,14 +384,14 @@ export async function createClosedConsultation(actor: SessionUser, input: unknow
 export async function updateConsultationDraft(actor: SessionUser, input: unknown): Promise<ConsultationDetail> {
   authorizeWrite(actor);
   const { id, expectedVersion, ...fields } = parseConsultationInput(updateConsultationDraftSchema, input);
-  const changes = pickConsultationChanges(fields);
+  const changes = clientChanges(fields);
 
   return runConsultationWrite(async (tx) => {
     await lockEditableDraft(tx, id, expectedVersion);
     const stored = await consultationRepository.findEditableFields(tx, id);
     const resolved: WriteChanges =
-      changes.fieldValues !== undefined || changes.formVersionId !== undefined
-        ? withFieldValues(changes, await consultationForm(tx, changes.formVersionId, stored.formVersionId), stored.fieldValues)
+      changes.fieldValues !== undefined
+        ? withFieldValues(changes, await consultationForm(tx, stored.formVersionId), stored.fieldValues)
         : changes;
     const effective = effectiveChanges(stored, resolved);
     if (Object.keys(effective).length > 0) {
@@ -409,14 +422,14 @@ export async function updateConsultationDraft(actor: SessionUser, input: unknown
 export async function closeConsultation(actor: SessionUser, input: unknown): Promise<ConsultationDetail> {
   authorizeWrite(actor);
   const { id, expectedVersion, ...fields } = parseConsultationInput(closeConsultationSchema, input);
-  const changes = pickConsultationChanges(fields);
+  const changes = clientChanges(fields);
 
   return runConsultationWrite(async (tx) => {
     await lockEditableDraft(tx, id, expectedVersion);
     const stored = await consultationRepository.findEditableFields(tx, id);
     assertClosable(stored, changes);
     // Required configurable fields are checked on what gets written, with the form it is closed with.
-    const version = await consultationForm(tx, changes.formVersionId, stored.formVersionId);
+    const version = await consultationForm(tx, stored.formVersionId);
     const resolved = withFieldValues(changes, version, stored.fieldValues);
     const finalValues = resolved.fieldValues === undefined ? asFieldValues(stored.fieldValues) : asFieldValues(resolved.fieldValues);
     const missing = missingRequired(version.definition, finalValues);
@@ -459,23 +472,70 @@ export type VisitDraftCloseResult =
 
 
 /**
+ * The patient's visit in progress (being attended: «Iniciar atención» pressed, not yet finished
+ * or put back in the queue) when it has no consultation yet, locked FOR UPDATE so a concurrent
+ * «Iniciar atención» or second create waits and then sees this one. null otherwise.
+ *
+ * A consultation created while the visit is open belongs to it, whoever pressed «Iniciar
+ * atención»: someone without consultations:write (recepción) starts the visit without a draft,
+ * and the vet's «Nueva consulta» must still be the one «Marcar como atendido» closes.
+ */
+async function freeOpenVisitIdInTx(tx: AuditTx, patientId: string): Promise<string | null> {
+  const visitId = await consultationRepository.lockOpenVisit(tx, patientId);
+  if (!visitId) return null;
+  return (await consultationRepository.hasVisitConsultation(tx, visitId)) ? null : visitId;
+}
+
+/**
+ * The visit's consultation: the one linked to it, else the patient's newest open DRAFT started
+ * since the visit began and not linked to any visit (written while the visit was back in the
+ * queue, or before this rule existed), which is linked now (audited UPDATE of visitId) so the
+ * visit's close checks it. null when there is neither.
+ */
+async function visitConsultationIdInTx(tx: AuditTx, actor: SessionUser, visitId: string): Promise<string | null> {
+  const linked = await tx.consultation.findUnique({ where: { visitId }, select: { id: true } });
+  if (linked) return linked.id;
+  const visit = await tx.visit.findUnique({ where: { id: visitId }, select: { patientId: true, createdAt: true } });
+  if (!visit) return null;
+  const orphan = await tx.consultation.findFirst({
+    where: {
+      patientId: visit.patientId,
+      visitId: null,
+      status: ConsultationStatus.DRAFT,
+      deletedAt: null,
+      createdAt: { gte: visit.createdAt },
+    },
+    orderBy: { createdAt: "desc" },
+    select: { id: true },
+  });
+  if (!orphan) return null;
+  const row = await consultationRepository.lockForWrite(tx, orphan.id);
+  if (!row || row.deletedAt || row.status === ConsultationStatus.CLOSED) return null;
+  await updateConsultationRow(tx, actor, orphan.id, { visitId }, row.version);
+  return orphan.id;
+}
+
+/**
  * «Iniciar atención»: the visit's DRAFT, created at once (empty) so the
  * consultation exists before anything is typed, and every later save is an
  * update. Idempotent: the visit's existing consultation is returned as is
  * (unique visitId: one per visit; restarting after «Devolver a la cola» reuses
  * it). The responsible veterinarian is the actor. Audited as a CREATE.
- * Returns null, writing nothing, when the actor can't write consultations: the
- * visit still starts, and the consultation screen creates the draft for whoever
- * opens it.
+ * A draft of the patient started during this visit but not linked to it is
+ * adopted instead (see visitConsultationIdInTx).
+ * Returns null, creating nothing, when the actor can't write consultations
+ * (recepción): the visit still starts, and the vet's «Nueva consulta» is linked
+ * to it when created (freeOpenVisitIdInTx).
  */
 export async function ensureVisitDraftInTx(
   tx: AuditTx,
   actor: SessionUser,
   visit: { id: string; patientId: string; reasons: readonly VisitReason[] },
 ): Promise<{ id: string } | null> {
+  // Linking an existing draft reveals nothing clinical: done for any starter.
+  const existing = await visitConsultationIdInTx(tx, actor, visit.id);
+  if (existing) return { id: existing };
   if (!can(actor, CONSULTATION_PERMISSIONS.write) || !can(actor, CONSULTATION_PERMISSIONS.read)) return null;
-  const existing = await tx.consultation.findUnique({ where: { visitId: visit.id }, select: { id: true } });
-  if (existing) return existing;
   const version = await resolvePublishedVersion(tx, FormScope.CONSULTATION, null);
   const created = await auditedCreate(tx, { actor }, "Consultation", {
     patientId: visit.patientId,
@@ -499,8 +559,9 @@ export async function ensureVisitDraftInTx(
  * (ForbiddenError) when there is a draft to close.
  */
 export async function closeVisitDraftInTx(tx: AuditTx, actor: SessionUser, visitId: string): Promise<VisitDraftCloseResult> {
-  const found = await tx.consultation.findUnique({ where: { visitId }, select: { id: true } });
-  if (!found) return { kind: "none" };
+  const foundId = await visitConsultationIdInTx(tx, actor, visitId);
+  if (!foundId) return { kind: "none" };
+  const found = { id: foundId };
   const row = await consultationRepository.lockForWrite(tx, found.id);
   if (!row || row.deletedAt || row.status === ConsultationStatus.CLOSED) return { kind: "none" };
   authorizeWrite(actor);

@@ -237,9 +237,12 @@ latest published version. Nothing is deleted: a discarded draft is soft-deleted.
 ### 5.3 What happens to existing records
 
 Principle: a record is always read with **its own** `formVersionId`. Closed consultations are immutable
-(trigger) and never migrate. Drafts and patient profiles move to the latest version **when next edited**.
+(trigger) and never migrate. **Consultation drafts keep the version they were started with** (Gustavo,
+2026-12-02): they are edited and checked to close against it, and the server ignores any version a client
+sends; consultations started after a publish get the new version. Patient profiles move to the latest
+version **when next edited**.
 
-| Change in a new version | Closed consultation | Draft / patient profile when edited next |
+| Change in a new version | Closed consultation / draft started before it | Patient profile when edited next |
 |---|---|---|
 | Field added | Not shown (wasn't asked) | Appears empty |
 | Field removed (retired) | Still shown with its old label | Value kept in `fieldValues`, shown read-only as «Campo retirado» with the old label; never sent back by the client, never deleted |
